@@ -788,21 +788,21 @@ function drawToCanvas(
     const barNatH = abilityBarImg.naturalHeight;
 
     // PSD absolute coordinates (base 3840x1080):
-    // P1: icone ability pos:(674,482) 40×49, texto "Ability" pos:(565,507) 65×24
-    // P2: icone ability 2 pos:(2597,482) 40×49, texto "Ability 2" pos:(2487,507) 65×24
-    // Bar positions inferred from content bounds (PSD rectangles were 0×0)
-    const ICON_BOX_W = 40; // fixed width box for icon
+    // Retângulo ability P1: pos:(489,498) 215×40 | P2: pos:(2413,498) 213×40
+    // icone ability P1: pos:(674,482) 40×49 | P2: pos:(2597,482) 40×49
+    // texto Ability P1: pos:(565,507) 65×24 | P2: pos:(2487,507) 65×24
+    const ICON_BOX_W = 40;
 
     const bars = [
-      { barLeft: 540, barTop: 475, iconX: 674, iconY: 482, textX: 565, textY: 507, textW: 65, textH: 24 },
-      { barLeft: 2462, barTop: 475, iconX: 2597, iconY: 482, textX: 2487, textY: 507, textW: 65, textH: 24 },
+      { barLeft: 489, barTop: 498, barW: 215, barH: 40, iconX: 674, iconY: 482, textX: 565, textY: 507, textW: 65, textH: 24 },
+      { barLeft: 2413, barTop: 498, barW: 213, barH: 40, iconX: 2597, iconY: 482, textX: 2487, textY: 507, textW: 65, textH: 24 },
     ];
 
     for (const bar of bars) {
       ctx.save();
 
-      // Draw bar image at natural size, absolute position
-      ctx.drawImage(abilityBarImg, bar.barLeft, bar.barTop, barNatW, barNatH);
+      // Draw bar image stretched to PSD dimensions
+      ctx.drawImage(abilityBarImg, bar.barLeft, bar.barTop, bar.barW, bar.barH);
 
       if (abilityIconImg) {
         // Trim transparency: find content bounds of the icon
