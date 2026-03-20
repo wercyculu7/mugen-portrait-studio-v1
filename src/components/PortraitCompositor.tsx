@@ -1371,6 +1371,112 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
           </div>
         )}
 
+        {/* === Logo do Jogo (above preview) === */}
+        <div className="rounded-xl border border-border bg-card overflow-hidden">
+          <div className="px-4 py-3 border-b border-border bg-muted/30 flex items-center justify-between">
+            <span className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <Gamepad2 className="w-4 h-4 text-primary" />
+              Logo do Jogo
+              {activeGameId && gamePresets.find(p => p.id === activeGameId) && (
+                <span className="text-[10px] bg-primary/15 text-primary px-2 py-0.5 rounded-full font-medium">
+                  {gamePresets.find(p => p.id === activeGameId)!.name}
+                </span>
+              )}
+            </span>
+          </div>
+          <div className="p-4">
+            <div className="flex flex-wrap items-end gap-3">
+              {/* Logo preview */}
+              {sharedLogoImage && (
+                <div className="h-14 w-28 rounded border border-border overflow-hidden bg-muted/20 flex-shrink-0">
+                  <img
+                    src={sharedLogoImage.objectUrl}
+                    alt="Logo do jogo"
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+              )}
+
+              {/* Upload button */}
+              <input
+                ref={logoInputRef}
+                type="file"
+                accept="image/png,image/*"
+                className="hidden"
+                onChange={e => {
+                  const file = e.target.files?.[0];
+                  if (file) handleLogoUpload(file);
+                  e.target.value = '';
+                }}
+              />
+              <Button
+                variant={sharedLogoImage ? 'secondary' : 'outline'}
+                size="sm"
+                className="h-8 text-xs gap-1.5"
+                onClick={() => logoInputRef.current?.click()}
+              >
+                <Upload className="w-3 h-3" />
+                {sharedLogoImage ? 'Trocar Logo' : 'Subir Logo'}
+              </Button>
+
+              {/* Save as game preset */}
+              {sharedLogoImage && (
+                <div className="flex items-end gap-2">
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-muted-foreground font-medium">Nome do jogo</label>
+                    <input
+                      type="text"
+                      value={gameNameInput}
+                      onChange={e => setGameNameInput(e.target.value)}
+                      placeholder="Ex: Originais"
+                      className="h-8 w-40 px-2 rounded-md bg-input border border-border text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                    />
+                  </div>
+                  <Button
+                    size="sm"
+                    className="h-8 text-xs gap-1.5"
+                    disabled={!gameNameInput.trim()}
+                    onClick={saveCurrentAsGamePreset}
+                  >
+                    <Save className="w-3 h-3" />
+                    Salvar Jogo
+                  </Button>
+                </div>
+              )}
+
+              {/* Saved presets quick-load */}
+              {gamePresets.length > 0 && (
+                <div className="flex items-center gap-1.5 ml-auto">
+                  <span className="text-[10px] text-muted-foreground">Jogos salvos:</span>
+                  {gamePresets.map(preset => (
+                    <div key={preset.id} className="flex items-center gap-0.5">
+                      <button
+                        onClick={() => loadGamePreset(preset)}
+                        className={cn(
+                          'px-2.5 py-1 rounded text-[11px] font-medium transition-colors',
+                          activeGameId === preset.id
+                            ? 'bg-primary text-primary-foreground'
+                            : 'bg-muted/40 text-muted-foreground hover:bg-muted/60',
+                        )}
+                      >
+                        {preset.name}
+                      </button>
+                      <button
+                        onClick={() => deleteGamePreset(preset.id)}
+                        className="text-muted-foreground/40 hover:text-destructive text-[10px] px-1 transition-colors"
+                        title="Remover jogo"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* === Preview === */}
         <div className="rounded-xl border border-border bg-card overflow-hidden">
           <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-muted/30">
             <div>
