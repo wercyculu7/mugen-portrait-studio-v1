@@ -32,6 +32,7 @@ import moldeOverlay04 from '@/assets/molde_overlay_04.png';
 import moldeOverlay05 from '@/assets/molde_overlay_05.png';
 import moldeOverlay06 from '@/assets/molde_overlay_06.png';
 
+// --- Base icons ---
 import iconFire from '@/assets/icons/type-fire.png';
 import iconIce from '@/assets/icons/type-ice.png';
 import iconThunder from '@/assets/icons/type-thunder.png';
@@ -39,31 +40,109 @@ import iconWind from '@/assets/icons/type-wind.png';
 import iconAqua from '@/assets/icons/type-aqua.png';
 import iconDark from '@/assets/icons/type-dark.png';
 import iconLight from '@/assets/icons/type-light.png';
-import iconNecro from '@/assets/icons/type-necro.png';
-import iconBlade from '@/assets/icons/type-blade.png';
-import iconGunner from '@/assets/icons/type-gunner.png';
+import iconSpirit from '@/assets/icons/type-spirit.png';
+import iconEdge from '@/assets/icons/type-edge.png';
+import iconRanger from '@/assets/icons/type-ranger.png';
 import iconBrawler from '@/assets/icons/type-brawler.png';
 import iconPsycho from '@/assets/icons/type-psycho.png';
 import iconSpeed from '@/assets/icons/type-speed.png';
 import iconGuard from '@/assets/icons/type-guard.png';
-import iconChaos from '@/assets/icons/type-chaos.png';
+import iconFlux from '@/assets/icons/type-flux.png';
+// --- Extra icons ---
+import iconNature from '@/assets/icons/type-nature.png';
+import iconPoison from '@/assets/icons/type-poison.png';
+import iconEarth from '@/assets/icons/type-earth.png';
+import iconSolar from '@/assets/icons/type-solar.png';
+import iconLunar from '@/assets/icons/type-lunar.png';
+import iconCosmic from '@/assets/icons/type-cosmic.png';
+import iconBio from '@/assets/icons/type-bio.png';
+import iconToxic from '@/assets/icons/type-toxic.png';
+import iconFrost from '@/assets/icons/type-frost.png';
+import iconHellfire from '@/assets/icons/type-hellfire.png';
+import iconTech from '@/assets/icons/type-tech.png';
+import iconArcane from '@/assets/icons/type-arcane.png';
+import iconEnergy from '@/assets/icons/type-energy.png';
+import iconMind from '@/assets/icons/type-mind.png';
+import iconStealth from '@/assets/icons/type-stealth.png';
+import iconVital from '@/assets/icons/type-vital.png';
+import iconHex from '@/assets/icons/type-hex.png';
+import iconDragon from '@/assets/icons/type-dragon.png';
+import iconHoly from '@/assets/icons/type-holy.png';
+import iconStorm from '@/assets/icons/type-storm.png';
+import iconDefense from '@/assets/icons/type-defense.png';
+import iconPrecision from '@/assets/icons/type-precision.png';
+import iconBurst from '@/assets/icons/type-burst.png';
+// --- Bonus icons ---
+import iconAlchemy from '@/assets/icons/type-alchemy.png';
+import iconRune from '@/assets/icons/type-rune.png';
+import iconGravity from '@/assets/icons/type-gravity.png';
+import iconVoid from '@/assets/icons/type-void.png';
+import iconShadow from '@/assets/icons/type-shadow.png';
+import iconRadiant from '@/assets/icons/type-radiant.png';
+import iconCrystal from '@/assets/icons/type-crystal.png';
+import iconWood from '@/assets/icons/type-wood.png';
+import iconMagma from '@/assets/icons/type-magma.png';
+import iconGlacier from '@/assets/icons/type-glacier.png';
+import iconTempest from '@/assets/icons/type-tempest.png';
+import iconAbyss from '@/assets/icons/type-abyss.png';
+import iconCurseEye from '@/assets/icons/type-curse-eye.png';
+import iconControl from '@/assets/icons/type-control.png';
+import iconTrickster from '@/assets/icons/type-trickster.png';
 
 const ABILITY_TYPE_ICONS: Record<string, { src: string; label: string }> = {
-  fire:    { src: iconFire,    label: 'Fire' },
-  ice:     { src: iconIce,     label: 'Ice' },
-  thunder: { src: iconThunder, label: 'Thunder' },
-  wind:    { src: iconWind,    label: 'Wind' },
-  aqua:    { src: iconAqua,    label: 'Aqua' },
-  dark:    { src: iconDark,    label: 'Dark' },
-  light:   { src: iconLight,   label: 'Light' },
-  necro:   { src: iconNecro,   label: 'Necro' },
-  blade:   { src: iconBlade,   label: 'Blade' },
-  gunner:  { src: iconGunner,  label: 'Gunner' },
-  brawler: { src: iconBrawler, label: 'Brawler' },
-  psycho:  { src: iconPsycho,  label: 'Psycho' },
-  speed:   { src: iconSpeed,   label: 'Speed' },
-  guard:   { src: iconGuard,   label: 'Guard' },
-  chaos:   { src: iconChaos,   label: 'Chaos' },
+  fire:       { src: iconFire,       label: 'Fire' },
+  ice:        { src: iconIce,        label: 'Ice' },
+  thunder:    { src: iconThunder,    label: 'Thunder' },
+  wind:       { src: iconWind,       label: 'Wind' },
+  aqua:       { src: iconAqua,       label: 'Aqua' },
+  dark:       { src: iconDark,       label: 'Dark' },
+  light:      { src: iconLight,      label: 'Light' },
+  spirit:     { src: iconSpirit,     label: 'Spirit' },
+  edge:       { src: iconEdge,       label: 'Edge' },
+  ranger:     { src: iconRanger,     label: 'Ranger' },
+  brawler:    { src: iconBrawler,    label: 'Brawler' },
+  psycho:     { src: iconPsycho,     label: 'Psycho' },
+  speed:      { src: iconSpeed,      label: 'Speed' },
+  guard:      { src: iconGuard,      label: 'Guard' },
+  flux:       { src: iconFlux,       label: 'Flux' },
+  nature:     { src: iconNature,     label: 'Nature' },
+  poison:     { src: iconPoison,     label: 'Poison' },
+  earth:      { src: iconEarth,      label: 'Earth' },
+  solar:      { src: iconSolar,      label: 'Solar' },
+  lunar:      { src: iconLunar,      label: 'Lunar' },
+  cosmic:     { src: iconCosmic,     label: 'Cosmic' },
+  bio:        { src: iconBio,        label: 'Bio' },
+  toxic:      { src: iconToxic,      label: 'Toxic' },
+  frost:      { src: iconFrost,      label: 'Frost' },
+  hellfire:   { src: iconHellfire,   label: 'Hellfire' },
+  tech:       { src: iconTech,       label: 'Tech' },
+  arcane:     { src: iconArcane,     label: 'Arcane' },
+  energy:     { src: iconEnergy,     label: 'Energy' },
+  mind:       { src: iconMind,       label: 'Mind' },
+  stealth:    { src: iconStealth,    label: 'Stealth' },
+  vital:      { src: iconVital,      label: 'Vital' },
+  hex:        { src: iconHex,        label: 'Hex' },
+  dragon:     { src: iconDragon,     label: 'Dragon' },
+  holy:       { src: iconHoly,       label: 'Holy' },
+  storm:      { src: iconStorm,      label: 'Storm' },
+  defense:    { src: iconDefense,    label: 'Defense' },
+  precision:  { src: iconPrecision,  label: 'Precision' },
+  burst:      { src: iconBurst,      label: 'Burst' },
+  alchemy:    { src: iconAlchemy,    label: 'Alchemy' },
+  rune:       { src: iconRune,       label: 'Rune' },
+  gravity:    { src: iconGravity,    label: 'Gravity' },
+  void:       { src: iconVoid,       label: 'Void' },
+  shadow:     { src: iconShadow,     label: 'Shadow' },
+  radiant:    { src: iconRadiant,    label: 'Radiant' },
+  crystal:    { src: iconCrystal,    label: 'Crystal' },
+  wood:       { src: iconWood,       label: 'Wood' },
+  magma:      { src: iconMagma,      label: 'Magma' },
+  glacier:    { src: iconGlacier,    label: 'Glacier' },
+  tempest:    { src: iconTempest,    label: 'Tempest' },
+  abyss:      { src: iconAbyss,      label: 'Abyss' },
+  curse_eye:  { src: iconCurseEye,   label: 'Curse Eye' },
+  control:    { src: iconControl,    label: 'Control' },
+  trickster:  { src: iconTrickster,  label: 'Trickster' },
 };
 
 /**
