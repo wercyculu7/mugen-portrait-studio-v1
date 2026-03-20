@@ -465,6 +465,7 @@ function drawToCanvas(
   alignments: CharacterAlignmentMap,
   overlayMold: HTMLImageElement | null,
   abilityIconImg: HTMLImageElement | null,
+  abilityBarImg: HTMLImageElement | null,
   characterContentBounds: ContentBounds | null,
   renderScale = 1,
 ) {
