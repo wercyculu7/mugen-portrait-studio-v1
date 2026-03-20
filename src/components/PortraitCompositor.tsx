@@ -2029,25 +2029,73 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
 
                   type LayerInfo = { name: string; left: number; top: number; width: number; height: number; visible: boolean; opacity: number; type: string };
                   type TL = { name: string; left: number; top: number; width: number; height: number; text: string; fontSize: number; fontFamily: string; color: string; justification: string };
+                  type Bounds = { left: number; top: number; right: number; bottom: number };
                   const allLayers: LayerInfo[] = [];
                   const textResults: TL[] = [];
 
-                  function walk(children: any[] | undefined, depth = 0) {
-                    if (!children) return;
+                  const normalizeOpacity = (value: unknown) => {
+                    if (typeof value !== 'number' || !Number.isFinite(value)) return 100;
+                    const pct = value <= 1 ? value * 100 : value <= 255 ? (value / 255) * 100 : value;
+                    return Math.max(0, Math.min(100, Math.round(pct)));
+                  };
+
+                  const mergeBounds = (items: Array<Bounds | null>): Bounds | null => {
+                    const valid = items.filter((item): item is Bounds => Boolean(item));
+                    if (valid.length === 0) return null;
+                    return valid.reduce((acc, item) => ({
+                      left: Math.min(acc.left, item.left),
+                      top: Math.min(acc.top, item.top),
+                      right: Math.max(acc.right, item.right),
+                      bottom: Math.max(acc.bottom, item.bottom),
+                    }));
+                  };
+
+                  const getOwnBounds = (layer: any): Bounds | null => {
+                    const left = typeof layer.left === 'number' ? layer.left : 0;
+                    const top = typeof layer.top === 'number' ? layer.top : 0;
+                    const right = typeof layer.right === 'number' ? layer.right : undefined;
+                    const bottom = typeof layer.bottom === 'number' ? layer.bottom : undefined;
+
+                    if (typeof right === 'number' && typeof bottom === 'number' && right > left && bottom > top) {
+                      return { left, top, right, bottom };
+                    }
+
+                    if (layer.canvas?.width > 0 && layer.canvas?.height > 0) {
+                      return {
+                        left,
+                        top,
+                        right: left + layer.canvas.width,
+                        bottom: top + layer.canvas.height,
+                      };
+                    }
+
+                    return null;
+                  };
+
+                  function walk(children: any[] | undefined, depth = 0): Array<Bounds | null> {
+                    if (!children) return [];
+                    const results: Array<Bounds | null> = [];
+
                     for (const layer of children) {
-                      const w = (layer.right ?? 0) - (layer.left ?? 0);
-                      const h = (layer.bottom ?? 0) - (layer.top ?? 0);
+                      const childBoundsList = walk(layer.children, depth + 1);
+                      const ownBounds = getOwnBounds(layer);
+                      const resolvedBounds = ownBounds ?? mergeBounds(childBoundsList);
+
+                      const left = resolvedBounds?.left ?? (layer.left ?? 0);
+                      const top = resolvedBounds?.top ?? (layer.top ?? 0);
+                      const width = resolvedBounds ? Math.max(0, resolvedBounds.right - resolvedBounds.left) : 0;
+                      const height = resolvedBounds ? Math.max(0, resolvedBounds.bottom - resolvedBounds.top) : 0;
                       const isGroup = !!(layer.children?.length);
                       const prefix = '  '.repeat(depth);
 
                       allLayers.push({
                         name: `${prefix}${layer.name ?? '(sem nome)'}`,
-                        left: layer.left ?? 0,
-                        top: layer.top ?? 0,
-                        width: w,
-                        height: h,
+                        left,
+                        top,
+                        width,
+                        height,
                         visible: !layer.hidden,
-                        opacity: Math.round(((layer.opacity ?? 255) / 255) * 100),
+                        opacity: normalizeOpacity(layer.opacity),
                         type: isGroup ? 'grupo' : (layer.text?.text ? 'texto' : (layer.placedLayer ? 'smart-object' : 'camada')),
                       });
 
@@ -2066,10 +2114,10 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
 
                         textResults.push({
                           name: layer.name ?? '(sem nome)',
-                          left: layer.left ?? 0,
-                          top: layer.top ?? 0,
-                          width: w,
-                          height: h,
+                          left,
+                          top,
+                          width,
+                          height,
                           text: (layer.text.text ?? '').replace(/\r/g, '\\n').trim(),
                           fontSize: firstRun.fontSize ?? style.fontSize ?? 0,
                           fontFamily: firstRun.font?.name ?? style.font?.name ?? '?',
@@ -2077,8 +2125,11 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
                           justification: layer.text.paragraphStyle?.justification ?? style.justification ?? 'left',
                         });
                       }
-                      if (layer.children) walk(layer.children, depth + 1);
+
+                      results.push(resolvedBounds ?? null);
                     }
+
+                    return results;
                   }
 
                   walk(psd.children);

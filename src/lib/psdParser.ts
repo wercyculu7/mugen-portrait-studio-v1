@@ -43,9 +43,76 @@ export interface PsdInfo {
 
 let layerCounter = 0;
 
+type LayerBounds = {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+};
+
+function normalizeOpacity(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 100;
+  const pct = value <= 1 ? value * 100 : value <= 255 ? (value / 255) * 100 : value;
+  return Math.max(0, Math.min(100, Math.round(pct)));
+}
+
+function getOwnBounds(layer: any): LayerBounds | null {
+  const left = typeof layer.left === 'number' ? layer.left : 0;
+  const top = typeof layer.top === 'number' ? layer.top : 0;
+  const right = typeof layer.right === 'number' ? layer.right : undefined;
+  const bottom = typeof layer.bottom === 'number' ? layer.bottom : undefined;
+
+  if (typeof right === 'number' && typeof bottom === 'number' && right > left && bottom > top) {
+    return { left, top, right, bottom };
+  }
+
+  if (layer.canvas?.width > 0 && layer.canvas?.height > 0) {
+    return {
+      left,
+      top,
+      right: left + layer.canvas.width,
+      bottom: top + layer.canvas.height,
+    };
+  }
+
+  return null;
+}
+
+function infoToBounds(info: PsdLayerInfo): LayerBounds | null {
+  if (info.width <= 0 || info.height <= 0) return null;
+  return {
+    left: info.left,
+    top: info.top,
+    right: info.left + info.width,
+    bottom: info.top + info.height,
+  };
+}
+
+function mergeBounds(items: Array<LayerBounds | null>): LayerBounds | null {
+  const valid = items.filter((item): item is LayerBounds => Boolean(item));
+  if (valid.length === 0) return null;
+
+  return valid.reduce((acc, item) => ({
+    left: Math.min(acc.left, item.left),
+    top: Math.min(acc.top, item.top),
+    right: Math.max(acc.right, item.right),
+    bottom: Math.max(acc.bottom, item.bottom),
+  }));
+}
+
 function mapLayer(layer: any): PsdLayerInfo {
   const isGroup = !!(layer.children && layer.children.length > 0);
   const id = `layer-${layerCounter++}`;
+
+  const mappedChildren = isGroup ? layer.children.map(mapLayer) : undefined;
+  const ownBounds = getOwnBounds(layer);
+  const childBounds = mappedChildren ? mergeBounds(mappedChildren.map(infoToBounds)) : null;
+  const resolvedBounds = ownBounds ?? childBounds;
+
+  const left = resolvedBounds?.left ?? (layer.left ?? 0);
+  const top = resolvedBounds?.top ?? (layer.top ?? 0);
+  const width = resolvedBounds ? Math.max(0, resolvedBounds.right - resolvedBounds.left) : 0;
+  const height = resolvedBounds ? Math.max(0, resolvedBounds.bottom - resolvedBounds.top) : 0;
 
   // Smart Object detection
   const isSmartObject = !!(layer.placedLayer);
@@ -65,7 +132,7 @@ function mapLayer(layer: any): PsdLayerInfo {
     const style = layer.text.style || {};
     const font = style.font;
     const fillColor = style.fillColor;
-    
+
     textStyle = {
       fontSize: style.fontSize || 24,
       fontFamily: font?.name || 'Arial',
@@ -80,14 +147,14 @@ function mapLayer(layer: any): PsdLayerInfo {
     name: layer.name || '(sem nome)',
     type: isGroup ? 'group' : 'layer',
     visible: !layer.hidden,
-    opacity: Math.round(((layer.opacity ?? 255) / 255) * 100),
-    width: (layer.right ?? 0) - (layer.left ?? 0),
-    height: (layer.bottom ?? 0) - (layer.top ?? 0),
-    left: layer.left ?? 0,
-    top: layer.top ?? 0,
+    opacity: normalizeOpacity(layer.opacity),
+    width,
+    height,
+    left,
+    top,
     blendMode: layer.blendMode || 'normal',
-    children: isGroup ? layer.children.map(mapLayer) : undefined,
-    hasImageData: ((layer.right ?? 0) - (layer.left ?? 0)) > 0 && ((layer.bottom ?? 0) - (layer.top ?? 0)) > 0,
+    children: mappedChildren,
+    hasImageData: width > 0 && height > 0,
     canvas: layer.canvas || null,
     id,
     isSmartObject,
