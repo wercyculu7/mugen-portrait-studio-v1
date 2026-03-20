@@ -871,6 +871,7 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
   const [psdExtractResult, setPsdExtractResult] = useState<string | null>(null);
   const [fontsLoaded, setFontsLoaded] = useState(false);
   const [abilityTypeId, setAbilityTypeId] = useState<string>('');
+  const [abilityDropdownOpen, setAbilityDropdownOpen] = useState(false);
   const [abilityIconImg, setAbilityIconImg] = useState<HTMLImageElement | null>(null);
   const [sharedCharacterContentBounds, setSharedCharacterContentBounds] = useState<ContentBounds | null>(null);
 
