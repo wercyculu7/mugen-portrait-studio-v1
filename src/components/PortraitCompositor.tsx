@@ -902,6 +902,13 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
     img.src = ABILITY_TYPE_ICONS[abilityTypeId].src;
   }, [abilityTypeId]);
 
+  // Load ability bar image once
+  useEffect(() => {
+    const img = new Image();
+    img.onload = () => setAbilityBarImgEl(img);
+    img.src = abilityBarPng;
+  }, []);
+
 
   const characterSlots = useMemo(() => getCharacterSlots(manifest), [manifest]);
   const logoSlots = useMemo(() => getLogoSlots(manifest), [manifest]);
