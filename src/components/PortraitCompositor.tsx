@@ -1051,7 +1051,7 @@ export function PortraitCompositor({ manifest, className }: PortraitCompositorPr
       const c = document.createElement('canvas');
       c.width = soW;
       c.height = soH;
-      const ctx = c.getContext('2d', { colorSpace: 'srgb' })!;
+      const ctx = c.getContext('2d', { colorSpace: CANVAS_COLOR_SPACE })!;
       ctx.clearRect(0, 0, soW, soH);
 
       // Source crop based on content bounds
