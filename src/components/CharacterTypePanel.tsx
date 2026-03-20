@@ -7,6 +7,22 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import type { MugenCharacterData } from '@/lib/mugenParser';
 
+import iconFire from '@/assets/icons/type-fire.png';
+import iconIce from '@/assets/icons/type-ice.png';
+import iconThunder from '@/assets/icons/type-thunder.png';
+import iconWind from '@/assets/icons/type-wind.png';
+import iconAqua from '@/assets/icons/type-aqua.png';
+import iconDark from '@/assets/icons/type-dark.png';
+import iconLight from '@/assets/icons/type-light.png';
+import iconNecro from '@/assets/icons/type-necro.png';
+import iconBlade from '@/assets/icons/type-blade.png';
+import iconGunner from '@/assets/icons/type-gunner.png';
+import iconBrawler from '@/assets/icons/type-brawler.png';
+import iconPsycho from '@/assets/icons/type-psycho.png';
+import iconSpeed from '@/assets/icons/type-speed.png';
+import iconGuard from '@/assets/icons/type-guard.png';
+import iconChaos from '@/assets/icons/type-chaos.png';
+
 export interface ClassifyResult {
   primaryType: string;
   secondaryType: string | null;
@@ -20,22 +36,22 @@ interface CharacterTypePanelProps {
   onClassified: (result: ClassifyResult) => void;
 }
 
-const TYPE_MAP: Record<string, { emoji: string; label: string; color: string }> = {
-  fire:    { emoji: '🔥', label: 'Fire',    color: '#FF4500' },
-  ice:     { emoji: '❄️', label: 'Ice',     color: '#00BFFF' },
-  thunder: { emoji: '⚡', label: 'Thunder', color: '#FFD700' },
-  wind:    { emoji: '💨', label: 'Wind',    color: '#90EE90' },
-  aqua:    { emoji: '🌊', label: 'Aqua',    color: '#1E90FF' },
-  dark:    { emoji: '🌑', label: 'Dark',    color: '#8B00FF' },
-  light:   { emoji: '✨', label: 'Light',   color: '#FFFACD' },
-  necro:   { emoji: '💀', label: 'Necro',   color: '#9B59B6' },
-  blade:   { emoji: '🗡️', label: 'Blade',   color: '#C0C0C0' },
-  gunner:  { emoji: '🔫', label: 'Gunner',  color: '#FF6347' },
-  brawler: { emoji: '👊', label: 'Brawler', color: '#FF8C00' },
-  psycho:  { emoji: '🧲', label: 'Psycho',  color: '#DA70D6' },
-  speed:   { emoji: '⏩', label: 'Speed',   color: '#00FF7F' },
-  guard:   { emoji: '🛡️', label: 'Guard',   color: '#4682B4' },
-  chaos:   { emoji: '🌀', label: 'Chaos',   color: '#FF00AC' },
+const TYPE_MAP: Record<string, { icon: string; label: string; color: string }> = {
+  fire:    { icon: iconFire,    label: 'Fire',    color: '#FF4500' },
+  ice:     { icon: iconIce,     label: 'Ice',     color: '#00BFFF' },
+  thunder: { icon: iconThunder, label: 'Thunder', color: '#FFD700' },
+  wind:    { icon: iconWind,    label: 'Wind',    color: '#90EE90' },
+  aqua:    { icon: iconAqua,    label: 'Aqua',    color: '#1E90FF' },
+  dark:    { icon: iconDark,    label: 'Dark',    color: '#8B00FF' },
+  light:   { icon: iconLight,   label: 'Light',   color: '#FFFACD' },
+  necro:   { icon: iconNecro,   label: 'Necro',   color: '#9B59B6' },
+  blade:   { icon: iconBlade,   label: 'Blade',   color: '#C0C0C0' },
+  gunner:  { icon: iconGunner,  label: 'Gunner',  color: '#FF6347' },
+  brawler: { icon: iconBrawler, label: 'Brawler', color: '#FF8C00' },
+  psycho:  { icon: iconPsycho,  label: 'Psycho',  color: '#DA70D6' },
+  speed:   { icon: iconSpeed,   label: 'Speed',   color: '#00FF7F' },
+  guard:   { icon: iconGuard,   label: 'Guard',   color: '#4682B4' },
+  chaos:   { icon: iconChaos,   label: 'Chaos',   color: '#FF00AC' },
 };
 
 export function CharacterTypePanel({ charData, classifyResult, onClassified }: CharacterTypePanelProps) {
