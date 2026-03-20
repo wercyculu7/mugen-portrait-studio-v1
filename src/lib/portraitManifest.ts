@@ -57,6 +57,8 @@ export interface ManifestLayer {
   nameInsetLeft?: number;
   /** Inset from right edge of SO space for name text centering */
   nameInsetRight?: number;
+  /** Accent color for label portion of status lines (text before "=") */
+  statusLabelColor?: { r: number; g: number; b: number };
 }
 
 export interface PortraitManifest {
