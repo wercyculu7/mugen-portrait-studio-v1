@@ -57,6 +57,8 @@ export interface ManifestLayer {
   nameInsetLeft?: number;
   /** Inset from right edge of SO space for name text centering */
   nameInsetRight?: number;
+  /** Accent color for label portion of status lines (text before "=") */
+  statusLabelColor?: { r: number; g: number; b: number };
 }
 
 export interface PortraitManifest {
@@ -209,15 +211,21 @@ const GROUP_9001_LAYERS: ManifestLayer[] = [
 
   // === Text layers ===
   {
-    id: 'layer-22', name: 'Lista Status 1', kind: 'text', left: 533, top: 107, width: 114, height: 66, opacity: 1, visible: true, renderOrder: 13, role: 'status-text', playerSlot: 1,
-    textDefault: 'Life        = 1000\nPower  = 30',
-    textStyle: { fontSize: 42, fontFamily: 'MyriadPro-Regular', color: { r: 255, g: 255, b: 255 }, justification: 'left' },
+    id: 'layer-22', name: 'Lista Status 1', kind: 'text', left: 0, top: 0, width: 114, height: 66, opacity: 1, visible: true, renderOrder: 13, role: 'status-text', playerSlot: 1,
+    textDefault: 'Life        = 1000\nPower  = 3000\nAttack = 100',
+    textStyle: { fontSize: 14, fontFamily: 'Poppins-SemiBold', color: { r: 255, g: 255, b: 255 }, justification: 'left' },
+    transform: computeSoTransform([533, 107, 647, 119.8, 647, 185.8, 533, 173], 114, 66),
+    soWidth: 114, soHeight: 66,
+    statusLabelColor: { r: 255, g: 0, b: 13 },
   },
   {
-    id: 'layer-17', name: 'Lista Status 2', kind: 'text', left: 2452, top: 109, width: 114, height: 68, opacity: 1, visible: true, renderOrder: 13, role: 'status-text', playerSlot: 2,
-    textDefault: 'Life        = 1000\nPower  = 30',
-    textStyle: { fontSize: 42, fontFamily: 'MyriadPro-Regular', color: { r: 255, g: 255, b: 255 }, justification: 'left' },
+    id: 'layer-17', name: 'Lista Status 2', kind: 'text', left: 0, top: 0, width: 114, height: 68, opacity: 1, visible: true, renderOrder: 13, role: 'status-text', playerSlot: 2,
+    textDefault: 'Life        = 1000\nPower  = 3000\nAttack = 100',
+    textStyle: { fontSize: 14, fontFamily: 'Poppins-SemiBold', color: { r: 255, g: 255, b: 255 }, justification: 'left' },
+    transform: computeSoTransform([2452, 109, 2566, 121.8, 2566, 189.8, 2452, 177], 114, 68),
+    soWidth: 114, soHeight: 68,
     mirrored: true,
+    statusLabelColor: { r: 0, g: 170, b: 255 },
   },
   {
     id: 'layer-6', name: '⚡Burst Lv 2', kind: 'text', left: 0, top: 0, width: 75, height: 57, opacity: 1, visible: true, renderOrder: 16, role: 'status-text', playerSlot: 2,

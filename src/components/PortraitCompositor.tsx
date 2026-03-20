@@ -549,8 +549,28 @@ function drawToCanvas(
           const lines = text.split('\n');
           const totalTextH = lines.length * fontSize * 1.2;
           const startY = originY + (localH - totalTextH) / 2 + fontSize * 0.6;
+          const labelColor = layer.statusLabelColor;
+          const valueColor = s?.color ?? { r: 255, g: 255, b: 255 };
+
           lines.forEach((line, i) => {
-            ctx.fillText(line, x, startY + i * fontSize * 1.2);
+            const lineY = startY + i * fontSize * 1.2;
+
+            if (labelColor && line.includes('=')) {
+              // Dual-color: label in accent color, value in white
+              const eqIdx = line.indexOf('=');
+              const labelPart = line.slice(0, eqIdx);
+              const valuePart = line.slice(eqIdx);
+
+              ctx.textAlign = 'left';
+              ctx.fillStyle = `rgb(${labelColor.r}, ${labelColor.g}, ${labelColor.b})`;
+              ctx.fillText(labelPart, x, lineY);
+
+              const labelWidth = ctx.measureText(labelPart).width;
+              ctx.fillStyle = `rgb(${valueColor.r}, ${valueColor.g}, ${valueColor.b})`;
+              ctx.fillText(valuePart, x + labelWidth, lineY);
+            } else {
+              ctx.fillText(line, x, lineY);
+            }
           });
         }
       }
@@ -622,7 +642,7 @@ export function PortraitCompositor({ manifest, className }: PortraitCompositorPr
   
 
   useEffect(() => {
-    const families = ['MyriadPro-Regular', 'MyriadPro-Bold', 'MyriadPro-SemiBold', 'MyriadPro-Light'];
+    const families = ['MyriadPro-Regular', 'MyriadPro-Bold', 'MyriadPro-SemiBold', 'MyriadPro-Light', 'Poppins-SemiBold', 'Poppins-Black', 'GillSans-CondensedBold'];
     Promise.all(families.map(f => document.fonts.load(`16px "${f}"`).catch(() => null)))
       .then(() => setFontsLoaded(true));
   }, []);
