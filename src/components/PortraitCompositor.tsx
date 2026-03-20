@@ -1143,17 +1143,14 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
     setError(null);
     try {
       const rawImage = await loadImageFromBlob(file);
-      const { image: trimmedImage, blob: trimmedBlob } = await trimTransparentPadding(rawImage);
-      if (rawImage.objectUrl?.startsWith('blob:')) {
-        URL.revokeObjectURL(rawImage.objectUrl);
-      }
+      const bounds = getContentBounds(rawImage.element);
 
       await Promise.all(
         characterSlots.map(slot => {
           const path = `${manifest.storagePath}/${slot.id}.png`;
-          return supabase.storage.from(BUCKET).upload(path, trimmedBlob, {
+          return supabase.storage.from(BUCKET).upload(path, file, {
             upsert: true,
-            contentType: 'image/png',
+            contentType: file.type || 'image/png',
           });
         }),
       );
@@ -1164,17 +1161,19 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
           if (next[slot.id]?.objectUrl?.startsWith('blob:')) {
             URL.revokeObjectURL(next[slot.id].objectUrl);
           }
-          next[slot.id] = trimmedImage;
+          next[slot.id] = rawImage;
         });
         return next;
       });
+
+      setSharedCharacterContentBounds(bounds);
 
       setCharacterAlignments(prev => ({
         ...prev,
         [SHARED_CHARACTER_ALIGNMENT_KEY]: { ...DEFAULT_CHARACTER_ALIGNMENT },
       }));
 
-      setStatus(`"${file.name}" recortado e aplicado aos dois slots de personagem`);
+      setStatus(`"${file.name}" aplicado com recorte inteligente sem perda de qualidade`);
     } catch (err: any) {
       setError(err.message || 'Erro ao carregar PNG');
     }
