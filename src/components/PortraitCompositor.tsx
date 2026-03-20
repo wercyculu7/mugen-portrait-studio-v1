@@ -782,65 +782,44 @@ function drawToCanvas(
     }
   }
 
-  // Draw ability bars (black rounded bar) + icon in white semi-transparent circle
-  {
-    const abilityBars = [
-      { left: 484, top: 487, width: 239, height: 69, playerSlot: 1 },  // P1
-      { left: 2408, top: 487, width: 239, height: 48, playerSlot: 2 }, // P2
+  // Draw ability bars (black rounded bar) + icon directly on top
+  if (abilityBarImg) {
+    const barNatW = abilityBarImg.naturalWidth;
+    const barNatH = abilityBarImg.naturalHeight;
+    const iconSize = barNatH; // icon matches bar height
+
+    const bars = [
+      { left: 484, top: 487, playerSlot: 1 },
+      { left: 2408 + 239 - barNatW, top: 487 + (48 - barNatH) / 2, playerSlot: 2 },
     ];
-    const iconRadius = 26;
 
-    for (const bar of abilityBars) {
+    for (const bar of bars) {
       ctx.save();
+      const barCy = bar.top + barNatH / 2;
 
-      const barCy = bar.top + bar.height / 2;
-
-      // Draw the black bar image if available
-      if (abilityBarImg) {
-        ctx.drawImage(abilityBarImg, bar.left, bar.top, bar.width, bar.height);
-      }
+      // Draw bar image at natural size
+      ctx.drawImage(abilityBarImg, bar.left, bar.top, barNatW, barNatH);
 
       if (abilityIconImg) {
-        // P1: icon at LEFT end; P2: icon at RIGHT end (near respective character)
-        const cx = bar.playerSlot === 1
-          ? bar.left + iconRadius + 2
-          : bar.left + bar.width - iconRadius - 2;
+        // P1: icon at LEFT end (near character); P2: icon at RIGHT end (near character)
+        const iconX = bar.playerSlot === 1
+          ? bar.left
+          : bar.left + barNatW - iconSize;
 
-        // White semi-transparent circle background
-        ctx.beginPath();
-        ctx.arc(cx, barCy, iconRadius, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
-        ctx.fill();
+        ctx.drawImage(abilityIconImg, iconX, bar.top, iconSize, iconSize);
 
-        // Draw icon clipped to circle
-        ctx.beginPath();
-        ctx.arc(cx, barCy, iconRadius - 2, 0, Math.PI * 2);
-        ctx.clip();
-        ctx.drawImage(
-          abilityIconImg,
-          cx - (iconRadius - 2),
-          barCy - (iconRadius - 2),
-          (iconRadius - 2) * 2,
-          (iconRadius - 2) * 2,
-        );
-        ctx.restore();
-        ctx.save();
-
-        // Draw ability text centered in the remaining space
+        // Draw ability text centered in remaining space
         const abilityText = texts['shared-ability'] || '';
         if (abilityText) {
-          const iconDiameter = iconRadius * 2 + 4;
           let textAreaLeft: number;
           let textAreaWidth: number;
 
           if (bar.playerSlot === 1) {
-            // P1: icon is on left, text fills the rest
-            textAreaLeft = bar.left + iconDiameter + 4;
-            textAreaWidth = bar.width - iconDiameter - 8;
+            textAreaLeft = bar.left + iconSize + 4;
+            textAreaWidth = barNatW - iconSize - 8;
           } else {
-            // P2: icon is on right, text fills the left side
             textAreaLeft = bar.left + 4;
-            textAreaWidth = bar.width - iconDiameter - 8;
+            textAreaWidth = barNatW - iconSize - 8;
           }
 
           ctx.font = '25px MyriadPro-Regular, sans-serif';
@@ -848,7 +827,6 @@ function drawToCanvas(
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
 
-          // For P2, the text is mirrored (flipped horizontally)
           if (bar.playerSlot === 2) {
             const textCx = textAreaLeft + textAreaWidth / 2;
             ctx.save();
