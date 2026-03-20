@@ -1042,14 +1042,11 @@ export function PortraitCompositor({ manifest, className }: PortraitCompositorPr
         return next;
       });
 
-      // Auto-center based on content bounds (ignoring transparent pixels)
-      if (primaryCharacterSlot) {
-        const autoAlignment = computeAutoCenter(img, primaryCharacterSlot);
-        setCharacterAlignments(prev => ({
-          ...prev,
-          [SHARED_CHARACTER_ALIGNMENT_KEY]: autoAlignment,
-        }));
-      }
+      // Apply fixed default alignment
+      setCharacterAlignments(prev => ({
+        ...prev,
+        [SHARED_CHARACTER_ALIGNMENT_KEY]: { ...DEFAULT_CHARACTER_ALIGNMENT },
+      }));
 
       setStatus(`"${file.name}" salvo e aplicado aos dois slots de personagem`);
     } catch (err: any) {
