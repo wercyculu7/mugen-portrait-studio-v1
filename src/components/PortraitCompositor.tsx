@@ -1034,8 +1034,9 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
       moldeMaskImg,
       characterAlignments,
       overlayMoldImg,
+      abilityIconImg,
     );
-  }, [manifest, images, texts, difficulty, moldeMaskImg, characterAlignments, overlayMoldImg]);
+  }, [manifest, images, texts, difficulty, moldeMaskImg, characterAlignments, overlayMoldImg, abilityIconImg]);
 
   useEffect(() => {
     renderToCanvas();
