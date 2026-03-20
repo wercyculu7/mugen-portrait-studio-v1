@@ -191,12 +191,17 @@ function loadImageFromBlob(blob: Blob): Promise<LoadedImage> {
   return new Promise((resolve, reject) => {
     const objectUrl = URL.createObjectURL(blob);
     const img = new Image();
-    img.onload = () => resolve({
-      element: img,
-      width: img.naturalWidth,
-      height: img.naturalHeight,
-      objectUrl,
-    });
+    img.decoding = 'async';
+    img.onload = async () => {
+      const bitmap = await decodeBitmapPreservingColor(blob);
+      resolve({
+        element: img,
+        bitmap,
+        width: img.naturalWidth,
+        height: img.naturalHeight,
+        objectUrl,
+      });
+    };
     img.onerror = () => {
       URL.revokeObjectURL(objectUrl);
       reject(new Error('Falha ao carregar imagem'));
