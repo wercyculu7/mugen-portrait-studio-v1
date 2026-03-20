@@ -457,14 +457,16 @@ function drawToCanvas(
           ctx.scale(-1, 1);
         }
 
-        ctx.drawImage(img.element, 0, 0, drawW, drawH);
+        const source = img.bitmap ?? img.element;
+        ctx.drawImage(source, 0, 0, drawW, drawH);
       } else {
+        const source = img.bitmap ?? img.element;
         if (layer.mirrored) {
           ctx.translate(layer.left + layer.width, layer.top);
           ctx.scale(-1, 1);
-          ctx.drawImage(img.element, 0, 0, layer.width, layer.height);
+          ctx.drawImage(source, 0, 0, layer.width, layer.height);
         } else {
-          ctx.drawImage(img.element, layer.left, layer.top, layer.width, layer.height);
+          ctx.drawImage(source, layer.left, layer.top, layer.width, layer.height);
         }
       }
     }
