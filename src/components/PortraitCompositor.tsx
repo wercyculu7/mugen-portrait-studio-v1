@@ -1370,6 +1370,7 @@ export function PortraitCompositor({ manifest, className }: PortraitCompositorPr
                     value={texts['shared-name'] ?? ''}
                     onChange={e => setTexts(prev => ({ ...prev, 'shared-name': e.target.value }))}
                     placeholder="CHARACTER"
+                    maxLength={43}
                     className="w-full h-9 px-3 rounded-md bg-input border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
                   />
                 </div>
