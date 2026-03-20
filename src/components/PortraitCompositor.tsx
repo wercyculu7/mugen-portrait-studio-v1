@@ -86,6 +86,24 @@ let clipMaskImageCache: HTMLImageElement | null = null;
 let clipMaskImagePromise: Promise<HTMLImageElement> | null = null;
 let moldeMaskImageCache: HTMLImageElement | null = null;
 let moldeMaskImagePromise: Promise<HTMLImageElement> | null = null;
+const CANVAS_COLOR_SPACE: PredefinedColorSpace = 'display-p3';
+
+async function decodeBitmapPreservingColor(blob: Blob): Promise<ImageBitmap | undefined> {
+  if (typeof createImageBitmap !== 'function') return undefined;
+
+  try {
+    return await createImageBitmap(blob, {
+      colorSpaceConversion: 'none',
+      premultiplyAlpha: 'none',
+    });
+  } catch {
+    try {
+      return await createImageBitmap(blob);
+    } catch {
+      return undefined;
+    }
+  }
+}
 
 function getClipMaskImage(): Promise<HTMLImageElement> {
   if (clipMaskImageCache) return Promise.resolve(clipMaskImageCache);
