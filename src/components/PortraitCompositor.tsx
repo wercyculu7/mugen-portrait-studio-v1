@@ -622,7 +622,7 @@ export function PortraitCompositor({ manifest, className }: PortraitCompositorPr
   
 
   useEffect(() => {
-    const families = ['MyriadPro-Regular', 'MyriadPro-Bold', 'MyriadPro-SemiBold', 'MyriadPro-Light'];
+    const families = ['MyriadPro-Regular', 'MyriadPro-Bold', 'MyriadPro-SemiBold', 'MyriadPro-Light', 'Poppins-SemiBold', 'Poppins-Black', 'GillSans-CondensedBold'];
     Promise.all(families.map(f => document.fonts.load(`16px "${f}"`).catch(() => null)))
       .then(() => setFontsLoaded(true));
   }, []);
