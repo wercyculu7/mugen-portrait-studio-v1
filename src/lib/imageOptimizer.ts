@@ -52,7 +52,8 @@ function canvasToBuffer(
       reject(new Error('Canvas 2D não suportado'));
       return;
     }
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, 0, 0, width, height);
 
     canvas.toBlob(
