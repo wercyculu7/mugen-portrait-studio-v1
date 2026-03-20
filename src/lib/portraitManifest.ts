@@ -205,9 +205,7 @@ const GROUP_9001_LAYERS: ManifestLayer[] = [
   { id: 'layer-23', name: 'Setas e soco 1', kind: 'image', left: 464, top: 64, width: 54, height: 131, opacity: 1, visible: true, renderOrder: 11, role: 'static', playerSlot: 1 },
   { id: 'layer-18', name: 'Setas e soco 2', kind: 'image', left: 2384, top: 64, width: 53, height: 131, opacity: 1, visible: true, renderOrder: 11, role: 'static', playerSlot: 2 },
 
-  // === Ability bars ===
-  { id: 'layer-34', name: 'Camada Ability 1', kind: 'image', left: 484, top: 487, width: 239, height: 69, opacity: 1, visible: true, renderOrder: 12, role: 'static', playerSlot: 1 },
-  { id: 'layer-32', name: 'Camada Ability 2', kind: 'image', left: 2408, top: 487, width: 239, height: 48, opacity: 1, visible: true, renderOrder: 12, role: 'static', playerSlot: 2 },
+  // === Ability bars (handled programmatically via ability_bar.png) ===
 
   // === Text layers ===
   {
@@ -256,17 +254,7 @@ const GROUP_9001_LAYERS: ManifestLayer[] = [
     transform: { a: 0.9638, b: 0.1117, c: 0, d: 1.0, tx: 122, ty: 152 },
     soWidth: 74, soHeight: 61,
   },
-  {
-    id: 'layer-35', name: 'Ability 1', kind: 'text', left: 503, top: 501, width: 65, height: 24, opacity: 1, visible: true, renderOrder: 14, role: 'ability-text', playerSlot: 1,
-    textDefault: 'Ability',
-    textStyle: { fontSize: 25.48, fontFamily: 'MyriadPro-Regular', color: { r: 255, g: 255, b: 255 }, justification: 'left' },
-  },
-  {
-    id: 'layer-33', name: 'Ability 2', kind: 'text', left: 2555, top: 501, width: 65, height: 24, opacity: 1, visible: true, renderOrder: 14, role: 'ability-text', playerSlot: 2,
-    textDefault: 'Ability',
-    textStyle: { fontSize: 25.48, fontFamily: 'MyriadPro-Regular', color: { r: 255, g: 255, b: 255 }, justification: 'left' },
-    mirrored: true,
-  },
+  // Ability text layers removed — text is now rendered programmatically on the black ability bar
 ];
 
 export const PORTRAIT_MANIFESTS: Record<string, PortraitManifest> = {
