@@ -94,6 +94,7 @@ interface CharacterAlignment {
   offsetY: number;
 }
 
+type ContentBounds = { top: number; bottom: number; left: number; right: number };
 type ImageMap = Record<string, LoadedImage>;
 type CharacterAlignmentMap = Record<string, CharacterAlignment>;
 
