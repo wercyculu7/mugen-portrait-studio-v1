@@ -1267,7 +1267,7 @@ export function PortraitCompositor({ manifest, className }: PortraitCompositorPr
                     style={{
                       width: previewWidth,
                       height: previewHeight,
-                      imageRendering: zoom > 0.9 ? 'pixelated' : 'auto',
+                      imageRendering: 'auto',
                     }}
                     onPointerDown={handlePreviewPointerDown}
                     onPointerMove={handlePreviewPointerMove}
