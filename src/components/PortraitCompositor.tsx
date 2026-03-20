@@ -414,7 +414,7 @@ function drawToCanvas(
         const offscreen = document.createElement('canvas');
         offscreen.width = Math.max(1, Math.round(offscreenWidth * offscreenScale));
         offscreen.height = Math.max(1, Math.round(offscreenHeight * offscreenScale));
-        const offCtx = offscreen.getContext('2d', { willReadFrequently: false, colorSpace: 'srgb' });
+        const offCtx = offscreen.getContext('2d', { willReadFrequently: false, colorSpace: CANVAS_COLOR_SPACE });
         if (!offCtx) {
           ctx.restore();
           continue;
