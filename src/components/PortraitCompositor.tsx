@@ -1762,13 +1762,36 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
                 </div>
                 <div className="pt-2 space-y-1">
                   <label className="text-[11px] text-muted-foreground font-medium">Ability</label>
-                  <input
-                    type="text"
-                    value={texts['shared-ability'] ?? ''}
-                    onChange={e => setTexts(prev => ({ ...prev, 'shared-ability': e.target.value }))}
-                    placeholder="Ability"
-                    className="w-full h-9 px-3 rounded-md bg-input border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-                  />
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={texts['shared-ability'] ?? ''}
+                      onChange={e => setTexts(prev => ({ ...prev, 'shared-ability': e.target.value }))}
+                      placeholder="Ability"
+                      className="flex-1 h-9 px-3 rounded-md bg-input border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                    />
+                    <select
+                      value={abilityTypeId}
+                      onChange={e => {
+                        setAbilityTypeId(e.target.value);
+                        if (e.target.value && ABILITY_TYPE_ICONS[e.target.value]) {
+                          setTexts(prev => ({ ...prev, 'shared-ability': ABILITY_TYPE_ICONS[e.target.value].label }));
+                        }
+                      }}
+                      className="h-9 px-2 rounded-md bg-input border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                    >
+                      <option value="">Sem ícone</option>
+                      {Object.entries(ABILITY_TYPE_ICONS).map(([id, { label }]) => (
+                        <option key={id} value={id}>{label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  {abilityTypeId && ABILITY_TYPE_ICONS[abilityTypeId] && (
+                    <div className="flex items-center gap-2 mt-1">
+                      <img src={ABILITY_TYPE_ICONS[abilityTypeId].src} alt={ABILITY_TYPE_ICONS[abilityTypeId].label} className="w-6 h-6 object-contain" />
+                      <span className="text-xs text-muted-foreground">{ABILITY_TYPE_ICONS[abilityTypeId].label}</span>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
