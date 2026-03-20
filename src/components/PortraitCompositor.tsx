@@ -898,7 +898,7 @@ export function PortraitCompositor({ manifest, className }: PortraitCompositorPr
 
     canvas.width = manifest.canvasWidth;
     canvas.height = manifest.canvasHeight;
-    const ctx = canvas.getContext('2d', { willReadFrequently: false, colorSpace: 'srgb' });
+    const ctx = canvas.getContext('2d', { willReadFrequently: false, colorSpace: CANVAS_COLOR_SPACE });
     if (!ctx) return;
 
     drawToCanvas(
