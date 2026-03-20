@@ -801,8 +801,8 @@ function drawToCanvas(
     for (const bar of bars) {
       ctx.save();
 
-      // Draw bar image at natural size, absolute position
-      ctx.drawImage(abilityBarImg, bar.barLeft, bar.barTop, barNatW, barNatH);
+      // Draw bar image stretched to PSD dimensions
+      ctx.drawImage(abilityBarImg, bar.barLeft, bar.barTop, bar.barW, bar.barH);
 
       if (abilityIconImg) {
         // Trim transparency: find content bounds of the icon
