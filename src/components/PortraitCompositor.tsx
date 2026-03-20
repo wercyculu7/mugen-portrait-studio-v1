@@ -509,7 +509,13 @@ function drawToCanvas(
           const isBurst = layer.name.includes('Burst');
 
           let yOff = baseY;
+          const burstLvl = texts['shared-burst-level'] || '';
           for (const line of layer.textLines) {
+            // Dynamic burst level replacement
+            let lineText = line.text;
+            if (isBurst && burstLvl && lineText.startsWith('Lv')) {
+              lineText = `Lv ${burstLvl}`;
+            }
             const lColor = line.color ?? s?.color ?? { r: 255, g: 255, b: 255 };
             ctx.font = `${line.fontSize}px "${line.fontFamily}", Arial, sans-serif`;
 
