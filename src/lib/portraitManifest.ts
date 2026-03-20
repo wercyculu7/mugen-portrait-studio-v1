@@ -199,7 +199,7 @@ const GROUP_9001_LAYERS: ManifestLayer[] = [
 
   // === Status area ===
   { id: 'layer-20', name: 'Fundo Status 1', kind: 'image', left: 504, top: 87, width: 167, height: 109, opacity: 1, visible: true, renderOrder: 9, role: 'static', playerSlot: 1 },
-  { id: 'layer-15', name: 'Fundo Status 2', kind: 'image', left: 2424, top: 87, width: 167, height: 109, opacity: 1, visible: true, renderOrder: 9, role: 'static', playerSlot: 2 },
+  { id: 'layer-15', name: 'Fundo Status 2', kind: 'image', left: 2424, top: 88, width: 166, height: 109, opacity: 1, visible: true, renderOrder: 9, role: 'static', playerSlot: 2 },
   { id: 'layer-21', name: 'Seta vermelho', kind: 'image', left: 619, top: 149, width: 63, height: 63, opacity: 1, visible: true, renderOrder: 10, role: 'static', playerSlot: 1 },
   { id: 'layer-16', name: 'Seta azul', kind: 'image', left: 2540, top: 149, width: 63, height: 63, opacity: 1, visible: true, renderOrder: 10, role: 'static', playerSlot: 2 },
   { id: 'layer-23', name: 'Setas e soco 1', kind: 'image', left: 464, top: 64, width: 54, height: 131, opacity: 1, visible: true, renderOrder: 11, role: 'static', playerSlot: 1 },
@@ -213,7 +213,7 @@ const GROUP_9001_LAYERS: ManifestLayer[] = [
   {
     id: 'layer-22', name: 'Lista Status 1', kind: 'text', left: 0, top: 0, width: 114, height: 66, opacity: 1, visible: true, renderOrder: 13, role: 'status-text', playerSlot: 1,
     textDefault: 'Life        = 1000\nPower  = 3000\nAttack = 100',
-    textStyle: { fontSize: 18, fontFamily: 'Poppins-SemiBold', color: { r: 255, g: 255, b: 255 }, justification: 'left' },
+    textStyle: { fontSize: 14, fontFamily: 'Poppins-SemiBold', color: { r: 255, g: 255, b: 255 }, justification: 'left' },
     transform: computeSoTransform([540, 100, 654, 112.8, 654, 178.8, 540, 166], 114, 66),
     soWidth: 114, soHeight: 66,
     statusLabelColor: { r: 255, g: 0, b: 13 },
@@ -221,8 +221,8 @@ const GROUP_9001_LAYERS: ManifestLayer[] = [
   {
     id: 'layer-17', name: 'Lista Status 2', kind: 'text', left: 0, top: 0, width: 114, height: 68, opacity: 1, visible: true, renderOrder: 13, role: 'status-text', playerSlot: 2,
     textDefault: 'Life        = 1000\nPower  = 3000\nAttack = 100',
-    textStyle: { fontSize: 18, fontFamily: 'Poppins-SemiBold', color: { r: 255, g: 255, b: 255 }, justification: 'left' },
-    transform: computeSoTransform([2460, 100, 2574, 112.8, 2574, 178.8, 2460, 166], 114, 68),
+    textStyle: { fontSize: 14, fontFamily: 'Poppins-SemiBold', color: { r: 255, g: 255, b: 255 }, justification: 'left' },
+    transform: computeSoTransform([2440, 100, 2554, 112.8, 2554, 180.8, 2440, 168], 114, 68),
     soWidth: 114, soHeight: 68,
     mirrored: true,
     statusLabelColor: { r: 0, g: 170, b: 255 },
