@@ -317,7 +317,9 @@ function getCoverPlacement(
 
 function drawImageCoverAligned(
   ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement,
+  source: CanvasImageSource,
+  sourceWidth: number,
+  sourceHeight: number,
   dx: number,
   dy: number,
   dw: number,
@@ -325,14 +327,14 @@ function drawImageCoverAligned(
   alignment: CharacterAlignment,
 ) {
   const { drawX, drawY, drawWidth, drawHeight } = getCoverPlacement(
-    img.naturalWidth,
-    img.naturalHeight,
+    sourceWidth,
+    sourceHeight,
     dw,
     dh,
     alignment,
   );
 
-  ctx.drawImage(img, dx + drawX, dy + drawY, drawWidth, drawHeight);
+  ctx.drawImage(source, dx + drawX, dy + drawY, drawWidth, drawHeight);
 }
 
 function drawToCanvas(
