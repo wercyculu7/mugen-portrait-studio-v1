@@ -1,42 +1,26 @@
 
 
-## Plano: Molde do Personagem como Máscara de Recorte
+## Plan: Unify "Centralizar" button with upload defaults
 
-### O que vai acontecer
+### Problem
+- Upload applies fixed defaults: `scale: 0.80`, `offsetX: 0`, `offsetY: 66`
+- "Centralizar" button runs a dynamic content-aware calculation producing different values (e.g. 0.81x, 87px)
+- User wants both to behave identically
 
-O PNG do molde (`molde_do_personagem.png`) será usado como **máscara de recorte** para os slots de personagem. Quando você subir um PNG de personagem (reto), ele será automaticamente recortado dentro da forma do molde (torta). O personagem não vai passar acima de Y=142px.
+### Changes
 
-### Passos
+**File: `src/components/PortraitCompositor.tsx`**
 
-1. **Copiar o molde para o projeto** — salvar `molde_do_personagem.png` em `src/assets/` para uso direto no código
+Replace the entire "Centralizar" button's `onClick` handler (lines 2082-2142) with a simple call to apply `DEFAULT_CHARACTER_ALIGNMENT`:
 
-2. **Adicionar campo `clipMask` no ManifestLayer** (`portraitManifest.ts`)
-   - Novo campo opcional `clipMaskAsset?: string` nos slots de character
-   - Limite superior `clipTopY?: number` = 142 para impedir o personagem de passar da linha
+```tsx
+onClick={() => {
+  updateCharacterAlignment({ ...DEFAULT_CHARACTER_ALIGNMENT });
+}}
+```
 
-3. **Criar lógica de máscara no compositor** (`PortraitCompositor.tsx`)
-   - Para cada slot de personagem com `clipMaskAsset`:
-     - Criar um canvas temporário (offscreen)
-     - Desenhar o personagem nesse canvas (respeitando o limite Y=142)
-     - Aplicar o molde com `globalCompositeOperation = 'destination-in'` — isso recorta o personagem na forma do molde
-     - Desenhar o resultado no canvas principal com a transform correta
-   - No preview DOM: usar CSS `mask-image` com o mesmo molde PNG
+This makes "Centralizar" always reset to the same `0.80x / 0px / 66px` values used on upload.
 
-4. **Aplicar nos dois lados** — P1 e P2 usam o mesmo molde (P2 pode ser espelhado se necessário)
-
-5. **Ajustar ordem de renderização**
-   - Character (recortado pelo molde): renderOrder 5
-   - Molde prata (frame metálico por cima): renderOrder 6 (já está assim)
-   - Difficulty: renderOrder 15 (já está na frente)
-
-### Resultado
-- Personagem reto → entra no molde torto → fica recortado automaticamente
-- Não passa de Y=142px
-- Molde prata fica por cima como frame
-- Funciona nos dois lados (P1 e P2)
-
-### Arquivos afetados
-- `src/assets/molde_do_personagem.png` (novo)
-- `src/lib/portraitManifest.ts` (adicionar clipMask nos character slots)
-- `src/components/PortraitCompositor.tsx` (lógica de máscara + limite Y)
+### Content-aware cropping on character
+The `getContentBounds` is currently only used by the "Centralizar" button's old logic — the upload path does NOT use it for characters (it applies fixed defaults). Since we're removing the dynamic calculation from "Centralizar", the content-aware cropping for characters won't be active. The logo upload still uses it. This matches what the user wants: fixed predictable positioning for characters.
 
