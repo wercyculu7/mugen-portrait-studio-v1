@@ -2069,11 +2069,7 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
                   <Button
                     variant="secondary"
                     onClick={() => {
-                      if (primaryCharacterSlot && sharedCharacterImage) {
-                        updateCharacterAlignment(computeBottomAlignedPlacement(sharedCharacterImage, primaryCharacterSlot));
-                      } else {
-                        updateCharacterAlignment({ ...DEFAULT_CHARACTER_ALIGNMENT });
-                      }
+                      updateCharacterAlignment({ ...DEFAULT_CHARACTER_ALIGNMENT });
                     }}
                   >
                     Centralizar
