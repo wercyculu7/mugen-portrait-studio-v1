@@ -254,17 +254,7 @@ const GROUP_9001_LAYERS: ManifestLayer[] = [
     transform: { a: 0.9638, b: 0.1117, c: 0, d: 1.0, tx: 122, ty: 152 },
     soWidth: 74, soHeight: 61,
   },
-  {
-    id: 'layer-35', name: 'Ability 1', kind: 'text', left: 503, top: 501, width: 65, height: 24, opacity: 1, visible: true, renderOrder: 14, role: 'ability-text', playerSlot: 1,
-    textDefault: 'Ability',
-    textStyle: { fontSize: 25.48, fontFamily: 'MyriadPro-Regular', color: { r: 255, g: 255, b: 255 }, justification: 'left' },
-  },
-  {
-    id: 'layer-33', name: 'Ability 2', kind: 'text', left: 2555, top: 501, width: 65, height: 24, opacity: 1, visible: true, renderOrder: 14, role: 'ability-text', playerSlot: 2,
-    textDefault: 'Ability',
-    textStyle: { fontSize: 25.48, fontFamily: 'MyriadPro-Regular', color: { r: 255, g: 255, b: 255 }, justification: 'left' },
-    mirrored: true,
-  },
+  // Ability text layers removed — text is now rendered programmatically on the black ability bar
 ];
 
 export const PORTRAIT_MANIFESTS: Record<string, PortraitManifest> = {
