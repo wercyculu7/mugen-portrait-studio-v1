@@ -1121,9 +1121,45 @@ export function PortraitCompositor({ manifest, className }: PortraitCompositorPr
   const handleExport = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    renderToCanvas();
 
-    canvas.toBlob(blob => {
+    // Supersampling: render at 2x resolution, then downscale for Photoshop-quality output
+    const SUPERSAMPLE = 2;
+    const hiW = manifest.canvasWidth * SUPERSAMPLE;
+    const hiH = manifest.canvasHeight * SUPERSAMPLE;
+
+    // 1) Render at high resolution
+    const hiCanvas = document.createElement('canvas');
+    hiCanvas.width = hiW;
+    hiCanvas.height = hiH;
+    const hiCtx = hiCanvas.getContext('2d', { colorSpace: 'srgb' });
+    if (!hiCtx) return;
+
+    // Scale up so drawToCanvas paints at 2x
+    hiCtx.scale(SUPERSAMPLE, SUPERSAMPLE);
+    drawToCanvas(
+      hiCtx,
+      manifest.canvasWidth,
+      manifest.canvasHeight,
+      manifest.layers,
+      images,
+      texts,
+      difficulty,
+      moldeMaskImg,
+      characterAlignments,
+      overlayMoldImg,
+    );
+
+    // 2) Downscale to final resolution with high-quality interpolation
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = manifest.canvasWidth;
+    outCanvas.height = manifest.canvasHeight;
+    const outCtx = outCanvas.getContext('2d', { colorSpace: 'srgb' });
+    if (!outCtx) return;
+    outCtx.imageSmoothingEnabled = true;
+    outCtx.imageSmoothingQuality = 'high';
+    outCtx.drawImage(hiCanvas, 0, 0, manifest.canvasWidth, manifest.canvasHeight);
+
+    outCanvas.toBlob(blob => {
       if (!blob) {
         setError('Falha ao exportar');
         return;
@@ -1134,9 +1170,9 @@ export function PortraitCompositor({ manifest, className }: PortraitCompositorPr
       a.download = `portrait-${manifest.id}-export.png`;
       a.click();
       URL.revokeObjectURL(url);
-      setStatus('PNG exportado!');
+      setStatus('PNG exportado com supersampling 2×!');
     }, 'image/png');
-  }, [manifest.id, renderToCanvas]);
+  }, [manifest.id, manifest.canvasWidth, manifest.canvasHeight, manifest.layers, images, texts, difficulty, moldeMaskImg, characterAlignments, overlayMoldImg]);
 
   const loadedImageCount = Object.keys(images).length;
   const previewWidth = Math.max(manifest.canvasWidth * zoom, 1);
