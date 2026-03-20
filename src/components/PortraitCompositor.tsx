@@ -31,6 +31,7 @@ import moldeOverlay03 from '@/assets/molde_overlay_03.png';
 import moldeOverlay04 from '@/assets/molde_overlay_04.png';
 import moldeOverlay05 from '@/assets/molde_overlay_05.png';
 import moldeOverlay06 from '@/assets/molde_overlay_06.png';
+import abilityBarPng from '@/assets/ability_bar.png';
 
 // --- Base icons ---
 import iconFire from '@/assets/icons/type-fire.png';
