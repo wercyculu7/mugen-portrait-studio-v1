@@ -416,8 +416,8 @@ function drawToCanvas(
         // ── Perspective warp: stretch top-left up, shrink bottom-right up ──
         // Left edge: top goes UP by topShift, bottom stays.
         // Right edge: top stays, bottom goes UP by bottomShift.
-        const topLeftShift = 14;    // px to raise top-left corner
-        const bottomRightShift = 14; // px to raise bottom-right corner
+        const topLeftShift = 34;    // px to raise top-left corner
+        const bottomRightShift = 34; // px to raise bottom-right corner
         const numSlices = 80;
         const sliceW = Math.ceil(offscreen.width / numSlices);
 
