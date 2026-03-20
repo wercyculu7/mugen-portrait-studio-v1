@@ -534,11 +534,17 @@ function drawToCanvas(
           const originX = useLocal ? 0 : layer.left;
           const originY = useLocal ? 0 : layer.top;
 
+          // Apply name insets to avoid overlapping with Burst Level text
+          const insetL = layer.nameInsetLeft ?? 0;
+          const insetR = layer.nameInsetRight ?? 0;
+          const textAreaLeft = originX + insetL;
+          const textAreaWidth = localW - insetL - insetR;
+
           const x = just === 'center'
-            ? originX + localW / 2
+            ? textAreaLeft + textAreaWidth / 2
             : just === 'right'
-              ? originX + localW
-              : originX;
+              ? textAreaLeft + textAreaWidth
+              : textAreaLeft;
 
           const lines = text.split('\n');
           const totalTextH = lines.length * fontSize * 1.2;
