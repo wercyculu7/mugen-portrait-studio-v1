@@ -123,7 +123,7 @@ const GROUP_9001_LAYERS: ManifestLayer[] = [
   // Original PSD points (rectangle, no skew)
   {
     id: 'layer-10', name: 'Traçado 1', kind: 'image', left: 80, top: 72, width: 458, height: 973, opacity: 1, visible: true, renderOrder: 5, role: 'character', playerSlot: 1,
-    transform: computeSoTransform([80.09, 67.78, 538.78, 67.78, 538.78, 1049.39, 80.09, 1049.39], 475, 971),
+    transform: computeSoTransform([80.09, 60.78, 538.78, 67.78, 538.78, 1049.39, 80.09, 1049.39], 475, 971),
     soWidth: 475, soHeight: 971,
     clipMaskAsset: 'molde_do_personagem', clipTopY: 210,
   },
