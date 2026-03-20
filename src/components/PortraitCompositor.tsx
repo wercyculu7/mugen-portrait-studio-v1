@@ -256,47 +256,41 @@ function getContentBounds(img: HTMLImageElement): { top: number; bottom: number;
   };
 }
 
-/**
- * Compute alignment so the character's feet (content bottom) always land
- * at the same fixed bottom position, and the content is centered horizontally.
- * Scale stays at DEFAULT (0.80). Bottom anchor = what DEFAULT_CHARACTER_ALIGNMENT
- * produces for a full-height character (bounds.bottom === 1).
- */
-function computeBottomAlignedPlacement(
-  img: LoadedImage,
-  slot: ManifestLayer,
-): CharacterAlignment {
-  const slotW = slot.soWidth ?? slot.width;
-  const slotH = slot.soHeight ?? slot.height;
+async function trimTransparentPadding(
+  image: LoadedImage,
+): Promise<{ image: LoadedImage; blob: Blob }> {
+  const bounds = getContentBounds(image.element);
 
-  const bounds = getContentBounds(img.element);
+  const srcW = image.width;
+  const srcH = image.height;
+  const left = Math.max(0, Math.floor(bounds.left * srcW));
+  const top = Math.max(0, Math.floor(bounds.top * srcH));
+  const right = Math.min(srcW, Math.ceil(bounds.right * srcW));
+  const bottom = Math.min(srcH, Math.ceil(bounds.bottom * srcH));
+  const cropW = Math.max(1, right - left);
+  const cropH = Math.max(1, bottom - top);
 
-  const imgAspect = img.width / img.height;
-  const boxAspect = slotW / slotH;
-  let baseW: number, baseH: number;
-  if (imgAspect > boxAspect) {
-    baseH = slotH;
-    baseW = slotH * imgAspect;
-  } else {
-    baseW = slotW;
-    baseH = slotW / imgAspect;
-  }
+  const canvas = document.createElement('canvas');
+  canvas.width = cropW;
+  canvas.height = cropH;
+  const ctx = canvas.getContext('2d', { colorSpace: 'srgb' });
+  if (!ctx) throw new Error('Falha ao processar imagem');
 
-  const scale = DEFAULT_CHARACTER_ALIGNMENT.scale;
-  const drawW = baseW * scale;
-  const drawH = baseH * scale;
+  // Crop only transparent margins, preserving original pixels/quality.
+  ctx.drawImage(image.element, left, top, cropW, cropH, 0, 0, cropW, cropH);
 
-  // Horizontal: center the visible content in the slot
-  const contentCenterXFrac = (bounds.left + bounds.right) / 2;
-  const offsetX = drawW * (0.5 - contentCenterXFrac);
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      value => {
+        if (value) resolve(value);
+        else reject(new Error('Falha ao recortar imagem'));
+      },
+      'image/png',
+    );
+  });
 
-  // Vertical: anchor feet (content bottom) to the same position as DEFAULT
-  // DEFAULT offsetY (66) assumes bounds.bottom=1, so target bottom =
-  //   (slotH - drawH)/2 + 66 + drawH
-  // For actual bounds.bottom < 1, we shift down to compensate:
-  const offsetY = DEFAULT_CHARACTER_ALIGNMENT.offsetY + drawH * (1 - bounds.bottom);
-
-  return { scale, offsetX, offsetY };
+  const trimmedImage = await loadImageFromBlob(blob);
+  return { image: trimmedImage, blob };
 }
 
 function clipCharacterToShape(
@@ -1036,11 +1030,19 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
   const handleSharedCharacterUpload = useCallback(async (file: File) => {
     setError(null);
     try {
-      const img = await loadImageFromBlob(file);
+      const rawImage = await loadImageFromBlob(file);
+      const { image: trimmedImage, blob: trimmedBlob } = await trimTransparentPadding(rawImage);
+      if (rawImage.objectUrl?.startsWith('blob:')) {
+        URL.revokeObjectURL(rawImage.objectUrl);
+      }
+
       await Promise.all(
         characterSlots.map(slot => {
           const path = `${manifest.storagePath}/${slot.id}.png`;
-          return supabase.storage.from(BUCKET).upload(path, file, { upsert: true, contentType: 'image/png' });
+          return supabase.storage.from(BUCKET).upload(path, trimmedBlob, {
+            upsert: true,
+            contentType: 'image/png',
+          });
         }),
       );
 
@@ -1050,25 +1052,21 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
           if (next[slot.id]?.objectUrl?.startsWith('blob:')) {
             URL.revokeObjectURL(next[slot.id].objectUrl);
           }
-          next[slot.id] = img;
+          next[slot.id] = trimmedImage;
         });
         return next;
       });
 
-      // Content-aware bottom-aligned placement
-      const alignment = primaryCharacterSlot
-        ? computeBottomAlignedPlacement(img, primaryCharacterSlot)
-        : { ...DEFAULT_CHARACTER_ALIGNMENT };
       setCharacterAlignments(prev => ({
         ...prev,
-        [SHARED_CHARACTER_ALIGNMENT_KEY]: alignment,
+        [SHARED_CHARACTER_ALIGNMENT_KEY]: { ...DEFAULT_CHARACTER_ALIGNMENT },
       }));
 
-      setStatus(`"${file.name}" salvo e aplicado aos dois slots de personagem`);
+      setStatus(`"${file.name}" recortado e aplicado aos dois slots de personagem`);
     } catch (err: any) {
       setError(err.message || 'Erro ao carregar PNG');
     }
-  }, [characterSlots, manifest.storagePath, primaryCharacterSlot]);
+  }, [characterSlots, manifest.storagePath]);
 
   const handleLogoUpload = useCallback(async (file: File) => {
     setError(null);
@@ -2071,11 +2069,7 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
                   <Button
                     variant="secondary"
                     onClick={() => {
-                      if (primaryCharacterSlot && sharedCharacterImage) {
-                        updateCharacterAlignment(computeBottomAlignedPlacement(sharedCharacterImage, primaryCharacterSlot));
-                      } else {
-                        updateCharacterAlignment({ ...DEFAULT_CHARACTER_ALIGNMENT });
-                      }
+                      updateCharacterAlignment({ ...DEFAULT_CHARACTER_ALIGNMENT });
                     }}
                   >
                     Centralizar
