@@ -79,7 +79,7 @@ export function CharacterTypePanel({ charData, classifyResult, onClassified }: C
       onClassified(data as ClassifyResult);
       const primary = TYPE_MAP[data.primaryType];
       const secondary = data.secondaryType ? TYPE_MAP[data.secondaryType] : null;
-      toast.success(`Tipo: ${primary?.emoji} ${primary?.label}${secondary ? ` + ${secondary.emoji} ${secondary.label}` : ''}`);
+      toast.success(`Tipo: ${primary?.label}${secondary ? ` + ${secondary.label}` : ''}`);
     } catch (err: any) {
       console.error(err);
       toast.error(err.message || 'Erro ao classificar tipo');
