@@ -721,7 +721,7 @@ interface PortraitCompositorProps {
   initialGameId?: string;
 }
 
-export function PortraitCompositor({ manifest, className }: PortraitCompositorProps) {
+export function PortraitCompositor({ manifest, className, initialGameId }: PortraitCompositorProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const sharedCharacterInputRef = useRef<HTMLInputElement | null>(null);
@@ -756,6 +756,11 @@ export function PortraitCompositor({ manifest, className }: PortraitCompositorPr
   const [overlayMoldImg, setOverlayMoldImg] = useState<HTMLImageElement | null>(null);
   const [psdExtractResult, setPsdExtractResult] = useState<string | null>(null);
   const [fontsLoaded, setFontsLoaded] = useState(false);
+
+  // Game preset state
+  const [gamePresets, setGamePresets] = useState<GamePreset[]>(() => loadGamePresets());
+  const [activeGameId, setActiveGameId] = useState<string | null>(initialGameId ?? null);
+  const [gameNameInput, setGameNameInput] = useState('');
   
 
   useEffect(() => {
