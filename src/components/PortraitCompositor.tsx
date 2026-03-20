@@ -321,6 +321,7 @@ function drawToCanvas(
   moldeMask: HTMLImageElement | null,
   alignments: CharacterAlignmentMap,
   overlayMold: HTMLImageElement | null,
+  renderScale = 1,
 ) {
   ctx.clearRect(0, 0, w, h);
   ctx.imageSmoothingEnabled = true;
@@ -382,26 +383,28 @@ function drawToCanvas(
 
         // Extra width on the right so the character can bleed past the slot
         const extraRight = Math.round(slotWidth * 0.6);
+        const offscreenWidth = slotWidth + extraRight;
+        const offscreenHeight = slotHeight;
+        const offscreenScale = Number.isFinite(renderScale) ? Math.max(1, renderScale) : 1;
         const offscreen = document.createElement('canvas');
-        offscreen.width = slotWidth + extraRight;
-        offscreen.height = slotHeight;
+        offscreen.width = Math.max(1, Math.round(offscreenWidth * offscreenScale));
+        offscreen.height = Math.max(1, Math.round(offscreenHeight * offscreenScale));
         const offCtx = offscreen.getContext('2d', { willReadFrequently: false, colorSpace: 'srgb' });
-        if (offCtx) {
-          offCtx.imageSmoothingEnabled = true;
-          offCtx.imageSmoothingQuality = 'high';
-        }
         if (!offCtx) {
           ctx.restore();
           continue;
         }
 
-        offCtx.clearRect(0, 0, offscreen.width, offscreen.height);
+        offCtx.imageSmoothingEnabled = true;
+        offCtx.imageSmoothingQuality = 'high';
+        offCtx.scale(offscreenScale, offscreenScale);
+        offCtx.clearRect(0, 0, offscreenWidth, offscreenHeight);
         offCtx.save();
 
         // Only clip the top — no trapezoidal clip, right side is free
         if (localClipY > 0) {
           offCtx.beginPath();
-          offCtx.rect(0, localClipY, offscreen.width, offscreen.height - localClipY);
+          offCtx.rect(0, localClipY, offscreenWidth, Math.max(offscreenHeight - localClipY, 0));
           offCtx.clip();
         }
 
@@ -415,7 +418,7 @@ function drawToCanvas(
 
         const { a, b, c, d, tx, ty } = layer.transform;
         ctx.transform(a, b, c, d, tx, ty);
-        ctx.drawImage(offscreen, 0, 0);
+        ctx.drawImage(offscreen, 0, 0, offscreen.width, offscreen.height, 0, 0, offscreenWidth, offscreenHeight);
       } else if (layer.transform) {
         const { a, b, c, d, tx, ty } = layer.transform;
         ctx.transform(a, b, c, d, tx, ty);
