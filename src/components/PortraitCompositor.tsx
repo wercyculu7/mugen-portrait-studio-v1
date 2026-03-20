@@ -176,7 +176,7 @@ function saveAlignments(manifestId: string, alignments: CharacterAlignmentMap) {
 function loadImageFromUrl(url: string): Promise<LoadedImage> {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.crossOrigin = 'anonymous';
+    if (!url.startsWith('data:')) img.crossOrigin = 'anonymous';
     img.onload = () => resolve({
       element: img,
       width: img.naturalWidth,
