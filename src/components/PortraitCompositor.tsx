@@ -1150,6 +1150,7 @@ export function PortraitCompositor({ manifest, className }: PortraitCompositorPr
       moldeMaskImg,
       characterAlignments,
       overlayMoldImg,
+      SUPERSAMPLE,
     );
 
     // 2) Downscale to final resolution with high-quality interpolation
