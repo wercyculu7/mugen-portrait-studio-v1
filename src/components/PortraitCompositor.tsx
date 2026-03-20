@@ -985,6 +985,13 @@ export function PortraitCompositor({ manifest, className }: PortraitCompositorPr
         return next;
       });
 
+      // Apply default alignment when a new character image is loaded
+      setCharacterAlignments(prev => {
+        const next = { ...prev };
+        next[SHARED_CHARACTER_ALIGNMENT_KEY] = { ...DEFAULT_CHARACTER_ALIGNMENT };
+        return next;
+      });
+
       setStatus(`"${file.name}" salvo e aplicado aos dois slots de personagem`);
     } catch (err: any) {
       setError(err.message || 'Erro ao carregar PNG');
