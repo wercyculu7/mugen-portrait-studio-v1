@@ -323,7 +323,8 @@ function drawToCanvas(
   overlayMold: HTMLImageElement | null,
 ) {
   ctx.clearRect(0, 0, w, h);
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
 
   const sharedAlignment = getSharedCharacterAlignment(alignments);
   const orderedLayers = [...layers].sort((left, right) => {
