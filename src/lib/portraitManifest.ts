@@ -144,6 +144,23 @@ const GROUP_9001_LAYERS: ManifestLayer[] = [
     soWidth: 499, soHeight: 39,
   },
 
+  // === Name text (inside Box do Nome, same transform/perspective) ===
+  {
+    id: 'layer-name-text-1', name: 'Nome 1', kind: 'text', left: 0, top: 0, width: 499, height: 39, opacity: 1, visible: true, renderOrder: 7.5, role: 'status-text', playerSlot: 1,
+    textDefault: 'CHARACTER',
+    textStyle: { fontSize: 30, fontFamily: 'MyriadPro-Bold', color: { r: 255, g: 255, b: 255 }, justification: 'center' },
+    transform: computeSoTransform([143.75209873279383, 164.92746146586975, 624.6601191789892, 220.68235294117642, 624.6601191789892, 259.6823529411765, 143.75209873279383, 203.92746146586975], 499, 39),
+    soWidth: 499, soHeight: 39,
+  },
+  {
+    id: 'layer-name-text-2', name: 'Nome 2', kind: 'text', left: 0, top: 0, width: 499, height: 39, opacity: 1, visible: true, renderOrder: 7.5, role: 'status-text', playerSlot: 2,
+    textDefault: 'CHARACTER',
+    textStyle: { fontSize: 30, fontFamily: 'MyriadPro-Bold', color: { r: 255, g: 255, b: 255 }, justification: 'center' },
+    transform: computeSoTransform([2067.879881228894, 164.8306631402579, 2550.087194454579, 218.93385214007787, 2550.087194454579, 257.9338521400779, 2067.879881228894, 203.8306631402579], 499, 39),
+    soWidth: 499, soHeight: 39,
+    mirrored: true,
+  },
+
   // === Logo backgrounds ===
   {
     id: 'layer-19', name: 'Fundo do Logo 1', kind: 'image', left: 172, top: 18, width: 312, height: 178, opacity: 1, visible: true, renderOrder: 8, role: 'static', playerSlot: 1,
