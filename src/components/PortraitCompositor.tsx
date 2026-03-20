@@ -257,24 +257,17 @@ function getContentBounds(img: HTMLImageElement): { top: number; bottom: number;
 }
 
 /**
- * Calculate the alignment needed to center a character image's content
- * (ignoring transparent pixels) inside the slot's visible area.
+ * Compute alignment so the character's feet (content bottom) always land
+ * at the same fixed bottom position, and the content is centered horizontally.
+ * Scale stays at DEFAULT (0.80). Bottom anchor = what DEFAULT_CHARACTER_ALIGNMENT
+ * produces for a full-height character (bounds.bottom === 1).
  */
-function computeAutoCenter(
+function computeBottomAlignedPlacement(
   img: LoadedImage,
   slot: ManifestLayer,
 ): CharacterAlignment {
   const slotW = slot.soWidth ?? slot.width;
   const slotH = slot.soHeight ?? slot.height;
-  const clipY = Math.min(getLocalClipY(slot), slotH);
-  const pad = 12;
-
-  const visTop = clipY + pad;
-  const visBottom = slotH - pad;
-  const visLeft = pad;
-  const visRight = slotW - pad;
-  const visW = visRight - visLeft;
-  const visH = visBottom - visTop;
 
   const bounds = getContentBounds(img.element);
 
@@ -289,28 +282,21 @@ function computeAutoCenter(
     baseH = slotW / imgAspect;
   }
 
-  const contentW = baseW * (bounds.right - bounds.left);
-  const contentH = baseH * (bounds.bottom - bounds.top);
+  const scale = DEFAULT_CHARACTER_ALIGNMENT.scale;
+  const drawW = baseW * scale;
+  const drawH = baseH * scale;
 
-  const fitScale = Math.min(visW / contentW, visH / contentH);
+  // Horizontal: center the visible content in the slot
+  const contentCenterXFrac = (bounds.left + bounds.right) / 2;
+  const offsetX = drawW * (0.5 - contentCenterXFrac);
 
-  const drawW = baseW * fitScale;
-  const drawH = baseH * fitScale;
+  // Vertical: anchor feet (content bottom) to the same position as DEFAULT
+  // DEFAULT offsetY (66) assumes bounds.bottom=1, so target bottom =
+  //   (slotH - drawH)/2 + 66 + drawH
+  // For actual bounds.bottom < 1, we shift down to compensate:
+  const offsetY = DEFAULT_CHARACTER_ALIGNMENT.offsetY + drawH * (1 - bounds.bottom);
 
-  const contentCenterX = (slotW - drawW) / 2 + drawW * ((bounds.left + bounds.right) / 2);
-  const contentCenterY = (slotH - drawH) / 2 + drawH * ((bounds.top + bounds.bottom) / 2);
-
-  const targetCX = visLeft + visW / 2;
-  const targetCY = visTop + visH / 2;
-
-  const shearSkewY = -0.1159 * 0.65;
-  const shearCompensationY = -(shearSkewY * slotW * 0.25);
-
-  return {
-    scale: fitScale,
-    offsetX: targetCX - contentCenterX,
-    offsetY: (targetCY - contentCenterY) + shearCompensationY,
-  };
+  return { scale, offsetX, offsetY };
 }
 
 function clipCharacterToShape(
