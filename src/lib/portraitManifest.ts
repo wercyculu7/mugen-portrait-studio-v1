@@ -59,6 +59,12 @@ export interface ManifestLayer {
   nameInsetRight?: number;
   /** Accent color for label portion of status lines (text before "=") */
   statusLabelColor?: { r: number; g: number; b: number };
+  /**
+   * Perspective quad for trapezoidal rendering (real 4-corner positions on canvas).
+   * [tlX, tlY, trX, trY, brX, brY, blX, blY]
+   * Used for character slots to apply real perspective instead of simple skew.
+   */
+  perspectiveQuad?: number[];
 }
 
 export interface PortraitManifest {
