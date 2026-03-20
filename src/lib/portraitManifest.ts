@@ -214,7 +214,7 @@ const GROUP_9001_LAYERS: ManifestLayer[] = [
     id: 'layer-22', name: 'Lista Status 1', kind: 'text', left: 0, top: 0, width: 114, height: 66, opacity: 1, visible: true, renderOrder: 13, role: 'status-text', playerSlot: 1,
     textDefault: 'Life        = 1000\nPower  = 3000\nAttack = 100',
     textStyle: { fontSize: 14, fontFamily: 'Poppins-SemiBold', color: { r: 255, g: 255, b: 255 }, justification: 'center' },
-    transform: computeSoTransform([540, 101, 654, 113.8, 654, 179.8, 540, 167], 114, 66),
+    transform: computeSoTransform([537, 101, 651, 113.8, 651, 179.8, 537, 167], 114, 66),
     soWidth: 114, soHeight: 66,
     statusLabelColor: { r: 255, g: 0, b: 13 },
   },
