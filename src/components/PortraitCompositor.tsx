@@ -1604,49 +1604,8 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
             </div>
           </div>
 
-          {/* Logo upload card */}
-          <div className="rounded-xl border border-border bg-card overflow-hidden">
-            <div className="px-4 py-3 border-b border-border bg-muted/30">
-              <span className="text-sm font-semibold text-foreground flex items-center gap-2">
-                <Upload className="w-4 h-4 text-primary" />
-                Logo do jogo
-              </span>
-            </div>
-            <div className="p-4 space-y-3">
-              <input
-                ref={logoInputRef}
-                type="file"
-                accept="image/png,image/*"
-                className="hidden"
-                onChange={e => {
-                  const file = e.target.files?.[0];
-                  if (file) handleLogoUpload(file);
-                  e.target.value = '';
-                }}
-              />
-              <label className="text-[11px] text-muted-foreground font-medium">
-                O logo será centralizado automaticamente dentro do fundo do logo nos dois lados.
-              </label>
-              <Button
-                variant={sharedLogoImage ? 'secondary' : 'outline'}
-                size="sm"
-                className="h-8 text-xs gap-1.5 w-full"
-                onClick={() => logoInputRef.current?.click()}
-              >
-                <Upload className="w-3 h-3" />
-                {sharedLogoImage ? 'Trocar Logo' : 'Subir Logo'}
-              </Button>
-              {sharedLogoImage && (
-                <div className="h-16 rounded border border-border overflow-hidden bg-muted/20">
-                  <img
-                    src={sharedLogoImage.objectUrl}
-                    alt="Logo do jogo"
-                    className="h-full w-full object-contain"
-                  />
-                </div>
-              )}
-            </div>
-          </div>
+
+
 
           <div className="rounded-xl border border-border bg-card overflow-hidden">
             <button
