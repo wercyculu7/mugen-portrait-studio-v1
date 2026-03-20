@@ -205,9 +205,7 @@ const GROUP_9001_LAYERS: ManifestLayer[] = [
   { id: 'layer-23', name: 'Setas e soco 1', kind: 'image', left: 464, top: 64, width: 54, height: 131, opacity: 1, visible: true, renderOrder: 11, role: 'static', playerSlot: 1 },
   { id: 'layer-18', name: 'Setas e soco 2', kind: 'image', left: 2384, top: 64, width: 53, height: 131, opacity: 1, visible: true, renderOrder: 11, role: 'static', playerSlot: 2 },
 
-  // === Ability bars ===
-  { id: 'layer-34', name: 'Camada Ability 1', kind: 'image', left: 484, top: 487, width: 239, height: 69, opacity: 1, visible: true, renderOrder: 12, role: 'static', playerSlot: 1 },
-  { id: 'layer-32', name: 'Camada Ability 2', kind: 'image', left: 2408, top: 487, width: 239, height: 48, opacity: 1, visible: true, renderOrder: 12, role: 'static', playerSlot: 2 },
+  // === Ability bars (handled programmatically via ability_bar.png) ===
 
   // === Text layers ===
   {
