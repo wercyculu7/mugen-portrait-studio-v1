@@ -53,6 +53,10 @@ export interface ManifestLayer {
   clipTopY?: number;
   /** Rotation angle in radians (applied around top-left of the layer box) */
   rotation?: number;
+  /** Inset from left edge of SO space for name text centering (avoids Burst Level overlap) */
+  nameInsetLeft?: number;
+  /** Inset from right edge of SO space for name text centering */
+  nameInsetRight?: number;
 }
 
 export interface PortraitManifest {
