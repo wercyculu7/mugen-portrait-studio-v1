@@ -1276,6 +1276,69 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
     ? (alignmentPreview.localClipY / activeAlignmentSlotHeight) * 100
     : 0;
 
+  // --- Game preset functions ---
+  const saveCurrentAsGamePreset = useCallback(() => {
+    if (!gameNameInput.trim()) return;
+    if (!sharedLogoImage) {
+      setError('Suba um logo antes de salvar o jogo');
+      return;
+    }
+    // Convert current logo to data URL
+    const c = document.createElement('canvas');
+    c.width = sharedLogoImage.width;
+    c.height = sharedLogoImage.height;
+    const ctx = c.getContext('2d')!;
+    ctx.drawImage(sharedLogoImage.element, 0, 0);
+    const dataUrl = c.toDataURL('image/png');
+
+    const preset: GamePreset = {
+      id: crypto.randomUUID(),
+      name: gameNameInput.trim(),
+      logoDataUrl: dataUrl,
+      createdAt: Date.now(),
+    };
+    const updated = [...gamePresets, preset];
+    setGamePresets(updated);
+    saveGamePresets(updated);
+    setActiveGameId(preset.id);
+    setGameNameInput('');
+    setStatus(`Jogo "${preset.name}" salvo!`);
+  }, [gameNameInput, sharedLogoImage, gamePresets]);
+
+  const loadGamePreset = useCallback(async (preset: GamePreset) => {
+    setActiveGameId(preset.id);
+    try {
+      const img = await loadImageFromUrl(preset.logoDataUrl);
+      setImages(prev => {
+        const next = { ...prev };
+        logoSlots.forEach(slot => {
+          if (next[slot.id]?.objectUrl?.startsWith('blob:')) {
+            URL.revokeObjectURL(next[slot.id].objectUrl);
+          }
+          next[slot.id] = img;
+        });
+        return next;
+      });
+      setStatus(`Jogo "${preset.name}" carregado`);
+    } catch {
+      setError('Erro ao carregar logo do preset');
+    }
+  }, [logoSlots]);
+
+  const deleteGamePreset = useCallback((presetId: string) => {
+    const updated = gamePresets.filter(p => p.id !== presetId);
+    setGamePresets(updated);
+    saveGamePresets(updated);
+    if (activeGameId === presetId) setActiveGameId(null);
+  }, [gamePresets, activeGameId]);
+
+  // Auto-load game preset on mount
+  useEffect(() => {
+    if (initialGameId) {
+      const preset = gamePresets.find(p => p.id === initialGameId);
+      if (preset) loadGamePreset(preset);
+    }
+  }, []); // only on mount
 
   return (
     <>
