@@ -256,47 +256,41 @@ function getContentBounds(img: HTMLImageElement): { top: number; bottom: number;
   };
 }
 
-/**
- * Compute alignment so the character's feet (content bottom) always land
- * at the same fixed bottom position, and the content is centered horizontally.
- * Scale stays at DEFAULT (0.80). Bottom anchor = what DEFAULT_CHARACTER_ALIGNMENT
- * produces for a full-height character (bounds.bottom === 1).
- */
-function computeBottomAlignedPlacement(
-  img: LoadedImage,
-  slot: ManifestLayer,
-): CharacterAlignment {
-  const slotW = slot.soWidth ?? slot.width;
-  const slotH = slot.soHeight ?? slot.height;
+async function trimTransparentPadding(
+  image: LoadedImage,
+): Promise<{ image: LoadedImage; blob: Blob }> {
+  const bounds = getContentBounds(image.element);
 
-  const bounds = getContentBounds(img.element);
+  const srcW = image.width;
+  const srcH = image.height;
+  const left = Math.max(0, Math.floor(bounds.left * srcW));
+  const top = Math.max(0, Math.floor(bounds.top * srcH));
+  const right = Math.min(srcW, Math.ceil(bounds.right * srcW));
+  const bottom = Math.min(srcH, Math.ceil(bounds.bottom * srcH));
+  const cropW = Math.max(1, right - left);
+  const cropH = Math.max(1, bottom - top);
 
-  const imgAspect = img.width / img.height;
-  const boxAspect = slotW / slotH;
-  let baseW: number, baseH: number;
-  if (imgAspect > boxAspect) {
-    baseH = slotH;
-    baseW = slotH * imgAspect;
-  } else {
-    baseW = slotW;
-    baseH = slotW / imgAspect;
-  }
+  const canvas = document.createElement('canvas');
+  canvas.width = cropW;
+  canvas.height = cropH;
+  const ctx = canvas.getContext('2d', { colorSpace: 'srgb' });
+  if (!ctx) throw new Error('Falha ao processar imagem');
 
-  const scale = DEFAULT_CHARACTER_ALIGNMENT.scale;
-  const drawW = baseW * scale;
-  const drawH = baseH * scale;
+  // Crop only transparent margins, preserving original pixels/quality.
+  ctx.drawImage(image.element, left, top, cropW, cropH, 0, 0, cropW, cropH);
 
-  // Horizontal: center the visible content in the slot
-  const contentCenterXFrac = (bounds.left + bounds.right) / 2;
-  const offsetX = drawW * (0.5 - contentCenterXFrac);
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      value => {
+        if (value) resolve(value);
+        else reject(new Error('Falha ao recortar imagem'));
+      },
+      'image/png',
+    );
+  });
 
-  // Vertical: anchor feet (content bottom) to the same position as DEFAULT
-  // DEFAULT offsetY (66) assumes bounds.bottom=1, so target bottom =
-  //   (slotH - drawH)/2 + 66 + drawH
-  // For actual bounds.bottom < 1, we shift down to compensate:
-  const offsetY = DEFAULT_CHARACTER_ALIGNMENT.offsetY + drawH * (1 - bounds.bottom);
-
-  return { scale, offsetX, offsetY };
+  const trimmedImage = await loadImageFromBlob(blob);
+  return { image: trimmedImage, blob };
 }
 
 function clipCharacterToShape(
