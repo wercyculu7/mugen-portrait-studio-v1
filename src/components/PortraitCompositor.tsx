@@ -782,39 +782,71 @@ function drawToCanvas(
     }
   }
 
-  // Draw ability bars (black rounded bar) + icon + text using PSD coordinates
+  // Draw ability bars (black rounded bar) + icon + text using absolute PSD coordinates
   if (abilityBarImg) {
     const barNatW = abilityBarImg.naturalWidth;
     const barNatH = abilityBarImg.naturalHeight;
 
-    // PSD coordinates for icon and text
-    // P1: icone ability pos:(674,482) 40×49, texto pos:(565,507) 65×24
-    // P2: icone ability 2 pos:(2597,482) 40×49, texto pos:(2487,507) 65×24
-    const ICON_MAX_W = 40;
+    // PSD absolute coordinates (base 3840x1080):
+    // P1: icone ability pos:(674,482) 40×49, texto "Ability" pos:(565,507) 65×24
+    // P2: icone ability 2 pos:(2597,482) 40×49, texto "Ability 2" pos:(2487,507) 65×24
+    // Bar positions inferred from content bounds (PSD rectangles were 0×0)
+    const ICON_BOX_W = 40; // fixed width box for icon
 
     const bars = [
-      { barLeft: 540, barTop: 487, iconX: 674, iconY: 482, textX: 565, textY: 507, textW: 65, textH: 24, playerSlot: 1 },
-      { barLeft: 2408 + 239 - barNatW, barTop: 487, iconX: 2597, iconY: 482, textX: 2487, textY: 507, textW: 65, textH: 24, playerSlot: 2 },
+      { barLeft: 540, barTop: 475, iconX: 674, iconY: 482, textX: 565, textY: 507, textW: 65, textH: 24 },
+      { barLeft: 2462, barTop: 475, iconX: 2597, iconY: 482, textX: 2487, textY: 507, textW: 65, textH: 24 },
     ];
 
     for (const bar of bars) {
       ctx.save();
 
-      // Draw bar image at natural size
+      // Draw bar image at natural size, absolute position
       ctx.drawImage(abilityBarImg, bar.barLeft, bar.barTop, barNatW, barNatH);
 
       if (abilityIconImg) {
-        // Icon: max width 40, keep aspect ratio
+        // Trim transparency: find content bounds of the icon
         const natIW = abilityIconImg.naturalWidth;
         const natIH = abilityIconImg.naturalHeight;
-        const scale = Math.min(ICON_MAX_W / natIW, 1);
-        const drawW = natIW * scale;
-        const drawH = natIH * scale;
 
-        ctx.drawImage(abilityIconImg, bar.iconX, bar.iconY, drawW, drawH);
+        // Create temp canvas to analyze transparency
+        const tmpC = document.createElement('canvas');
+        tmpC.width = natIW;
+        tmpC.height = natIH;
+        const tmpCtx = tmpC.getContext('2d')!;
+        tmpCtx.drawImage(abilityIconImg, 0, 0);
+        const imgData = tmpCtx.getImageData(0, 0, natIW, natIH);
+        const d = imgData.data;
+
+        let minX = natIW, minY = natIH, maxX = 0, maxY = 0;
+        for (let y = 0; y < natIH; y++) {
+          for (let x = 0; x < natIW; x++) {
+            if (d[(y * natIW + x) * 4 + 3] > 10) { // alpha > 10
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+
+        if (maxX >= minX && maxY >= minY) {
+          const contentW = maxX - minX + 1;
+          const contentH = maxY - minY + 1;
+          // Scale so content width = ICON_BOX_W (40px), keep aspect ratio
+          const scale = ICON_BOX_W / contentW;
+          const drawW = contentW * scale;
+          const drawH = contentH * scale;
+          // Draw trimmed content at PSD icon position
+          ctx.drawImage(
+            abilityIconImg,
+            minX, minY, contentW, contentH, // source: trimmed bounds
+            bar.iconX, bar.iconY, drawW, drawH, // dest: PSD position, scaled size
+          );
+        }
       }
 
-      // Draw ability text at PSD position
+      // Draw ability text at absolute PSD position — NO mirroring
       const abilityText = texts['shared-ability'] || '';
       if (abilityText) {
         ctx.font = '25px MyriadPro-Regular, sans-serif';
@@ -824,16 +856,7 @@ function drawToCanvas(
 
         const textCx = bar.textX + bar.textW / 2;
         const textCy = bar.textY + bar.textH / 2;
-
-        if (bar.playerSlot === 2) {
-          ctx.save();
-          ctx.translate(textCx, textCy);
-          ctx.scale(-1, 1);
-          ctx.fillText(abilityText, 0, 0);
-          ctx.restore();
-        } else {
-          ctx.fillText(abilityText, textCx, textCy);
-        }
+        ctx.fillText(abilityText, textCx, textCy);
       }
 
       ctx.restore();
