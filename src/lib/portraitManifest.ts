@@ -199,7 +199,7 @@ const GROUP_9001_LAYERS: ManifestLayer[] = [
 
   // === Status area ===
   { id: 'layer-20', name: 'Fundo Status 1', kind: 'image', left: 504, top: 87, width: 167, height: 109, opacity: 1, visible: true, renderOrder: 9, role: 'static', playerSlot: 1 },
-  { id: 'layer-15', name: 'Fundo Status 2', kind: 'image', left: 2424, top: 88, width: 166, height: 109, opacity: 1, visible: true, renderOrder: 9, role: 'static', playerSlot: 2 },
+  { id: 'layer-15', name: 'Fundo Status 2', kind: 'image', left: 2424, top: 87, width: 167, height: 109, opacity: 1, visible: true, renderOrder: 9, role: 'static', playerSlot: 2 },
   { id: 'layer-21', name: 'Seta vermelho', kind: 'image', left: 619, top: 149, width: 63, height: 63, opacity: 1, visible: true, renderOrder: 10, role: 'static', playerSlot: 1 },
   { id: 'layer-16', name: 'Seta azul', kind: 'image', left: 2540, top: 149, width: 63, height: 63, opacity: 1, visible: true, renderOrder: 10, role: 'static', playerSlot: 2 },
   { id: 'layer-23', name: 'Setas e soco 1', kind: 'image', left: 464, top: 64, width: 54, height: 131, opacity: 1, visible: true, renderOrder: 11, role: 'static', playerSlot: 1 },
