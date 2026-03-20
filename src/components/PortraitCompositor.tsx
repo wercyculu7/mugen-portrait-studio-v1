@@ -349,15 +349,17 @@ function drawToCanvas(
       for (const moldLayer of silverMoldLayers) {
         ctx.save();
         ctx.globalAlpha = 1;
-        // Shift up 1px to align perfectly with the silver mold edge
+        // Player 2 (layer-3) needs +1px vertical offset for perfect alignment
+        const isPlayer2 = moldLayer.id === 'layer-3';
+        const yAdjust = isPlayer2 ? 1 : 0;
         if (moldLayer.transform) {
           const { a, b, c, d, tx, ty } = moldLayer.transform;
-          ctx.transform(a, b, c, d, tx, ty);
+          ctx.transform(a, b, c, d, tx, ty + yAdjust);
           const drawW = moldLayer.soWidth ?? moldLayer.width;
           const drawH = moldLayer.soHeight ?? moldLayer.height;
           ctx.drawImage(overlayMold, 0, 0, drawW, drawH);
         } else {
-          ctx.drawImage(overlayMold, moldLayer.left, moldLayer.top, moldLayer.width, moldLayer.height);
+          ctx.drawImage(overlayMold, moldLayer.left, moldLayer.top + yAdjust, moldLayer.width, moldLayer.height);
         }
         ctx.restore();
       }
