@@ -1055,10 +1055,13 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
         return next;
       });
 
-      // Apply fixed default alignment
+      // Content-aware bottom-aligned placement
+      const alignment = primaryCharacterSlot
+        ? computeBottomAlignedPlacement(img, primaryCharacterSlot)
+        : { ...DEFAULT_CHARACTER_ALIGNMENT };
       setCharacterAlignments(prev => ({
         ...prev,
-        [SHARED_CHARACTER_ALIGNMENT_KEY]: { ...DEFAULT_CHARACTER_ALIGNMENT },
+        [SHARED_CHARACTER_ALIGNMENT_KEY]: alignment,
       }));
 
       setStatus(`"${file.name}" salvo e aplicado aos dois slots de personagem`);
