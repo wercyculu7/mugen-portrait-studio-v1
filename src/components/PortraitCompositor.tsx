@@ -871,6 +871,7 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
   const [psdExtractResult, setPsdExtractResult] = useState<string | null>(null);
   const [fontsLoaded, setFontsLoaded] = useState(false);
   const [abilityTypeId, setAbilityTypeId] = useState<string>('');
+  const [abilityDropdownOpen, setAbilityDropdownOpen] = useState(false);
   const [abilityIconImg, setAbilityIconImg] = useState<HTMLImageElement | null>(null);
   const [sharedCharacterContentBounds, setSharedCharacterContentBounds] = useState<ContentBounds | null>(null);
 
@@ -1826,25 +1827,58 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
                       placeholder="Ability"
                       className="flex-1 h-9 px-3 rounded-md bg-input border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
                     />
-                    <select
-                      value={abilityTypeId}
-                      onChange={e => {
-                        setAbilityTypeId(e.target.value);
-                        if (e.target.value && ABILITY_TYPE_ICONS[e.target.value]) {
-                          setTexts(prev => ({ ...prev, 'shared-ability': ABILITY_TYPE_ICONS[e.target.value].label }));
-                        }
-                      }}
-                      className="h-9 px-2 rounded-md bg-input border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-                    >
-                      <option value="">Sem ícone</option>
-                      {Object.entries(ABILITY_TYPE_ICONS).map(([id, { label }]) => (
-                        <option key={id} value={id}>{label}</option>
-                      ))}
-                    </select>
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() => setAbilityDropdownOpen(prev => !prev)}
+                        className="h-9 px-2 rounded-md bg-input border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring flex items-center gap-1 min-w-[90px]"
+                      >
+                        {abilityTypeId && ABILITY_TYPE_ICONS[abilityTypeId] ? (
+                          <>
+                            <img src={ABILITY_TYPE_ICONS[abilityTypeId].src} alt="" className="w-5 h-5 object-contain" />
+                            <span className="truncate">{ABILITY_TYPE_ICONS[abilityTypeId].label}</span>
+                          </>
+                        ) : (
+                          <span className="text-muted-foreground">Tipo</span>
+                        )}
+                        <ChevronDown className="w-3 h-3 ml-auto opacity-50 shrink-0" />
+                      </button>
+                      {abilityDropdownOpen && (
+                        <div className="absolute z-50 mt-1 w-56 rounded-md border border-border bg-popover shadow-lg">
+                          <div className="max-h-60 overflow-y-auto p-1">
+                            <button
+                              type="button"
+                              className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground"
+                              onClick={() => { setAbilityTypeId(''); setAbilityDropdownOpen(false); }}
+                            >
+                              <span className="text-muted-foreground">Sem ícone</span>
+                            </button>
+                            {Object.entries(ABILITY_TYPE_ICONS).map(([id, { src, label }]) => (
+                              <button
+                                key={id}
+                                type="button"
+                                className={cn(
+                                  'flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground',
+                                  abilityTypeId === id && 'bg-accent text-accent-foreground',
+                                )}
+                                onClick={() => {
+                                  setAbilityTypeId(id);
+                                  setTexts(prev => ({ ...prev, 'shared-ability': label }));
+                                  setAbilityDropdownOpen(false);
+                                }}
+                              >
+                                <img src={src} alt={label} className="w-6 h-6 object-contain shrink-0" />
+                                <span>{label}</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
                   {abilityTypeId && ABILITY_TYPE_ICONS[abilityTypeId] && (
                     <div className="flex items-center gap-2 mt-1">
-                      <img src={ABILITY_TYPE_ICONS[abilityTypeId].src} alt={ABILITY_TYPE_ICONS[abilityTypeId].label} className="w-6 h-6 object-contain" />
+                      <img src={ABILITY_TYPE_ICONS[abilityTypeId].src} alt={ABILITY_TYPE_ICONS[abilityTypeId].label} className="w-8 h-8 object-contain" />
                       <span className="text-xs text-muted-foreground">{ABILITY_TYPE_ICONS[abilityTypeId].label}</span>
                     </div>
                   )}
