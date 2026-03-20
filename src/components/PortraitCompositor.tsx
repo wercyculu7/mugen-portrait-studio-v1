@@ -391,16 +391,23 @@ function drawImageCoverAligned(
   dw: number,
   dh: number,
   alignment: CharacterAlignment,
+  contentBounds?: ContentBounds | null,
 ) {
+  const bounds = contentBounds ?? { top: 0, bottom: 1, left: 0, right: 1 };
+  const srcX = Math.max(0, Math.floor(bounds.left * img.naturalWidth));
+  const srcY = Math.max(0, Math.floor(bounds.top * img.naturalHeight));
+  const srcW = Math.max(1, Math.ceil((bounds.right - bounds.left) * img.naturalWidth));
+  const srcH = Math.max(1, Math.ceil((bounds.bottom - bounds.top) * img.naturalHeight));
+
   const { drawX, drawY, drawWidth, drawHeight } = getCoverPlacement(
-    img.naturalWidth,
-    img.naturalHeight,
+    srcW,
+    srcH,
     dw,
     dh,
     alignment,
   );
 
-  ctx.drawImage(img, dx + drawX, dy + drawY, drawWidth, drawHeight);
+  ctx.drawImage(img, srcX, srcY, srcW, srcH, dx + drawX, dy + drawY, drawWidth, drawHeight);
 }
 
 function drawToCanvas(
@@ -415,6 +422,7 @@ function drawToCanvas(
   alignments: CharacterAlignmentMap,
   overlayMold: HTMLImageElement | null,
   abilityIconImg: HTMLImageElement | null,
+  characterContentBounds: ContentBounds | null,
   renderScale = 1,
 ) {
   ctx.clearRect(0, 0, w, h);
