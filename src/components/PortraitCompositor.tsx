@@ -554,7 +554,7 @@ function drawToCanvas(
         const drawH = moldLayer.soHeight ?? moldLayer.height;
         ctx.drawImage(overlayMold, 0, 0, drawW, drawH);
       } else {
-        ctx.drawImage(overlayMold, moldLayer.left, moldLayer.top - 1, moldLayer.width, moldLayer.height);
+        ctx.drawImage(overlayMold, moldLayer.left, moldLayer.top - 2, moldLayer.width, moldLayer.height);
       }
       ctx.restore();
     }
