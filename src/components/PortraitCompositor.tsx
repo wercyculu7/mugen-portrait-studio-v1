@@ -582,18 +582,27 @@ function drawToCanvas(
             const lineY = startY + i * fontSize * 1.2;
 
             if (labelColor && line.includes('=')) {
-              // Dual-color: label in accent color, value in white
+              // Dual-color mantendo alinhamento real (left/center/right)
               const eqIdx = line.indexOf('=');
               const labelPart = line.slice(0, eqIdx);
               const valuePart = line.slice(eqIdx);
 
+              const labelWidth = ctx.measureText(labelPart).width;
+              const valueWidth = ctx.measureText(valuePart).width;
+              const totalWidth = labelWidth + valueWidth;
+
+              const startX = just === 'center'
+                ? x - totalWidth / 2
+                : just === 'right'
+                  ? x - totalWidth
+                  : x;
+
               ctx.textAlign = 'left';
               ctx.fillStyle = `rgb(${labelColor.r}, ${labelColor.g}, ${labelColor.b})`;
-              ctx.fillText(labelPart, x, lineY);
+              ctx.fillText(labelPart, startX, lineY);
 
-              const labelWidth = ctx.measureText(labelPart).width;
               ctx.fillStyle = `rgb(${valueColor.r}, ${valueColor.g}, ${valueColor.b})`;
-              ctx.fillText(valuePart, x + labelWidth, lineY);
+              ctx.fillText(valuePart, startX + labelWidth, lineY);
             } else {
               ctx.fillText(line, x, lineY);
             }
