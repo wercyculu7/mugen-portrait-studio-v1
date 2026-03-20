@@ -67,9 +67,9 @@ const BUCKET = 'layer-pngs';
 const ALIGNMENT_STORAGE_PREFIX = 'portrait-character-alignments';
 const SHARED_CHARACTER_ALIGNMENT_KEY = 'shared-character';
 const DEFAULT_CHARACTER_ALIGNMENT: CharacterAlignment = {
-  scale: 1,
-  offsetX: 0,
-  offsetY: 0,
+  scale: 0.84,
+  offsetX: -2,
+  offsetY: 50,
 };
 const ALIGNMENT_PREVIEW_HEIGHT = 420;
 const CHARACTER_CLIP_NORMALIZED_POINTS = [
@@ -982,6 +982,13 @@ export function PortraitCompositor({ manifest, className }: PortraitCompositorPr
           }
           next[slot.id] = img;
         });
+        return next;
+      });
+
+      // Apply default alignment when a new character image is loaded
+      setCharacterAlignments(prev => {
+        const next = { ...prev };
+        next[SHARED_CHARACTER_ALIGNMENT_KEY] = { ...DEFAULT_CHARACTER_ALIGNMENT };
         return next;
       });
 
