@@ -13,6 +13,7 @@
 @font-face { font-family: 'MyriadPro-Cond'; src: url('/fonts/MyriadPro-Cond.otf') format('opentype'); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: 'GillSans-CondensedBold'; src: url('/fonts/GillSans-CondensedBold.otf') format('opentype'); font-weight: 700; font-style: normal; font-display: swap; }
 @font-face { font-family: 'Poppins-Black'; src: url('/fonts/Poppins-Black.ttf') format('truetype'); font-weight: 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Poppins-SemiBold'; src: url('/fonts/Poppins-SemiBold.ttf') format('truetype'); font-weight: 600; font-style: normal; font-display: swap; }
 
 @layer base {
   :root {
