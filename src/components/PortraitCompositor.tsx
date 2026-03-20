@@ -375,71 +375,12 @@ function drawToCanvas(
         continue;
       }
 
-      if (layer.role === 'character' && layer.perspectiveQuad) {
-        // ── Trapezoidal perspective rendering ──
-        // perspectiveQuad = [tlX, tlY, trX, trY, brX, brY, blX, blY]
-        const quad = layer.perspectiveQuad;
-        const [tlX, tlY, trX, trY, brX, brY, blX, blY] = quad;
-
+      if (layer.role === 'character' && layer.transform) {
         const slotWidth = layer.soWidth ?? layer.width;
         const slotHeight = layer.soHeight ?? layer.height;
         const localClipY = Math.min(getLocalClipY(layer), slotHeight);
 
-        // Extra width so character can bleed past the slot
-        const extraRight = Math.round(slotWidth * 0.6);
-
-        // 1. Draw character into a flat offscreen canvas
-        const offscreen = document.createElement('canvas');
-        offscreen.width = slotWidth + extraRight;
-        offscreen.height = slotHeight;
-        const offCtx = offscreen.getContext('2d', { willReadFrequently: false, colorSpace: 'srgb' });
-        if (!offCtx) { ctx.restore(); continue; }
-        offCtx.imageSmoothingEnabled = true;
-        offCtx.imageSmoothingQuality = 'high';
-        offCtx.clearRect(0, 0, offscreen.width, offscreen.height);
-
-        drawImageCoverAligned(offCtx, img.element, 0, 0, slotWidth, slotHeight, sharedAlignment);
-
-        // 2. Render offscreen into main canvas using slice-based perspective
-        // Each horizontal slice is drawn at interpolated positions to create trapezoid
-        const numSlices = Math.ceil(slotHeight);
-        for (let row = 0; row < numSlices; row++) {
-          const t = row / (numSlices - 1); // 0 at top, 1 at bottom
-
-          // Interpolate left edge: TL → BL
-          const leftX = tlX + (blX - tlX) * t;
-          const leftY = tlY + (blY - tlY) * t;
-
-          // Interpolate right edge: TR → BR
-          const rightX = trX + (brX - trX) * t;
-          const rightY = trY + (brY - trY) * t;
-
-          const rowWidth = rightX - leftX;
-          const rowY = leftY + (rightY - leftY) * ((row / numSlices) < 0.5 ? 0 : 0);
-          // Use the average Y of left and right for this row
-          const avgY = (leftY + rightY) / 2;
-
-          // Skip rows above clip
-          const srcRow = row;
-          if (srcRow < localClipY) continue;
-
-          // Source: 1px-high strip from offscreen
-          // Destination: mapped to perspective position on canvas
-          const scaleX = rowWidth / slotWidth;
-          ctx.save();
-          ctx.transform(scaleX, (rightY - leftY) / slotWidth, 0, 1, leftX, avgY);
-          ctx.drawImage(
-            offscreen,
-            0, srcRow, offscreen.width, 1,
-            0, 0, slotWidth + extraRight, 1
-          );
-          ctx.restore();
-        }
-      } else if (layer.role === 'character' && layer.transform) {
-        const slotWidth = layer.soWidth ?? layer.width;
-        const slotHeight = layer.soHeight ?? layer.height;
-        const localClipY = Math.min(getLocalClipY(layer), slotHeight);
-
+        // Extra width on the right so the character can bleed past the slot
         const extraRight = Math.round(slotWidth * 0.6);
         const offscreen = document.createElement('canvas');
         offscreen.width = slotWidth + extraRight;
@@ -457,12 +398,14 @@ function drawToCanvas(
         offCtx.clearRect(0, 0, offscreen.width, offscreen.height);
         offCtx.save();
 
+        // Only clip the top — no trapezoidal clip, right side is free
         if (localClipY > 0) {
           offCtx.beginPath();
           offCtx.rect(0, localClipY, offscreen.width, offscreen.height - localClipY);
           offCtx.clip();
         }
 
+        // Apply shear transform (half of Box do Nome inclination)
         const halfSkewY = -0.1159 * 0.65;
         const yOffset = (slotWidth * halfSkewY) / 2;
         offCtx.transform(1, halfSkewY, 0, 1, 0, -yOffset);
