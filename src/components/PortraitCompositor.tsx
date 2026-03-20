@@ -235,6 +235,63 @@ function getContentBounds(img: HTMLImageElement): { top: number; bottom: number;
   };
 }
 
+/**
+ * Calculate the alignment needed to center a character image's content
+ * (ignoring transparent pixels) inside the slot's visible area.
+ */
+function computeAutoCenter(
+  img: LoadedImage,
+  slot: ManifestLayer,
+): CharacterAlignment {
+  const slotW = slot.soWidth ?? slot.width;
+  const slotH = slot.soHeight ?? slot.height;
+  const clipY = Math.min(getLocalClipY(slot), slotH);
+  const pad = 12;
+
+  const visTop = clipY + pad;
+  const visBottom = slotH - pad;
+  const visLeft = pad;
+  const visRight = slotW - pad;
+  const visW = visRight - visLeft;
+  const visH = visBottom - visTop;
+
+  const bounds = getContentBounds(img.element);
+
+  const imgAspect = img.width / img.height;
+  const boxAspect = slotW / slotH;
+  let baseW: number, baseH: number;
+  if (imgAspect > boxAspect) {
+    baseH = slotH;
+    baseW = slotH * imgAspect;
+  } else {
+    baseW = slotW;
+    baseH = slotW / imgAspect;
+  }
+
+  const contentW = baseW * (bounds.right - bounds.left);
+  const contentH = baseH * (bounds.bottom - bounds.top);
+
+  const fitScale = Math.min(visW / contentW, visH / contentH);
+
+  const drawW = baseW * fitScale;
+  const drawH = baseH * fitScale;
+
+  const contentCenterX = (slotW - drawW) / 2 + drawW * ((bounds.left + bounds.right) / 2);
+  const contentCenterY = (slotH - drawH) / 2 + drawH * ((bounds.top + bounds.bottom) / 2);
+
+  const targetCX = visLeft + visW / 2;
+  const targetCY = visTop + visH / 2;
+
+  const shearSkewY = -0.1159 * 0.65;
+  const shearCompensationY = -(shearSkewY * slotW * 0.25);
+
+  return {
+    scale: fitScale,
+    offsetX: targetCX - contentCenterX,
+    offsetY: (targetCY - contentCenterY) + shearCompensationY,
+  };
+}
+
 function clipCharacterToShape(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -985,12 +1042,14 @@ export function PortraitCompositor({ manifest, className }: PortraitCompositorPr
         return next;
       });
 
-      // Apply default alignment when a new character image is loaded
-      setCharacterAlignments(prev => {
-        const next = { ...prev };
-        next[SHARED_CHARACTER_ALIGNMENT_KEY] = { ...DEFAULT_CHARACTER_ALIGNMENT };
-        return next;
-      });
+      // Auto-center based on content bounds (ignoring transparent pixels)
+      if (primaryCharacterSlot) {
+        const autoAlignment = computeAutoCenter(img, primaryCharacterSlot);
+        setCharacterAlignments(prev => ({
+          ...prev,
+          [SHARED_CHARACTER_ALIGNMENT_KEY]: autoAlignment,
+        }));
+      }
 
       setStatus(`"${file.name}" salvo e aplicado aos dois slots de personagem`);
     } catch (err: any) {
