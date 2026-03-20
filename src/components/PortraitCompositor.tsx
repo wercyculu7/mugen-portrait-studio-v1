@@ -291,43 +291,6 @@ function getContentBounds(img: HTMLImageElement): ContentBounds {
   };
 }
 
-async function trimTransparentPadding(
-  image: LoadedImage,
-): Promise<{ image: LoadedImage; blob: Blob }> {
-  const bounds = getContentBounds(image.element);
-
-  const srcW = image.width;
-  const srcH = image.height;
-  const left = Math.max(0, Math.floor(bounds.left * srcW));
-  const top = Math.max(0, Math.floor(bounds.top * srcH));
-  const right = Math.min(srcW, Math.ceil(bounds.right * srcW));
-  const bottom = Math.min(srcH, Math.ceil(bounds.bottom * srcH));
-  const cropW = Math.max(1, right - left);
-  const cropH = Math.max(1, bottom - top);
-
-  const canvas = document.createElement('canvas');
-  canvas.width = cropW;
-  canvas.height = cropH;
-  const ctx = canvas.getContext('2d', { colorSpace: 'srgb' });
-  if (!ctx) throw new Error('Falha ao processar imagem');
-
-  // Crop only transparent margins, preserving original pixels/quality.
-  ctx.drawImage(image.element, left, top, cropW, cropH, 0, 0, cropW, cropH);
-
-  const blob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      value => {
-        if (value) resolve(value);
-        else reject(new Error('Falha ao recortar imagem'));
-      },
-      'image/png',
-    );
-  });
-
-  const trimmedImage = await loadImageFromBlob(blob);
-  return { image: trimmedImage, blob };
-}
-
 function clipCharacterToShape(
   ctx: CanvasRenderingContext2D,
   width: number,
