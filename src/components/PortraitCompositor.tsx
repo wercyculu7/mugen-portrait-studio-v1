@@ -1337,6 +1337,7 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
       characterAlignments,
       overlayMoldImg,
       abilityIconImg,
+      sharedCharacterContentBounds,
       SUPERSAMPLE,
     );
 
