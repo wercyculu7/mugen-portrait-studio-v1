@@ -1,0 +1,1785 @@
+import { useRef, useState, useCallback, useEffect, useMemo } from 'react';
+import {
+  Upload, Download, AlertCircle, Loader2,
+  ZoomIn, ZoomOut, RotateCcw, Eye, EyeOff,
+  ChevronDown, ChevronRight, Layers, Type, Shield, SlidersHorizontal,
+  Hand,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Slider } from '@/components/ui/slider';
+import { cn } from '@/lib/utils';
+import { supabase } from '@/integrations/supabase/client';
+import {
+  type PortraitManifest,
+  type ManifestLayer,
+  getCharacterSlots,
+  getLogoSlots,
+  getDifficultyLayers,
+} from '@/lib/portraitManifest';
+import tracado1Png from '@/assets/tracado_1.png';
+import moldePng from '@/assets/molde_do_personagem.png';
+import moldeOverlay01 from '@/assets/molde_overlay_01.png';
+import moldeOverlay02 from '@/assets/molde_overlay_02.png';
+import moldeOverlay03 from '@/assets/molde_overlay_03.png';
+import moldeOverlay04 from '@/assets/molde_overlay_04.png';
+import moldeOverlay05 from '@/assets/molde_overlay_05.png';
+import moldeOverlay06 from '@/assets/molde_overlay_06.png';
+
+/**
+ * Overlay mold variants — each is a half-cut version of the silver mold
+ * placed ON TOP of the character to create a 3D depth illusion.
+ * Variants 1-6 represent different horizontal cut positions.
+ */
+const OVERLAY_MOLD_VARIANTS: Record<number, string> = {
+  1: moldeOverlay01,
+  2: moldeOverlay02,
+  3: moldeOverlay03,
+  4: moldeOverlay04,
+  5: moldeOverlay05,
+  6: moldeOverlay06,
+};
+const DEFAULT_OVERLAY_VARIANT = -1; // -1 means "off"
+
+interface LoadedImage {
+  element: HTMLImageElement;
+  width: number;
+  height: number;
+  objectUrl: string;
+}
+
+interface CharacterAlignment {
+  scale: number;
+  offsetX: number;
+  offsetY: number;
+}
+
+type ImageMap = Record<string, LoadedImage>;
+type CharacterAlignmentMap = Record<string, CharacterAlignment>;
+
+const BUCKET = 'layer-pngs';
+const ALIGNMENT_STORAGE_PREFIX = 'portrait-character-alignments';
+const SHARED_CHARACTER_ALIGNMENT_KEY = 'shared-character';
+const DEFAULT_CHARACTER_ALIGNMENT: CharacterAlignment = {
+  scale: 1,
+  offsetX: 0,
+  offsetY: 0,
+};
+const ALIGNMENT_PREVIEW_HEIGHT = 420;
+const CHARACTER_CLIP_NORMALIZED_POINTS = [
+  { x: 23 / 475, y: 7 / 971 },
+  { x: 452 / 475, y: 15 / 971 },
+  { x: 456 / 475, y: 951 / 971 },
+  { x: 23 / 475, y: 967 / 971 },
+] as const;
+const CHARACTER_CLIP_PATH_CSS = `polygon(${CHARACTER_CLIP_NORMALIZED_POINTS.map(point => `${(point.x * 100).toFixed(2)}% ${(point.y * 100).toFixed(2)}%`).join(', ')})`;
+const SILVER_MOLD_LAYER_IDS = new Set(['layer-9', 'layer-3']);
+
+let clipMaskImageCache: HTMLImageElement | null = null;
+let clipMaskImagePromise: Promise<HTMLImageElement> | null = null;
+let moldeMaskImageCache: HTMLImageElement | null = null;
+let moldeMaskImagePromise: Promise<HTMLImageElement> | null = null;
+
+function getClipMaskImage(): Promise<HTMLImageElement> {
+  if (clipMaskImageCache) return Promise.resolve(clipMaskImageCache);
+  if (clipMaskImagePromise) return clipMaskImagePromise;
+
+  clipMaskImagePromise = new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      clipMaskImageCache = img;
+      resolve(img);
+    };
+    img.onerror = () => reject(new Error('Failed to load clip mask'));
+    img.src = tracado1Png;
+  });
+
+  return clipMaskImagePromise;
+}
+
+function getMoldeMaskImage(): Promise<HTMLImageElement> {
+  if (moldeMaskImageCache) return Promise.resolve(moldeMaskImageCache);
+  if (moldeMaskImagePromise) return moldeMaskImagePromise;
+
+  moldeMaskImagePromise = new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      moldeMaskImageCache = img;
+      resolve(img);
+    };
+    img.onerror = () => reject(new Error('Failed to load molde mask'));
+    img.src = moldePng;
+  });
+
+  return moldeMaskImagePromise;
+}
+
+function normalizeCharacterAlignment(value?: Partial<CharacterAlignment>): CharacterAlignment {
+  return {
+    scale: typeof value?.scale === 'number' && Number.isFinite(value.scale) ? Math.max(0.5, Math.min(3, value.scale)) : 1,
+    offsetX: typeof value?.offsetX === 'number' && Number.isFinite(value.offsetX) ? value.offsetX : 0,
+    offsetY: typeof value?.offsetY === 'number' && Number.isFinite(value.offsetY) ? value.offsetY : 0,
+  };
+}
+
+function getSharedCharacterAlignment(alignments: CharacterAlignmentMap) {
+  return normalizeCharacterAlignment(alignments[SHARED_CHARACTER_ALIGNMENT_KEY]);
+}
+
+function loadSavedAlignments(manifestId: string): CharacterAlignmentMap {
+  if (typeof window === 'undefined') return {};
+
+  try {
+    const raw = window.localStorage.getItem(`${ALIGNMENT_STORAGE_PREFIX}:${manifestId}`);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, Partial<CharacterAlignment>>;
+    return Object.fromEntries(
+      Object.entries(parsed).map(([layerId, value]) => [layerId, normalizeCharacterAlignment(value)]),
+    );
+  } catch {
+    return {};
+  }
+}
+
+function saveAlignments(manifestId: string, alignments: CharacterAlignmentMap) {
+  if (typeof window === 'undefined') return;
+  window.localStorage.setItem(`${ALIGNMENT_STORAGE_PREFIX}:${manifestId}`, JSON.stringify(alignments));
+}
+
+function loadImageFromUrl(url: string): Promise<LoadedImage> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve({
+      element: img,
+      width: img.naturalWidth,
+      height: img.naturalHeight,
+      objectUrl: url,
+    });
+    img.onerror = () => reject(new Error('Falha ao carregar imagem'));
+    img.src = url;
+  });
+}
+
+function loadImageFromBlob(blob: Blob): Promise<LoadedImage> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => resolve({
+      element: img,
+      width: img.naturalWidth,
+      height: img.naturalHeight,
+      objectUrl,
+    });
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Falha ao carregar imagem'));
+    };
+    img.src = objectUrl;
+  });
+}
+
+/** Extra safety margin (in local slot pixels) so the clip line sits a bit lower */
+const CLIP_TOP_MARGIN = 15;
+
+function getLocalClipY(layer: ManifestLayer) {
+  if (!layer.transform || layer.clipTopY == null) return 0;
+
+  const { d, ty } = layer.transform;
+  if (!d) return 0;
+
+  return Math.max(0, (layer.clipTopY - ty) / d + CLIP_TOP_MARGIN);
+}
+
+/**
+ * Scan alpha channel to find the bounding box of non-transparent pixels.
+ * Returns fractions (0-1) relative to image dimensions.
+ */
+function getContentBounds(img: HTMLImageElement): { top: number; bottom: number; left: number; right: number } {
+  const w = Math.min(img.naturalWidth, 512);
+  const h = Math.round(w * (img.naturalHeight / img.naturalWidth));
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d', { colorSpace: 'srgb' })!;
+  ctx.drawImage(img, 0, 0, w, h);
+  const data = ctx.getImageData(0, 0, w, h).data;
+
+  let minY = h, maxY = 0, minX = w, maxX = 0;
+  const alphaThreshold = 10;
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (data[(y * w + x) * 4 + 3] > alphaThreshold) {
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+      }
+    }
+  }
+
+  if (maxY < minY) return { top: 0, bottom: 1, left: 0, right: 1 };
+
+  return {
+    top: minY / h,
+    bottom: (maxY + 1) / h,
+    left: minX / w,
+    right: (maxX + 1) / w,
+  };
+}
+
+function clipCharacterToShape(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  clipTopY: number,
+) {
+  const points = CHARACTER_CLIP_NORMALIZED_POINTS.map(point => ({
+    x: point.x * width,
+    y: point.y * height,
+  }));
+
+  ctx.beginPath();
+  ctx.moveTo(points[0].x, points[0].y);
+  for (let index = 1; index < points.length; index += 1) {
+    ctx.lineTo(points[index].x, points[index].y);
+  }
+  ctx.closePath();
+  ctx.clip();
+
+  if (clipTopY > 0) {
+    ctx.beginPath();
+    ctx.rect(0, clipTopY, width, Math.max(height - clipTopY, 0));
+    ctx.clip();
+  }
+}
+
+function getCoverPlacement(
+  imageWidth: number,
+  imageHeight: number,
+  boxWidth: number,
+  boxHeight: number,
+  alignment: CharacterAlignment,
+) {
+  const imageAspect = imageWidth / imageHeight;
+  const boxAspect = boxWidth / boxHeight;
+
+  let baseWidth = boxWidth;
+  let baseHeight = boxHeight;
+
+  if (imageAspect > boxAspect) {
+    baseHeight = boxHeight;
+    baseWidth = boxHeight * imageAspect;
+  } else {
+    baseWidth = boxWidth;
+    baseHeight = boxWidth / imageAspect;
+  }
+
+  const drawWidth = baseWidth * alignment.scale;
+  const drawHeight = baseHeight * alignment.scale;
+  const drawX = (boxWidth - drawWidth) / 2 + alignment.offsetX;
+  const drawY = (boxHeight - drawHeight) / 2 + alignment.offsetY;
+
+  return { drawX, drawY, drawWidth, drawHeight };
+}
+
+function drawImageCoverAligned(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  dx: number,
+  dy: number,
+  dw: number,
+  dh: number,
+  alignment: CharacterAlignment,
+) {
+  const { drawX, drawY, drawWidth, drawHeight } = getCoverPlacement(
+    img.naturalWidth,
+    img.naturalHeight,
+    dw,
+    dh,
+    alignment,
+  );
+
+  ctx.drawImage(img, dx + drawX, dy + drawY, drawWidth, drawHeight);
+}
+
+function drawToCanvas(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  layers: ManifestLayer[],
+  images: ImageMap,
+  texts: Record<string, string>,
+  visibleDifficulty: string,
+  moldeMask: HTMLImageElement | null,
+  alignments: CharacterAlignmentMap,
+  overlayMold: HTMLImageElement | null,
+) {
+  ctx.clearRect(0, 0, w, h);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  const sharedAlignment = getSharedCharacterAlignment(alignments);
+  const orderedLayers = [...layers].sort((left, right) => {
+    const leftOrder = SILVER_MOLD_LAYER_IDS.has(left.id) ? 4.5 : left.renderOrder;
+    const rightOrder = SILVER_MOLD_LAYER_IDS.has(right.id) ? 4.5 : right.renderOrder;
+    return leftOrder - rightOrder;
+  });
+
+  // Track whether we already drew the overlay mold (drawn once after character layers, before logos)
+  let overlayMoldDrawn = false;
+
+  for (const layer of orderedLayers) {
+    if (layer.role === 'difficulty' && layer.difficultyValue !== visibleDifficulty) continue;
+
+    // Draw overlay mold AFTER characters (renderOrder 5) but BEFORE logos/arrows (renderOrder 8+)
+    // We use the silver mold layers' transforms for perfect perspective alignment
+    const effectiveOrder = SILVER_MOLD_LAYER_IDS.has(layer.id) ? 4.5 : layer.renderOrder;
+    if (!overlayMoldDrawn && overlayMold && effectiveOrder > 5) {
+      overlayMoldDrawn = true;
+      // Use silver mold layer positions for perfect perspective match
+      const silverMoldLayers = layers.filter(l => SILVER_MOLD_LAYER_IDS.has(l.id));
+      for (const moldLayer of silverMoldLayers) {
+        ctx.save();
+        ctx.globalAlpha = 1;
+        // Shift up 1px to align perfectly with the silver mold edge
+        if (moldLayer.transform) {
+          const { a, b, c, d, tx, ty } = moldLayer.transform;
+          ctx.transform(a, b, c, d, tx, ty - 1);
+          const drawW = moldLayer.soWidth ?? moldLayer.width;
+          const drawH = moldLayer.soHeight ?? moldLayer.height;
+          ctx.drawImage(overlayMold, 0, 0, drawW, drawH);
+        } else {
+          ctx.drawImage(overlayMold, moldLayer.left, moldLayer.top - 1, moldLayer.width, moldLayer.height);
+        }
+        ctx.restore();
+      }
+    }
+
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
+
+    if (layer.kind === 'image') {
+      const img = images[layer.id];
+      if (!img) {
+        ctx.restore();
+        continue;
+      }
+
+      if (layer.role === 'character' && layer.transform) {
+        const slotWidth = layer.soWidth ?? layer.width;
+        const slotHeight = layer.soHeight ?? layer.height;
+        const localClipY = Math.min(getLocalClipY(layer), slotHeight);
+
+        // Extra width on the right so the character can bleed past the slot
+        const extraRight = Math.round(slotWidth * 0.6);
+        const offscreen = document.createElement('canvas');
+        offscreen.width = slotWidth + extraRight;
+        offscreen.height = slotHeight;
+        const offCtx = offscreen.getContext('2d', { willReadFrequently: false, colorSpace: 'srgb' });
+        if (offCtx) {
+          offCtx.imageSmoothingEnabled = true;
+          offCtx.imageSmoothingQuality = 'high';
+        }
+        if (!offCtx) {
+          ctx.restore();
+          continue;
+        }
+
+        offCtx.clearRect(0, 0, offscreen.width, offscreen.height);
+        offCtx.save();
+
+        // Only clip the top — no trapezoidal clip, right side is free
+        if (localClipY > 0) {
+          offCtx.beginPath();
+          offCtx.rect(0, localClipY, offscreen.width, offscreen.height - localClipY);
+          offCtx.clip();
+        }
+
+        // Apply shear transform (half of Box do Nome inclination)
+        const halfSkewY = -0.1159 * 0.65;
+        const yOffset = (slotWidth * halfSkewY) / 2;
+        offCtx.transform(1, halfSkewY, 0, 1, 0, -yOffset);
+
+        drawImageCoverAligned(offCtx, img.element, 0, 0, slotWidth, slotHeight, sharedAlignment);
+        offCtx.restore();
+
+        const { a, b, c, d, tx, ty } = layer.transform;
+        ctx.transform(a, b, c, d, tx, ty);
+        ctx.drawImage(offscreen, 0, 0);
+      } else if (layer.transform) {
+        const { a, b, c, d, tx, ty } = layer.transform;
+        ctx.transform(a, b, c, d, tx, ty);
+
+        const drawW = layer.soWidth ?? layer.width;
+        const drawH = layer.soHeight ?? layer.height;
+
+        if (layer.mirrored) {
+          // Flip horizontally within the SO coordinate space
+          ctx.translate(drawW, 0);
+          ctx.scale(-1, 1);
+        }
+
+        ctx.drawImage(img.element, 0, 0, drawW, drawH);
+      } else {
+        if (layer.mirrored) {
+          ctx.translate(layer.left + layer.width, layer.top);
+          ctx.scale(-1, 1);
+          ctx.drawImage(img.element, 0, 0, layer.width, layer.height);
+        } else {
+          ctx.drawImage(img.element, layer.left, layer.top, layer.width, layer.height);
+        }
+      }
+    }
+
+    if (layer.kind === 'text') {
+      const text = texts[layer.id] ?? layer.textDefault ?? '';
+      if (text) {
+        const s = layer.textStyle;
+        const fontSize = s?.fontSize ?? 24;
+        const just = s?.justification ?? 'left';
+
+        const textTransform = layer.transform;
+        if (textTransform) {
+          const { a, b, c, d, tx, ty } = textTransform;
+          ctx.transform(a, b, c, d, tx, ty);
+        } else if (layer.rotation) {
+          ctx.translate(layer.left, layer.top);
+          ctx.rotate(layer.rotation);
+          ctx.translate(-layer.left, -layer.top);
+        }
+
+        if (layer.mirrored) {
+          if (textTransform) {
+            const localWidth = layer.soWidth ?? layer.width;
+            ctx.translate(localWidth, 0);
+            ctx.scale(-1, 1);
+          } else {
+            const cx = layer.left + layer.width / 2;
+            const cy = layer.top + layer.height / 2;
+            ctx.translate(cx, cy);
+            ctx.scale(-1, 1);
+            ctx.translate(-cx, -cy);
+          }
+        }
+
+        // Multi-font text lines
+        if (layer.textLines && layer.textLines.length > 0) {
+          ctx.textBaseline = 'top';
+          ctx.textAlign = just;
+          const x = textTransform
+            ? (just === 'center' ? (layer.soWidth ?? layer.width) / 2 : just === 'right' ? (layer.soWidth ?? layer.width) : 0)
+            : just === 'center'
+              ? layer.left + layer.width / 2
+              : just === 'right'
+                ? layer.left + layer.width
+                : layer.left;
+
+          const baseY = textTransform ? 0 : layer.top;
+
+          const isBurst = layer.name.includes('Burst');
+
+          let yOff = baseY;
+          for (const line of layer.textLines) {
+            const lColor = line.color ?? s?.color ?? { r: 255, g: 255, b: 255 };
+            ctx.font = `${line.fontSize}px "${line.fontFamily}", Arial, sans-serif`;
+
+            if (isBurst) {
+              const shadowAngle = (52 * Math.PI) / 180;
+              ctx.shadowColor = 'rgba(0, 0, 0, 1)';
+              ctx.shadowOffsetX = Math.cos(shadowAngle) * 3;
+              ctx.shadowOffsetY = Math.sin(shadowAngle) * 3;
+              ctx.shadowBlur = 7;
+
+              ctx.strokeStyle = 'white';
+              ctx.lineWidth = 2;
+              ctx.lineJoin = 'round';
+              ctx.miterLimit = 2;
+              ctx.strokeText(line.text, x, yOff);
+
+              ctx.shadowColor = 'transparent';
+              ctx.shadowOffsetX = 0;
+              ctx.shadowOffsetY = 0;
+              ctx.shadowBlur = 0;
+            }
+
+            ctx.fillStyle = `rgb(${lColor.r}, ${lColor.g}, ${lColor.b})`;
+            ctx.fillText(line.text, x, yOff);
+            yOff += line.fontSize * 0.85;
+          }
+
+          if (isBurst) {
+            ctx.shadowColor = 'transparent';
+            ctx.shadowBlur = 0;
+          }
+        } else {
+          ctx.font = `${fontSize}px "${s?.fontFamily ?? 'Arial'}", Arial, sans-serif`;
+          ctx.fillStyle = `rgb(${s?.color?.r ?? 255}, ${s?.color?.g ?? 255}, ${s?.color?.b ?? 255})`;
+          ctx.textBaseline = 'top';
+          ctx.textAlign = just;
+          const x = just === 'center'
+            ? layer.left + layer.width / 2
+            : just === 'right'
+              ? layer.left + layer.width
+              : layer.left;
+
+          const lines = text.split('\n');
+          lines.forEach((line, i) => {
+            ctx.fillText(line, x, layer.top + i * fontSize * 1.2);
+          });
+        }
+      }
+    }
+
+    ctx.restore();
+  }
+
+  // If overlay mold wasn't drawn yet (all layers had renderOrder <= 5), draw it now
+  if (!overlayMoldDrawn && overlayMold) {
+    const silverMoldLayers = layers.filter(l => SILVER_MOLD_LAYER_IDS.has(l.id));
+    for (const moldLayer of silverMoldLayers) {
+      ctx.save();
+      ctx.globalAlpha = 1;
+      if (moldLayer.transform) {
+        const { a, b, c, d, tx, ty } = moldLayer.transform;
+        ctx.transform(a, b, c, d, tx, ty - 1);
+        const drawW = moldLayer.soWidth ?? moldLayer.width;
+        const drawH = moldLayer.soHeight ?? moldLayer.height;
+        ctx.drawImage(overlayMold, 0, 0, drawW, drawH);
+      } else {
+        ctx.drawImage(overlayMold, moldLayer.left, moldLayer.top - 1, moldLayer.width, moldLayer.height);
+      }
+      ctx.restore();
+    }
+  }
+}
+
+interface PortraitCompositorProps {
+  manifest: PortraitManifest;
+  className?: string;
+}
+
+export function PortraitCompositor({ manifest, className }: PortraitCompositorProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const sharedCharacterInputRef = useRef<HTMLInputElement | null>(null);
+  const logoInputRef = useRef<HTMLInputElement | null>(null);
+  const panStateRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    scrollLeft: number;
+    scrollTop: number;
+  } | null>(null);
+
+  const [zoom, setZoom] = useState(1);
+  const [autoFitZoom, setAutoFitZoom] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState('Carregando assets da nuvem...');
+  const [isPanning, setIsPanning] = useState(false);
+
+  const [images, setImages] = useState<ImageMap>({});
+  const [texts, setTexts] = useState<Record<string, string>>({});
+  const [difficulty, setDifficulty] = useState('normal');
+  const [clipMaskImg, setClipMaskImg] = useState<HTMLImageElement | null>(null);
+  const [moldeMaskImg, setMoldeMaskImg] = useState<HTMLImageElement | null>(null);
+  const [characterAlignments, setCharacterAlignments] = useState<CharacterAlignmentMap>({});
+  const [isAlignmentOpen, setIsAlignmentOpen] = useState(false);
+  const [isAlignDragging, setIsAlignDragging] = useState(false);
+  const alignDragRef = useRef<{ startX: number; startY: number; initOffsetX: number; initOffsetY: number; pointerId: number } | null>(null);
+  const [layerPanelOpen, setLayerPanelOpen] = useState(false);
+  const [textPanelOpen, setTextPanelOpen] = useState(true);
+  const [overlayMoldVariant, setOverlayMoldVariant] = useState(DEFAULT_OVERLAY_VARIANT);
+  const [overlayMoldImg, setOverlayMoldImg] = useState<HTMLImageElement | null>(null);
+  const [psdExtractResult, setPsdExtractResult] = useState<string | null>(null);
+  const [fontsLoaded, setFontsLoaded] = useState(false);
+  
+
+  useEffect(() => {
+    const families = ['MyriadPro-Regular', 'MyriadPro-Bold', 'MyriadPro-SemiBold', 'MyriadPro-Light'];
+    Promise.all(families.map(f => document.fonts.load(`16px "${f}"`).catch(() => null)))
+      .then(() => setFontsLoaded(true));
+  }, []);
+
+
+  const characterSlots = useMemo(() => getCharacterSlots(manifest), [manifest]);
+  const logoSlots = useMemo(() => getLogoSlots(manifest), [manifest]);
+  const difficultyLayers = useMemo(() => getDifficultyLayers(manifest), [manifest]);
+  const imageLayers = useMemo(() => manifest.layers.filter(l => l.kind === 'image'), [manifest]);
+  const textLayers = useMemo(() => manifest.layers.filter(l => l.kind === 'text'), [manifest]);
+  const primaryCharacterSlot = characterSlots[0] ?? null;
+
+  const sharedCharacterImage = useMemo(() => {
+    for (const slot of characterSlots) {
+      if (images[slot.id]) return images[slot.id];
+    }
+    return null;
+  }, [characterSlots, images]);
+
+  const sharedLogoImage = useMemo(() => {
+    for (const slot of logoSlots) {
+      if (images[slot.id]) return images[slot.id];
+    }
+    return null;
+  }, [logoSlots, images]);
+
+  const sharedCharacterAlignment = useMemo(
+    () => getSharedCharacterAlignment(characterAlignments),
+    [characterAlignments],
+  );
+
+  const alignmentPreview = useMemo(() => {
+    if (!primaryCharacterSlot || !sharedCharacterImage) return null;
+
+    const slotWidth = primaryCharacterSlot.soWidth ?? primaryCharacterSlot.width;
+    const slotHeight = primaryCharacterSlot.soHeight ?? primaryCharacterSlot.height;
+    const previewScale = ALIGNMENT_PREVIEW_HEIGHT / slotHeight;
+    const previewWidth = slotWidth * previewScale;
+    const previewHeight = slotHeight * previewScale;
+    const placement = getCoverPlacement(
+      sharedCharacterImage.width,
+      sharedCharacterImage.height,
+      slotWidth,
+      slotHeight,
+      sharedCharacterAlignment,
+    );
+
+    return {
+      previewScale,
+      previewWidth,
+      previewHeight,
+      slotHeight,
+      localClipY: Math.min(getLocalClipY(primaryCharacterSlot), slotHeight),
+      placement,
+    };
+  }, [primaryCharacterSlot, sharedCharacterImage, sharedCharacterAlignment]);
+
+  useEffect(() => {
+    setCharacterAlignments(loadSavedAlignments(manifest.id));
+  }, [manifest.id]);
+
+  useEffect(() => {
+    saveAlignments(manifest.id, characterAlignments);
+  }, [manifest.id, characterAlignments]);
+
+  useEffect(() => {
+    getClipMaskImage().then(img => setClipMaskImg(img)).catch(() => {});
+    getMoldeMaskImage().then(img => setMoldeMaskImg(img)).catch(() => {});
+  }, []);
+
+  // Load the selected overlay mold variant
+  useEffect(() => {
+    if (overlayMoldVariant < 0) {
+      setOverlayMoldImg(null);
+      return;
+    }
+    const src = OVERLAY_MOLD_VARIANTS[overlayMoldVariant];
+    if (!src) {
+      setOverlayMoldImg(null);
+      return;
+    }
+    const img = new Image();
+    img.onload = () => setOverlayMoldImg(img);
+    img.onerror = () => setOverlayMoldImg(null);
+    img.src = src;
+  }, [overlayMoldVariant]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadAll() {
+      setLoading(true);
+      setError(null);
+
+      try {
+        const { data: files, error: listErr } = await supabase.storage
+          .from(BUCKET)
+          .list(manifest.storagePath, { limit: 500 });
+
+        if (listErr) throw listErr;
+        if (!files || files.length === 0) {
+          setStatus('Nenhum asset encontrado — associe PNGs aos slots');
+          setLoading(false);
+          return;
+        }
+
+        const loaded: ImageMap = {};
+        let count = 0;
+
+        await Promise.all(
+          files.map(async (file) => {
+            const layerId = file.name.replace(/\.png$/i, '');
+            const layerExists = manifest.layers.some(l => l.id === layerId);
+            if (!layerExists) return;
+
+            try {
+              const { data } = supabase.storage.from(BUCKET).getPublicUrl(`${manifest.storagePath}/${file.name}`);
+              const img = await loadImageFromUrl(data.publicUrl + '?t=' + Date.now());
+              if (!cancelled) {
+                loaded[layerId] = img;
+                count++;
+              }
+            } catch {
+              // skip broken
+            }
+          }),
+        );
+
+        if (cancelled) return;
+
+        const sharedLoadedCharacter = characterSlots
+          .map(slot => loaded[slot.id])
+          .find(Boolean);
+
+        if (sharedLoadedCharacter) {
+          characterSlots.forEach(slot => {
+            loaded[slot.id] = sharedLoadedCharacter;
+          });
+        }
+
+        // Share logo across both slots
+        const sharedLoadedLogo = logoSlots
+          .map(slot => loaded[slot.id])
+          .find(Boolean);
+
+        if (sharedLoadedLogo) {
+          logoSlots.forEach(slot => {
+            loaded[slot.id] = sharedLoadedLogo;
+          });
+        }
+
+        setImages(loaded);
+        setStatus(`Pronto · ${manifest.canvasWidth}×${manifest.canvasHeight}px`);
+      } catch (err: any) {
+        if (!cancelled) setError(err.message || 'Erro ao carregar assets');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    void loadAll();
+    return () => {
+      cancelled = true;
+    };
+  }, [manifest, characterSlots, logoSlots]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const update = () => {
+      const cw = Math.max(el.clientWidth - 32, 1);
+      const ch = Math.max(el.clientHeight - 32, 1);
+      const fit = Math.min(cw / manifest.canvasWidth, ch / manifest.canvasHeight, 1);
+      setAutoFitZoom(fit);
+      setZoom(prev => (prev === 1 ? 0.4 : prev));
+    };
+
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [manifest.canvasWidth, manifest.canvasHeight]);
+
+  const renderToCanvas = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    canvas.width = manifest.canvasWidth;
+    canvas.height = manifest.canvasHeight;
+    const ctx = canvas.getContext('2d', { willReadFrequently: false, colorSpace: 'srgb' });
+    if (!ctx) return;
+
+    drawToCanvas(
+      ctx,
+      manifest.canvasWidth,
+      manifest.canvasHeight,
+      manifest.layers,
+      images,
+      texts,
+      difficulty,
+      moldeMaskImg,
+      characterAlignments,
+      overlayMoldImg,
+    );
+  }, [manifest, images, texts, difficulty, moldeMaskImg, characterAlignments, overlayMoldImg]);
+
+  useEffect(() => {
+    renderToCanvas();
+  }, [renderToCanvas]);
+
+  const applyZoom = useCallback((nextZoom: number) => {
+    const viewport = containerRef.current;
+    const clampedZoom = Math.max(0.05, Math.min(3, nextZoom));
+
+    if (!viewport) {
+      setZoom(clampedZoom);
+      return;
+    }
+
+    const focusX = viewport.scrollLeft + viewport.clientWidth / 2;
+    const focusY = viewport.scrollTop + viewport.clientHeight / 2;
+    const canvasX = focusX / Math.max(zoom, 0.0001);
+    const canvasY = focusY / Math.max(zoom, 0.0001);
+
+    setZoom(clampedZoom);
+
+    requestAnimationFrame(() => {
+      const nextViewport = containerRef.current;
+      if (!nextViewport) return;
+      nextViewport.scrollLeft = Math.max(canvasX * clampedZoom - nextViewport.clientWidth / 2, 0);
+      nextViewport.scrollTop = Math.max(canvasY * clampedZoom - nextViewport.clientHeight / 2, 0);
+    });
+  }, [zoom]);
+
+  const stopPanning = useCallback(() => {
+    panStateRef.current = null;
+    setIsPanning(false);
+  }, []);
+
+  const handlePreviewPointerDown = useCallback((event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (event.button !== 0) return;
+
+    const viewport = containerRef.current;
+    if (!viewport) return;
+
+    panStateRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      scrollLeft: viewport.scrollLeft,
+      scrollTop: viewport.scrollTop,
+    };
+
+    setIsPanning(true);
+    event.currentTarget.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  }, []);
+
+  const handlePreviewPointerMove = useCallback((event: React.PointerEvent<HTMLCanvasElement>) => {
+    const viewport = containerRef.current;
+    const panState = panStateRef.current;
+    if (!viewport || !panState || panState.pointerId !== event.pointerId) return;
+
+    viewport.scrollLeft = panState.scrollLeft - (event.clientX - panState.startX);
+    viewport.scrollTop = panState.scrollTop - (event.clientY - panState.startY);
+  }, []);
+
+  const handlePreviewPointerEnd = useCallback((event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (panStateRef.current?.pointerId !== event.pointerId) return;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    stopPanning();
+  }, [stopPanning]);
+
+  const handleViewportWheel = useCallback((event: React.WheelEvent<HTMLDivElement>) => {
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    applyZoom(zoom + (event.deltaY < 0 ? 0.2 : -0.2));
+  }, [applyZoom, zoom]);
+
+  const handleSharedCharacterUpload = useCallback(async (file: File) => {
+    setError(null);
+    try {
+      const img = await loadImageFromBlob(file);
+      await Promise.all(
+        characterSlots.map(slot => {
+          const path = `${manifest.storagePath}/${slot.id}.png`;
+          return supabase.storage.from(BUCKET).upload(path, file, { upsert: true, contentType: 'image/png' });
+        }),
+      );
+
+      setImages(prev => {
+        const next = { ...prev };
+        characterSlots.forEach(slot => {
+          if (next[slot.id]?.objectUrl?.startsWith('blob:')) {
+            URL.revokeObjectURL(next[slot.id].objectUrl);
+          }
+          next[slot.id] = img;
+        });
+        return next;
+      });
+
+      setStatus(`"${file.name}" salvo e aplicado aos dois slots de personagem`);
+    } catch (err: any) {
+      setError(err.message || 'Erro ao carregar PNG');
+    }
+  }, [characterSlots, manifest.storagePath]);
+
+  const handleLogoUpload = useCallback(async (file: File) => {
+    setError(null);
+    try {
+      const rawImg = await loadImageFromBlob(file);
+
+      // Detect content bounds and center the logo inside the SO dimensions
+      const bounds = getContentBounds(rawImg.element);
+      const soW = logoSlots[0]?.soWidth ?? 312;
+      const soH = logoSlots[0]?.soHeight ?? 163;
+      const pad = 24; // generous internal padding so logo doesn't touch edges
+
+      const contentW = rawImg.width * (bounds.right - bounds.left);
+      const contentH = rawImg.height * (bounds.bottom - bounds.top);
+      const contentAspect = contentW / contentH;
+      const availW = soW - pad * 2;
+      const availH = soH - pad * 2;
+
+      let drawW: number, drawH: number;
+      if (contentAspect > availW / availH) {
+        drawW = availW;
+        drawH = availW / contentAspect;
+      } else {
+        drawH = availH;
+        drawW = availH * contentAspect;
+      }
+
+      const drawX = pad + (availW - drawW) / 2;
+      const drawY = pad + (availH - drawH) / 2;
+
+      // Render centered logo onto a canvas of SO dimensions
+      const c = document.createElement('canvas');
+      c.width = soW;
+      c.height = soH;
+      const ctx = c.getContext('2d', { colorSpace: 'srgb' })!;
+      ctx.clearRect(0, 0, soW, soH);
+
+      // Source crop based on content bounds
+      const sx = bounds.left * rawImg.width;
+      const sy = bounds.top * rawImg.height;
+      const sw = (bounds.right - bounds.left) * rawImg.width;
+      const sh = (bounds.bottom - bounds.top) * rawImg.height;
+      ctx.drawImage(rawImg.element, sx, sy, sw, sh, drawX, drawY, drawW, drawH);
+
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        c.toBlob(b => b ? resolve(b) : reject(new Error('toBlob failed')), 'image/png');
+      });
+
+      const centeredImg = await loadImageFromBlob(blob);
+
+      // Upload to all logo slots
+      await Promise.all(
+        logoSlots.map(slot => {
+          const path = `${manifest.storagePath}/${slot.id}.png`;
+          return supabase.storage.from(BUCKET).upload(path, blob, { upsert: true, contentType: 'image/png' });
+        }),
+      );
+
+      setImages(prev => {
+        const next = { ...prev };
+        logoSlots.forEach(slot => {
+          if (next[slot.id]?.objectUrl?.startsWith('blob:')) {
+            URL.revokeObjectURL(next[slot.id].objectUrl);
+          }
+          next[slot.id] = centeredImg;
+        });
+        return next;
+      });
+
+      // Clean up raw image
+      if (rawImg.objectUrl?.startsWith('blob:')) URL.revokeObjectURL(rawImg.objectUrl);
+
+      setStatus(`Logo "${file.name}" salvo e aplicado`);
+    } catch (err: any) {
+      setError(err.message || 'Erro ao carregar logo');
+    }
+  }, [logoSlots, manifest.storagePath]);
+
+  const updateCharacterAlignment = useCallback((updates: Partial<CharacterAlignment>) => {
+    setCharacterAlignments(prev => ({
+      ...prev,
+      [SHARED_CHARACTER_ALIGNMENT_KEY]: normalizeCharacterAlignment({
+        ...getSharedCharacterAlignment(prev),
+        ...updates,
+      }),
+    }));
+  }, []);
+
+  const resetCharacterAlignment = useCallback(() => {
+    setCharacterAlignments(prev => ({
+      ...prev,
+      [SHARED_CHARACTER_ALIGNMENT_KEY]: DEFAULT_CHARACTER_ALIGNMENT,
+    }));
+  }, []);
+
+  const handleAlignPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const current = getSharedCharacterAlignment(characterAlignments);
+    alignDragRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      initOffsetX: current.offsetX,
+      initOffsetY: current.offsetY,
+      pointerId: e.pointerId,
+    };
+    setIsAlignDragging(true);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  }, [characterAlignments]);
+
+  const handleAlignPointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = alignDragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    const slot = primaryCharacterSlot;
+    if (!slot) return;
+    const slotHeight = slot.soHeight ?? slot.height;
+    const previewScale = ALIGNMENT_PREVIEW_HEIGHT / slotHeight;
+    const dx = (e.clientX - drag.startX) / previewScale;
+    const dy = (e.clientY - drag.startY) / previewScale;
+    updateCharacterAlignment({ offsetX: drag.initOffsetX + dx, offsetY: drag.initOffsetY + dy });
+  }, [primaryCharacterSlot, updateCharacterAlignment]);
+
+  const handleAlignPointerUp = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (alignDragRef.current?.pointerId !== e.pointerId) return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    alignDragRef.current = null;
+    setIsAlignDragging(false);
+  }, []);
+
+  const handleExport = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    renderToCanvas();
+
+    canvas.toBlob(blob => {
+      if (!blob) {
+        setError('Falha ao exportar');
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `portrait-${manifest.id}-export.png`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setStatus('PNG exportado!');
+    }, 'image/png');
+  }, [manifest.id, renderToCanvas]);
+
+  const loadedImageCount = Object.keys(images).length;
+  const previewWidth = Math.max(manifest.canvasWidth * zoom, 1);
+  const previewHeight = Math.max(manifest.canvasHeight * zoom, 1);
+  const activeAlignmentSlotHeight = primaryCharacterSlot ? (primaryCharacterSlot.soHeight ?? primaryCharacterSlot.height) : 1;
+  const activeAlignmentClipPercent = alignmentPreview
+    ? (alignmentPreview.localClipY / activeAlignmentSlotHeight) * 100
+    : 0;
+
+
+  return (
+    <>
+      <div className={cn('flex flex-col gap-4', className)}>
+        <div className="rounded-xl border border-border bg-card px-4 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            {loading ? (
+              <Loader2 className="w-4 h-4 text-primary animate-spin" />
+            ) : (
+              <div className="w-2 h-2 rounded-full bg-primary" />
+            )}
+            <span className="text-xs text-muted-foreground">{status}</span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] text-muted-foreground font-mono">
+              {manifest.canvasWidth}×{manifest.canvasHeight}
+            </span>
+            <Button onClick={handleExport} disabled={loading || loadedImageCount === 0} size="sm" className="gap-1.5 text-xs">
+              <Download className="w-3.5 h-3.5" />
+              Exportar PNG
+            </Button>
+          </div>
+        </div>
+
+        {error && (
+          <div className="flex items-center gap-2 text-destructive bg-destructive/10 rounded-lg p-2.5">
+            <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+            <span className="text-xs">{error}</span>
+          </div>
+        )}
+
+        <div className="rounded-xl border border-border bg-card overflow-hidden">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-muted/30">
+            <div>
+              <h3 className="text-sm font-semibold text-foreground">Preview — {manifest.label}</h3>
+              <p className="text-[11px] text-muted-foreground">Arraste para navegar quando ampliar · Ctrl/⌘ + scroll também funciona</p>
+            </div>
+            <div className="flex items-center gap-1">
+              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => applyZoom(zoom - 0.2)}>
+                <ZoomOut className="w-3.5 h-3.5" />
+              </Button>
+              <span className="text-xs font-mono text-muted-foreground w-12 text-center">
+                {Math.round(zoom * 100)}%
+              </span>
+              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => applyZoom(zoom + 0.2)}>
+                <ZoomIn className="w-3.5 h-3.5" />
+              </Button>
+              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => applyZoom(autoFitZoom)}>
+                <RotateCcw className="w-3.5 h-3.5" />
+              </Button>
+            </div>
+          </div>
+
+          <div
+            ref={containerRef}
+            className="overflow-auto touch-none"
+            onWheel={handleViewportWheel}
+            style={{
+              background: `repeating-conic-gradient(#c8c8c8 0% 25%, #e8e8e8 0% 50%) 50% / 16px 16px`,
+              minHeight: 200,
+              height: Math.max(previewHeight + 32, 200),
+            }}
+          >
+            <div className="min-h-full min-w-full p-4">
+              {loading ? (
+                <div className="flex min-h-[240px] flex-col items-center justify-center gap-3 text-muted-foreground">
+                  <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                  <span className="text-sm">Carregando assets...</span>
+                </div>
+              ) : loadedImageCount > 0 ? (
+                <div className="relative overflow-hidden" style={{ width: previewWidth, height: previewHeight }}>
+                  <canvas
+                    ref={canvasRef}
+                    className={cn(
+                      'block origin-top-left select-none',
+                      isPanning ? 'cursor-grabbing' : 'cursor-grab',
+                    )}
+                    style={{
+                      width: previewWidth,
+                      height: previewHeight,
+                      imageRendering: zoom > 0.9 ? 'pixelated' : 'auto',
+                    }}
+                    onPointerDown={handlePreviewPointerDown}
+                    onPointerMove={handlePreviewPointerMove}
+                    onPointerUp={handlePreviewPointerEnd}
+                    onPointerCancel={handlePreviewPointerEnd}
+                  />
+                </div>
+              ) : (
+                <div className="flex min-h-[240px] items-center justify-center py-12 text-xs text-muted-foreground">
+                  Nenhum asset carregado — associe PNGs aos slots de personagem
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-xl border border-border bg-card overflow-hidden">
+            <div className="px-4 py-3 border-b border-border bg-muted/30">
+              <span className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <Upload className="w-4 h-4 text-primary" />
+                Personagem compartilhado
+              </span>
+            </div>
+            <div className="p-4 space-y-3">
+              <input
+                ref={sharedCharacterInputRef}
+                type="file"
+                accept="image/png,image/*"
+                className="hidden"
+                onChange={e => {
+                  const file = e.target.files?.[0];
+                  if (file) handleSharedCharacterUpload(file);
+                  e.target.value = '';
+                }}
+              />
+              <label className="text-[11px] text-muted-foreground font-medium">
+                O mesmo PNG e o mesmo alinhamento serão usados no Player 1 e no Player 2.
+              </label>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <Button
+                  variant={sharedCharacterImage ? 'secondary' : 'outline'}
+                  size="sm"
+                  className="h-8 text-xs gap-1.5 w-full"
+                  onClick={() => sharedCharacterInputRef.current?.click()}
+                >
+                  <Upload className="w-3 h-3" />
+                  {sharedCharacterImage ? 'Trocar PNG' : 'Associar PNG'}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 text-xs gap-1.5 w-full"
+                  disabled={!sharedCharacterImage || !primaryCharacterSlot}
+                  onClick={() => setIsAlignmentOpen(true)}
+                >
+                  <SlidersHorizontal className="w-3 h-3" />
+                  Alinhar imagem
+                </Button>
+              </div>
+              {sharedCharacterImage && (
+                <>
+                  <div className="h-16 rounded border border-border overflow-hidden bg-muted/20">
+                    <img
+                      src={sharedCharacterImage.objectUrl}
+                      alt="Personagem compartilhado"
+                      className="h-full w-full object-contain"
+                    />
+                  </div>
+                  <p className="text-[10px] text-muted-foreground font-mono">
+                    zoom {sharedCharacterAlignment.scale.toFixed(2)} · x {Math.round(sharedCharacterAlignment.offsetX)} · y {Math.round(sharedCharacterAlignment.offsetY)}
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Logo upload card */}
+          <div className="rounded-xl border border-border bg-card overflow-hidden">
+            <div className="px-4 py-3 border-b border-border bg-muted/30">
+              <span className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <Upload className="w-4 h-4 text-primary" />
+                Logo do jogo
+              </span>
+            </div>
+            <div className="p-4 space-y-3">
+              <input
+                ref={logoInputRef}
+                type="file"
+                accept="image/png,image/*"
+                className="hidden"
+                onChange={e => {
+                  const file = e.target.files?.[0];
+                  if (file) handleLogoUpload(file);
+                  e.target.value = '';
+                }}
+              />
+              <label className="text-[11px] text-muted-foreground font-medium">
+                O logo será centralizado automaticamente dentro do fundo do logo nos dois lados.
+              </label>
+              <Button
+                variant={sharedLogoImage ? 'secondary' : 'outline'}
+                size="sm"
+                className="h-8 text-xs gap-1.5 w-full"
+                onClick={() => logoInputRef.current?.click()}
+              >
+                <Upload className="w-3 h-3" />
+                {sharedLogoImage ? 'Trocar Logo' : 'Subir Logo'}
+              </Button>
+              {sharedLogoImage && (
+                <div className="h-16 rounded border border-border overflow-hidden bg-muted/20">
+                  <img
+                    src={sharedLogoImage.objectUrl}
+                    alt="Logo do jogo"
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-border bg-card overflow-hidden">
+            <button
+              onClick={() => setTextPanelOpen(!textPanelOpen)}
+              className="w-full flex items-center justify-between px-4 py-3 hover:bg-muted/30 transition-colors"
+            >
+              <span className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <Type className="w-4 h-4 text-primary" />
+                Textos ({textLayers.length})
+              </span>
+              {textPanelOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+            </button>
+
+            {textPanelOpen && (
+              <div className="px-4 pb-4 space-y-3 border-t border-border">
+                {textLayers.map(layer => (
+                  <div key={layer.id} className="pt-3 space-y-1">
+                    <label className="text-[11px] text-muted-foreground font-medium">
+                      {layer.name} {layer.playerSlot ? `(P${layer.playerSlot})` : ''}
+                    </label>
+                    <input
+                      type="text"
+                      value={texts[layer.id] ?? ''}
+                      onChange={e => setTexts(prev => ({ ...prev, [layer.id]: e.target.value }))}
+                      placeholder={layer.textDefault || 'Texto...'}
+                      className="w-full h-9 px-3 rounded-md bg-input border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-xl border border-border bg-card overflow-hidden">
+            <div className="px-4 py-3 border-b border-border bg-muted/30">
+              <span className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <Shield className="w-4 h-4 text-primary" />
+                Dificuldade
+              </span>
+            </div>
+            <div className="p-4 space-y-2">
+              {difficultyLayers.map(layer => (
+                <button
+                  key={layer.id}
+                  onClick={() => setDifficulty(layer.difficultyValue!)}
+                  className={cn(
+                    'w-full text-left px-3 py-2 rounded-md text-sm font-medium transition-colors',
+                    difficulty === layer.difficultyValue
+                      ? 'bg-primary text-primary-foreground'
+                      : 'bg-muted/30 text-muted-foreground hover:bg-muted/50',
+                  )}
+                >
+                  {layer.name}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Overlay mold (3D depth) selector */}
+          <div className="rounded-xl border border-border bg-card overflow-hidden">
+            <div className="px-4 py-3 border-b border-border bg-muted/30">
+              <span className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <Layers className="w-4 h-4 text-primary" />
+                Molde 3D
+              </span>
+            </div>
+            <div className="p-4 space-y-2">
+              <button
+                onClick={() => setOverlayMoldVariant(-1)}
+                className={cn(
+                  'w-full text-left px-3 py-2 rounded-md text-sm font-medium transition-colors',
+                  overlayMoldVariant === -1
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-muted/30 text-muted-foreground hover:bg-muted/50',
+                )}
+              >
+                Desligado
+              </button>
+              {[1, 2, 3, 4, 5, 6].map(i => (
+                <button
+                  key={i}
+                  onClick={() => setOverlayMoldVariant(i)}
+                  className={cn(
+                    'w-full text-left px-3 py-2 rounded-md text-sm font-medium transition-colors',
+                    overlayMoldVariant === i
+                      ? 'bg-primary text-primary-foreground'
+                      : 'bg-muted/30 text-muted-foreground hover:bg-muted/50',
+                  )}
+                >
+                  Corte {i}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* PSD Transform Extractor */}
+        <div className="rounded-xl border border-border bg-card overflow-hidden">
+          <div className="px-4 py-3 border-b border-border bg-muted/30">
+            <span className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <Layers className="w-4 h-4 text-primary" />
+              Extrair Transformações do PSD
+            </span>
+          </div>
+          <div className="p-4 space-y-3">
+            <label className="text-[11px] text-muted-foreground font-medium">
+              Envie o PSD original para extrair os pontos exatos dos Smart Objects (Traçado, etc.)
+            </label>
+            <input
+              type="file"
+              accept=".psd"
+              className="hidden"
+              id="psd-extract-input"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                e.target.value = '';
+                setStatus('Processando PSD (só metadados)... aguarde');
+                setPsdExtractResult(null);
+                try {
+                  const { readPsd } = await import('ag-psd');
+                  const buffer = await file.arrayBuffer();
+                  const psd = readPsd(new Uint8Array(buffer), {
+                    skipLayerImageData: true,
+                    skipCompositeImageData: true,
+                    skipThumbnail: true,
+                  });
+
+                  type SO = { name: string; transform: number[]; pw: number; ph: number };
+                  type TL = { name: string; left: number; top: number; width: number; height: number; text: string; fontSize: number; fontFamily: string; color: string; justification: string; rotation: number | null; transformMatrix: string | null; rawTransform: any };
+                  const soResults: SO[] = [];
+                  const textResults: TL[] = [];
+
+                  function walk(children: any[] | undefined) {
+                    if (!children) return;
+                    for (const layer of children) {
+                      if (layer.placedLayer?.transform) {
+                        const t = layer.placedLayer.transform;
+                        soResults.push({
+                          name: layer.name ?? '(sem nome)',
+                          transform: t,
+                          pw: layer.placedLayer.width ?? 0,
+                          ph: layer.placedLayer.height ?? 0,
+                        });
+                      }
+                      if (layer.text?.text) {
+                        const style = layer.text.style ?? {};
+                        const runs = layer.text.styleRuns ?? [];
+                        const firstRun = runs[0]?.style ?? style;
+                        const color = firstRun.fillColor ?? firstRun.color ?? style.fillColor ?? style.color;
+                        const toC = (v: number) => {
+                          if (v > 1) return Math.round(v / 257); // 0-65535 range
+                          return Math.round(v * 255); // 0-1 range
+                        };
+                        const colorStr = color
+                          ? `rgb(${toC(color.r ?? color.l ?? 0)}, ${toC(color.g ?? color.a ?? 0)}, ${toC(color.b ?? 0)})`
+                          : 'branco';
+
+                        // Check multiple transform sources
+                        const xform = layer.transform ?? (layer as any).transformMatrix ?? null;
+                        const rotation = xform
+                          ? Math.atan2(xform[1] ?? xform.b ?? 0, xform[0] ?? xform.a ?? 1)
+                          : null;
+                        const transformStr = xform
+                          ? JSON.stringify(xform)
+                          : null;
+
+                        textResults.push({
+                          name: layer.name ?? '(sem nome)',
+                          left: layer.left ?? 0,
+                          top: layer.top ?? 0,
+                          width: (layer.right ?? 0) - (layer.left ?? 0),
+                          height: (layer.bottom ?? 0) - (layer.top ?? 0),
+                          text: (layer.text.text ?? '').replace(/\r/g, '\\n').trim(),
+                          fontSize: firstRun.fontSize ?? style.fontSize ?? 0,
+                          fontFamily: firstRun.font?.name ?? style.font?.name ?? '?',
+                          color: colorStr,
+                          justification: layer.text.paragraphStyle?.justification ?? style.justification ?? 'left',
+                          rotation: rotation && Math.abs(rotation) > 0.001 ? rotation : null,
+                          transformMatrix: transformStr,
+                          rawTransform: xform,
+                        });
+                      }
+                      if (layer.children) walk(layer.children);
+                    }
+                  }
+
+                  walk(psd.children);
+
+                  const soLines = soResults.map(l => {
+                    const pts = l.transform.map((n: number) => n.toFixed(2)).join(', ');
+                    return `"${l.name}" (${l.pw}×${l.ph})\n  [${pts}]`;
+                  });
+
+                  const textLines = textResults.map(t => {
+                    const rot = t.rotation ? ` | rot: ${(t.rotation * 180 / Math.PI).toFixed(1)}°` : '';
+                    const xf = t.transformMatrix ? `\n  transform: ${t.transformMatrix}` : '';
+                    return `"${t.name}" pos:(${t.left}, ${t.top}) ${t.width}×${t.height}\n  texto: "${t.text}"\n  fonte: ${t.fontFamily} ${t.fontSize.toFixed(2)}pt | cor: ${t.color} | align: ${t.justification}${rot}${xf}`;
+                  });
+
+                  const output: string[] = [];
+                  if (soLines.length > 0) output.push(`${soResults.length} Smart Objects:\n\n${soLines.join('\n\n')}`);
+                  if (textLines.length > 0) output.push(`${textResults.length} Camadas de Texto:\n\n${textLines.join('\n\n')}`);
+
+                  setPsdExtractResult(output.length > 0
+                    ? output.join('\n\n─────────────────\n\n')
+                    : 'Nenhum Smart Object ou texto encontrado'
+                  );
+                  setStatus('PSD processado com sucesso!');
+                } catch (err: any) {
+                  setError(err.message || 'Erro ao processar PSD');
+                  setStatus('Erro no PSD');
+                }
+              }}
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 text-xs gap-1.5 w-full"
+              onClick={() => document.getElementById('psd-extract-input')?.click()}
+            >
+              <Upload className="w-3 h-3" />
+              Enviar PSD e Extrair Pontos
+            </Button>
+            {psdExtractResult && (
+              <pre className="text-[10px] text-foreground bg-muted/30 rounded-lg p-3 overflow-auto max-h-[300px] whitespace-pre-wrap font-mono border border-border">
+                {psdExtractResult}
+              </pre>
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-border bg-card overflow-hidden">
+          <button
+            onClick={() => setLayerPanelOpen(!layerPanelOpen)}
+            className="w-full flex items-center justify-between px-4 py-3 hover:bg-muted/30 transition-colors"
+          >
+            <span className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <Layers className="w-4 h-4 text-primary" />
+              Todas as Camadas ({imageLayers.length})
+              <span className="text-[10px] text-muted-foreground font-normal">
+                — {loadedImageCount} com PNG
+              </span>
+            </span>
+            {layerPanelOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+          </button>
+
+          {layerPanelOpen && (
+            <div className="max-h-[40vh] overflow-y-auto border-t border-border">
+              {imageLayers.map(layer => {
+                const hasImage = Boolean(images[layer.id]);
+                return (
+                  <div
+                    key={layer.id}
+                    className={cn(
+                      'px-4 py-2 border-b border-border/50 last:border-b-0 flex items-center justify-between',
+                      hasImage ? 'bg-primary/5' : '',
+                    )}
+                  >
+                    <div>
+                      <span className="text-[11px] text-foreground font-medium">{layer.name}</span>
+                      <p className="text-[10px] text-muted-foreground/70 font-mono">
+                        {layer.left},{layer.top} · {layer.width}×{layer.height} · {layer.role}
+                        {layer.transform && ' · transform ✓'}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {hasImage ? (
+                        <Eye className="w-3 h-3 text-primary" />
+                      ) : (
+                        <EyeOff className="w-3 h-3 text-muted-foreground/40" />
+                      )}
+                      <span className={cn('text-[9px] px-1.5 py-0.5 rounded font-semibold',
+                        layer.role === 'character' ? 'bg-chart-1/20 text-chart-1' :
+                        layer.role === 'difficulty' ? 'bg-chart-2/20 text-chart-2' :
+                        'bg-muted text-muted-foreground'
+                      )}>
+                        {layer.role?.toUpperCase() ?? 'STATIC'}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <Dialog open={isAlignmentOpen} onOpenChange={setIsAlignmentOpen}>
+        <DialogContent className="max-w-5xl border border-border bg-card">
+          <DialogHeader>
+            <DialogTitle>Alinhar imagem</DialogTitle>
+            <DialogDescription>
+              Aqui você ajusta no Traçado 1 reto. Arraste o personagem com a mão para posicionar. O mesmo alinhamento será aplicado nos dois lados.
+            </DialogDescription>
+          </DialogHeader>
+
+          {primaryCharacterSlot && sharedCharacterImage && alignmentPreview ? (
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,auto),1fr]">
+              <div className="flex justify-center">
+                <div
+                  className={cn(
+                    'relative rounded-xl border border-border overflow-hidden shadow-sm touch-none select-none',
+                    isAlignDragging ? 'cursor-grabbing' : 'cursor-grab',
+                  )}
+                  style={{
+                    width: alignmentPreview.previewWidth,
+                    height: alignmentPreview.previewHeight,
+                    background: `repeating-conic-gradient(hsl(var(--muted)) 0% 25%, hsl(var(--background)) 0% 50%) 50% / 12px 12px`,
+                  }}
+                  onPointerDown={handleAlignPointerDown}
+                  onPointerMove={handleAlignPointerMove}
+                  onPointerUp={handleAlignPointerUp}
+                  onPointerCancel={handleAlignPointerUp}
+                >
+                  {/* Character image behind the straight guide */}
+                  <img
+                    src={moldePng}
+                    alt="Molde do personagem"
+                    className="absolute inset-0 h-full w-full pointer-events-none select-none"
+                    draggable={false}
+                    style={{ opacity: 0.9 }}
+                  />
+
+                  <img
+                    src={tracado1Png}
+                    alt="Guia reto Traçado 1"
+                    className="absolute inset-0 h-full w-full pointer-events-none select-none"
+                    draggable={false}
+                    style={{ opacity: 0.85 }}
+                  />
+
+                  <div
+                    className="absolute inset-0 overflow-hidden rounded-xl"
+                    style={{
+                      clipPath: activeAlignmentClipPercent > 0
+                        ? `inset(${activeAlignmentClipPercent}% 0 0 0 round 12px)`
+                        : undefined,
+                    }}
+                  >
+                    <img
+                      src={sharedCharacterImage.objectUrl}
+                      alt="Personagem alinhado"
+                      draggable={false}
+                      className="absolute max-w-none select-none pointer-events-none"
+                      style={{
+                        left: alignmentPreview.placement.drawX * alignmentPreview.previewScale,
+                        top: alignmentPreview.placement.drawY * alignmentPreview.previewScale,
+                        width: alignmentPreview.placement.drawWidth * alignmentPreview.previewScale,
+                        height: alignmentPreview.placement.drawHeight * alignmentPreview.previewScale,
+                      }}
+                    />
+                  </div>
+
+                  <div
+                    className="absolute left-0 right-0 border-t-2 border-destructive/80 pointer-events-none"
+                    style={{ top: alignmentPreview.localClipY * alignmentPreview.previewScale }}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-5">
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <div className="rounded-lg border border-border bg-muted/20 px-3 py-2">
+                    <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Zoom</div>
+                    <div className="text-sm font-medium text-foreground">{sharedCharacterAlignment.scale.toFixed(2)}x</div>
+                  </div>
+                  <div className="rounded-lg border border-border bg-muted/20 px-3 py-2">
+                    <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Offset X</div>
+                    <div className="text-sm font-medium text-foreground">{Math.round(sharedCharacterAlignment.offsetX)} px</div>
+                  </div>
+                  <div className="rounded-lg border border-border bg-muted/20 px-3 py-2">
+                    <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Offset Y</div>
+                    <div className="text-sm font-medium text-foreground">{Math.round(sharedCharacterAlignment.offsetY)} px</div>
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-border bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
+                  O ajuste é feito no slot reto 475×971, e esse mesmo resultado entra automaticamente no Player 1 e no Player 2.
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <label className="text-sm font-medium text-foreground">Zoom</label>
+                    <span className="text-xs text-muted-foreground">Aumenta ou diminui a personagem</span>
+                  </div>
+                  <Slider
+                    min={0.5}
+                    max={2.5}
+                    step={0.01}
+                    value={[sharedCharacterAlignment.scale]}
+                    onValueChange={([value]) => updateCharacterAlignment({ scale: value ?? 1 })}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <label className="text-sm font-medium text-foreground">Mover horizontalmente</label>
+                    <span className="text-xs text-muted-foreground">Esquerda / direita</span>
+                  </div>
+                  <Slider
+                    min={-220}
+                    max={220}
+                    step={1}
+                    value={[sharedCharacterAlignment.offsetX]}
+                    onValueChange={([value]) => updateCharacterAlignment({ offsetX: value ?? 0 })}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <label className="text-sm font-medium text-foreground">Mover verticalmente</label>
+                    <span className="text-xs text-muted-foreground">Cima / baixo</span>
+                  </div>
+                  <Slider
+                    min={-320}
+                    max={320}
+                    step={1}
+                    value={[sharedCharacterAlignment.offsetY]}
+                    onValueChange={([value]) => updateCharacterAlignment({ offsetY: value ?? 0 })}
+                  />
+                </div>
+
+                <div className="flex flex-wrap gap-2 pt-2">
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      if (!primaryCharacterSlot || !sharedCharacterImage) return;
+                      const slotW = primaryCharacterSlot.soWidth ?? primaryCharacterSlot.width;
+                      const slotH = primaryCharacterSlot.soHeight ?? primaryCharacterSlot.height;
+                      const clipY = Math.min(getLocalClipY(primaryCharacterSlot), slotH);
+                      const pad = 12; // ~1 grid square padding on all sides
+
+                      // Visible area inside the slot
+                      const visTop = clipY + pad;
+                      const visBottom = slotH - pad;
+                      const visLeft = pad;
+                      const visRight = slotW - pad;
+                      const visW = visRight - visLeft;
+                      const visH = visBottom - visTop;
+
+                      // Detect actual character bounds (non-transparent pixels)
+                      const bounds = getContentBounds(sharedCharacterImage.element);
+
+                      // Base draw size at scale=1
+                      const imgAspect = sharedCharacterImage.width / sharedCharacterImage.height;
+                      const boxAspect = slotW / slotH;
+                      let baseW: number, baseH: number;
+                      if (imgAspect > boxAspect) {
+                        baseH = slotH;
+                        baseW = slotH * imgAspect;
+                      } else {
+                        baseW = slotW;
+                        baseH = slotW / imgAspect;
+                      }
+
+                      // Character content size in slot pixels at scale=1
+                      const contentW = baseW * (bounds.right - bounds.left);
+                      const contentH = baseH * (bounds.bottom - bounds.top);
+
+                      // Scale to fit content inside visible area
+                      const fitScale = Math.min(visW / contentW, visH / contentH);
+
+                      const drawW = baseW * fitScale;
+                      const drawH = baseH * fitScale;
+
+                      // Character content center in draw coordinates (at offset 0,0)
+                      const contentCenterX = (slotW - drawW) / 2 + drawW * ((bounds.left + bounds.right) / 2);
+                      const contentCenterY = (slotH - drawH) / 2 + drawH * ((bounds.top + bounds.bottom) / 2);
+
+                      // Target: center of visible area
+                      const targetCX = visLeft + visW / 2;
+                      const targetCY = visTop + visH / 2;
+
+                      // Compensate for the shear transform applied during rendering
+                      // The shear shifts Y based on X position: deltaY = skewY * x
+                      // At the center of the slot, the shift is skewY * (slotW/2)
+                      const shearSkewY = -0.1159 * 0.65;
+                      const shearCompensationY = -(shearSkewY * slotW * 0.25);
+
+                      updateCharacterAlignment({
+                        scale: fitScale,
+                        offsetX: targetCX - contentCenterX,
+                        offsetY: (targetCY - contentCenterY) + shearCompensationY,
+                      });
+                    }}
+                  >
+                    Centralizar
+                  </Button>
+                  <Button variant="outline" onClick={resetCharacterAlignment}>
+                    Resetar posição
+                  </Button>
+                  <Button onClick={() => setIsAlignmentOpen(false)}>
+                    Aplicar
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-lg border border-border bg-muted/20 p-4 text-sm text-muted-foreground">
+              Suba um PNG para abrir a tela de alinhamento.
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

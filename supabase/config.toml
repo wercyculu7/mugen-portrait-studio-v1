@@ -1,0 +1,16 @@
+project_id = "knxcnagzryfajldrphcd"
+
+[functions.process-sff]
+verify_jwt = false
+
+[functions.rename-character]
+verify_jwt = false
+
+[functions.classify-character]
+verify_jwt = false
+
+[functions.generate-movelist]
+verify_jwt = false
+
+[functions.classify-difficulty]
+verify_jwt = false

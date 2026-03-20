@@ -1,0 +1,246 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
+/* Myriad Pro — used by Portrait Generator canvas text */
+@font-face { font-family: 'MyriadPro-Regular'; src: url('/fonts/MyriadPro-Regular.otf') format('opentype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'MyriadPro-Bold'; src: url('/fonts/MyriadPro-Bold.otf') format('opentype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'MyriadPro-SemiBold'; src: url('/fonts/MyriadPro-SemiBold.otf') format('opentype'); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: 'MyriadPro-Light'; src: url('/fonts/MyriadPro-Light.otf') format('opentype'); font-weight: 300; font-style: normal; font-display: swap; }
+@font-face { font-family: 'MyriadPro-BoldCond'; src: url('/fonts/MyriadPro-BoldCond.otf') format('opentype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'MyriadPro-Cond'; src: url('/fonts/MyriadPro-Cond.otf') format('opentype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'GillSans-CondensedBold'; src: url('/fonts/GillSans-CondensedBold.otf') format('opentype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Poppins-Black'; src: url('/fonts/Poppins-Black.ttf') format('truetype'); font-weight: 900; font-style: normal; font-display: swap; }
+
+@layer base {
+  :root {
+    --background: 0 0% 0%;
+    --foreground: 0 0% 100%;
+
+    --card: 0 0% 6%;
+    --card-foreground: 0 0% 100%;
+
+    --popover: 0 0% 6%;
+    --popover-foreground: 0 0% 100%;
+
+    /* Primary: #00ECAF - verde */
+    --primary: 160 100% 46%;
+    --primary-foreground: 0 0% 0%;
+
+    /* Accent/Secondary: #FF00AC - rosa */
+    --accent: 320 100% 50%;
+    --accent-foreground: 0 0% 100%;
+
+    --secondary: 0 0% 12%;
+    --secondary-foreground: 0 0% 100%;
+
+    --muted: 0 0% 15%;
+    --muted-foreground: 0 0% 65%;
+
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 0 0% 20%;
+    --input: 0 0% 15%;
+    --ring: 160 100% 46%;
+
+    --radius: 0.75rem;
+
+    /* Custom tokens */
+    --neon-glow: 0 0 10px hsl(160 100% 46% / 0.3), 0 0 20px hsl(320 100% 50% / 0.15);
+    --neon-glow-strong: 0 0 15px hsl(160 100% 46% / 0.4), 0 0 30px hsl(320 100% 50% / 0.25);
+    --glass-bg: hsl(0 0% 8% / 0.8);
+    --glass-border: hsl(0 0% 100% / 0.1);
+
+    --sidebar-background: 0 0% 4%;
+    --sidebar-foreground: 0 0% 100%;
+    --sidebar-primary: 160 100% 46%;
+    --sidebar-primary-foreground: 0 0% 0%;
+    --sidebar-accent: 0 0% 12%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 0 0% 15%;
+    --sidebar-ring: 160 100% 46%;
+
+    /* Gamification colors */
+    --diamond: 199 100% 60%;
+    --gold: 45 100% 50%;
+    --xp: 160 100% 46%;
+    --level-bronze: 30 60% 50%;
+    --level-silver: 0 0% 70%;
+    --level-gold: 45 100% 50%;
+    --level-diamond: 199 100% 60%;
+  }
+
+  .dark {
+    --background: 0 0% 0%;
+    --foreground: 0 0% 100%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-family: 'Inter', sans-serif;
+  }
+}
+
+@layer components {
+  .glass-card {
+    @apply bg-card/80 backdrop-blur-xl border border-white/10 rounded-xl;
+  }
+
+  .neon-border {
+    @apply border border-primary/50;
+    box-shadow: var(--neon-glow);
+  }
+
+  .neon-text {
+    @apply text-primary;
+    text-shadow: 0 0 8px hsl(160 100% 46% / 0.4);
+  }
+
+  .neon-button {
+    @apply font-semibold;
+    background: linear-gradient(135deg, hsl(160 100% 46%), hsl(320 100% 50%));
+    color: white;
+    box-shadow: 0 0 10px hsl(160 100% 46% / 0.25), 0 0 15px hsl(320 100% 50% / 0.15);
+    transition: all 0.3s ease;
+  }
+
+  .neon-button:hover {
+    box-shadow: 0 0 15px hsl(160 100% 46% / 0.35), 0 0 20px hsl(320 100% 50% / 0.2);
+    transform: translateY(-2px);
+  }
+
+  .gradient-border {
+    position: relative;
+    background: linear-gradient(135deg, hsl(var(--card)), hsl(var(--background)));
+  }
+
+  .gradient-border::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    background: linear-gradient(135deg, hsl(var(--primary) / 0.5), transparent);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+  }
+
+  .course-card {
+    @apply relative overflow-hidden rounded-xl cursor-pointer transition-all duration-300;
+    aspect-ratio: 2/3;
+  }
+
+  .course-card:hover {
+    transform: translateY(-4px);
+    z-index: 10;
+  }
+
+  .course-card::after {
+    content: '';
+    @apply absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent;
+  }
+
+  .progress-ring {
+    transform: rotate(-90deg);
+  }
+
+  .animate-float {
+    animation: float 3s ease-in-out infinite;
+  }
+
+  .animate-pulse-glow {
+    animation: pulse-glow 2s ease-in-out infinite;
+  }
+
+  .animate-slide-up {
+    animation: slide-up 0.5s ease-out;
+  }
+
+  .animate-fade-in {
+    animation: fade-in 0.5s ease-out;
+  }
+
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes pulse-glow {
+  0%, 100% {
+    opacity: 1;
+    box-shadow: var(--neon-glow);
+  }
+  50% {
+    opacity: 0.8;
+    box-shadow: var(--neon-glow-strong);
+  }
+}
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.shimmer {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    hsl(var(--primary) / 0.1) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 2s infinite;
+}
