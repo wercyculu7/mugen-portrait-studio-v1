@@ -438,7 +438,7 @@ function drawToCanvas(
         const yOffset = (slotWidth * halfSkewY) / 2;
         offCtx.transform(1, halfSkewY, 0, 1, 0, -yOffset);
 
-        drawImageCoverAligned(offCtx, img.element, 0, 0, slotWidth, slotHeight, sharedAlignment);
+        drawImageCoverAligned(offCtx, (img.bitmap ?? img.element) as HTMLImageElement, 0, 0, slotWidth, slotHeight, sharedAlignment);
         offCtx.restore();
 
         const { a, b, c, d, tx, ty } = layer.transform;
