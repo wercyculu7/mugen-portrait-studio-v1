@@ -1161,7 +1161,7 @@ export function PortraitCompositor({ manifest, className }: PortraitCompositorPr
     const hiCanvas = document.createElement('canvas');
     hiCanvas.width = hiW;
     hiCanvas.height = hiH;
-    const hiCtx = hiCanvas.getContext('2d', { colorSpace: 'srgb' });
+    const hiCtx = hiCanvas.getContext('2d', { colorSpace: CANVAS_COLOR_SPACE });
     if (!hiCtx) return;
 
     // Scale up so drawToCanvas paints at 2x
