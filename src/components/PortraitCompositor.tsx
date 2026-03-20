@@ -789,7 +789,7 @@ function drawToCanvas(
     const iconSize = barNatH; // icon matches bar height
 
     const bars = [
-      { left: 484, top: 487, playerSlot: 1 },
+      { left: 540, top: 487, playerSlot: 1 },
       { left: 2408 + 239 - barNatW, top: 487 + (48 - barNatH) / 2, playerSlot: 2 },
     ];
 
@@ -801,26 +801,16 @@ function drawToCanvas(
       ctx.drawImage(abilityBarImg, bar.left, bar.top, barNatW, barNatH);
 
       if (abilityIconImg) {
-        // P1: icon at LEFT end (near character); P2: icon at RIGHT end (near character)
-        const iconX = bar.playerSlot === 1
-          ? bar.left
-          : bar.left + barNatW - iconSize;
+        // Both players: icon on RIGHT end of bar
+        const iconX = bar.left + barNatW - iconSize;
 
         ctx.drawImage(abilityIconImg, iconX, bar.top, iconSize, iconSize);
 
-        // Draw ability text centered in remaining space
+        // Draw ability text centered in remaining space (left of icon)
         const abilityText = texts['shared-ability'] || '';
         if (abilityText) {
-          let textAreaLeft: number;
-          let textAreaWidth: number;
-
-          if (bar.playerSlot === 1) {
-            textAreaLeft = bar.left + iconSize + 4;
-            textAreaWidth = barNatW - iconSize - 8;
-          } else {
-            textAreaLeft = bar.left + 4;
-            textAreaWidth = barNatW - iconSize - 8;
-          }
+          const textAreaLeft = bar.left + 4;
+          const textAreaWidth = barNatW - iconSize - 8;
 
           ctx.font = '25px MyriadPro-Regular, sans-serif';
           ctx.fillStyle = '#ffffff';
