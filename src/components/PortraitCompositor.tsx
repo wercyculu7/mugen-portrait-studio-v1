@@ -728,6 +728,54 @@ function drawToCanvas(
       ctx.restore();
     }
   }
+
+  // Draw ability type icon in a circle with silver border next to each ability bar
+  if (abilityIconImg) {
+    const abilityBars = [
+      { left: 484, top: 487, width: 239, height: 69, playerSlot: 1 },  // P1
+      { left: 2408, top: 487, width: 239, height: 48, playerSlot: 2 }, // P2
+    ];
+    const iconRadius = 24;
+    const borderWidth = 3;
+
+    for (const bar of abilityBars) {
+      ctx.save();
+      // P1: icon at right end; P2: icon at left end (mirrored layout)
+      const cx = bar.playerSlot === 1
+        ? bar.left + bar.width - iconRadius - 4
+        : bar.left + iconRadius + 4;
+      const cy = bar.top + bar.height / 2;
+
+      // Silver border circle
+      ctx.beginPath();
+      ctx.arc(cx, cy, iconRadius + borderWidth, 0, Math.PI * 2);
+      const grad = ctx.createRadialGradient(cx - 6, cy - 6, 0, cx, cy, iconRadius + borderWidth);
+      grad.addColorStop(0, '#e0e0e0');
+      grad.addColorStop(0.5, '#c0c0c0');
+      grad.addColorStop(1, '#888888');
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Inner dark circle background
+      ctx.beginPath();
+      ctx.arc(cx, cy, iconRadius, 0, Math.PI * 2);
+      ctx.fillStyle = '#1a1a2e';
+      ctx.fill();
+
+      // Clip and draw icon
+      ctx.beginPath();
+      ctx.arc(cx, cy, iconRadius - 1, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(
+        abilityIconImg,
+        cx - (iconRadius - 1),
+        cy - (iconRadius - 1),
+        (iconRadius - 1) * 2,
+        (iconRadius - 1) * 2,
+      );
+      ctx.restore();
+    }
+  }
 }
 
 interface PortraitCompositorProps {
