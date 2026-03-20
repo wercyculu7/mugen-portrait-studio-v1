@@ -1750,7 +1750,7 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
 
 
 
-          <div className="rounded-xl border border-border bg-card overflow-hidden">
+          <div className="relative rounded-xl border border-border bg-card overflow-visible">
             <button
               onClick={() => setTextPanelOpen(!textPanelOpen)}
               className="w-full flex items-center justify-between px-4 py-3 hover:bg-muted/30 transition-colors"
@@ -1819,24 +1819,24 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
                 </div>
                 <div className="pt-2 space-y-1">
                   <label className="text-[11px] text-muted-foreground font-medium">Ability</label>
-                  <div className="flex gap-2">
+                  <div className="grid grid-cols-2 gap-2">
                     <input
                       type="text"
                       value={texts['shared-ability'] ?? ''}
                       onChange={e => setTexts(prev => ({ ...prev, 'shared-ability': e.target.value }))}
                       placeholder="Ability"
-                      className="flex-1 h-9 px-3 rounded-md bg-input border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                      className="w-full h-9 px-3 rounded-md bg-input border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
                     />
-                    <div className="relative">
+                    <div className="relative w-full">
                       <button
                         type="button"
                         onClick={() => setAbilityDropdownOpen(prev => !prev)}
-                        className="h-9 px-2 rounded-md bg-input border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring flex items-center gap-1 min-w-[90px]"
+                        className="w-full h-9 px-2 rounded-md bg-input border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring flex items-center gap-1"
                       >
                         {abilityTypeId && ABILITY_TYPE_ICONS[abilityTypeId] ? (
                           <>
-                            <img src={ABILITY_TYPE_ICONS[abilityTypeId].src} alt="" className="w-5 h-5 object-contain" />
-                            <span className="truncate">{ABILITY_TYPE_ICONS[abilityTypeId].label}</span>
+                            <img src={ABILITY_TYPE_ICONS[abilityTypeId].src} alt="" className="w-5 h-5 object-contain shrink-0" />
+                            <span className="truncate text-left">{ABILITY_TYPE_ICONS[abilityTypeId].label}</span>
                           </>
                         ) : (
                           <span className="text-muted-foreground">Tipo</span>
@@ -1844,8 +1844,8 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
                         <ChevronDown className="w-3 h-3 ml-auto opacity-50 shrink-0" />
                       </button>
                       {abilityDropdownOpen && (
-                        <div className="absolute z-50 mt-1 w-56 rounded-md border border-border bg-popover shadow-lg">
-                          <div className="max-h-60 overflow-y-auto p-1">
+                        <div className="absolute right-0 bottom-full mb-1 z-[70] w-full rounded-md border border-border bg-popover shadow-lg">
+                          <div className="max-h-56 overflow-y-auto p-1">
                             <button
                               type="button"
                               className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground"
@@ -1868,7 +1868,7 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
                                 }}
                               >
                                 <img src={src} alt={label} className="w-6 h-6 object-contain shrink-0" />
-                                <span>{label}</span>
+                                <span className="truncate">{label}</span>
                               </button>
                             ))}
                           </div>
