@@ -413,39 +413,9 @@ function drawToCanvas(
         drawImageCoverAligned(offCtx, img.element, 0, 0, slotWidth, slotHeight, sharedAlignment);
         offCtx.restore();
 
-        // ── Perspective warp: stretch top-left up, shrink bottom-right up ──
-        // Left edge: top goes UP by topShift, bottom stays.
-        // Right edge: top stays, bottom goes UP by bottomShift.
-        const topLeftShift = 34;    // px to raise top-left corner
-        const bottomRightShift = 34; // px to raise bottom-right corner
-        const numSlices = 80;
-        const sliceW = Math.ceil(offscreen.width / numSlices);
-
-        const warped = document.createElement('canvas');
-        warped.width = offscreen.width;
-        warped.height = offscreen.height + topLeftShift;
-        const wCtx = warped.getContext('2d', { colorSpace: 'srgb' });
-        if (wCtx) {
-          wCtx.imageSmoothingEnabled = true;
-          wCtx.imageSmoothingQuality = 'high';
-          for (let i = 0; i < numSlices; i++) {
-            const sx = i * sliceW;
-            const sw = Math.min(sliceW, offscreen.width - sx);
-            if (sw <= 0) break;
-            // t: 1 at left, 0 at right
-            const t = 1 - (sx + sw / 2) / offscreen.width;
-            // Top offset: 0 at left (raised), topLeftShift at right (normal)
-            const dy = topLeftShift * (1 - t);
-            // Bottom shrink: 0 at left (normal), bottomRightShift at right (raised)
-            const bottomShrink = bottomRightShift * (1 - t);
-            const sliceH = offscreen.height + topLeftShift * t - bottomShrink;
-            wCtx.drawImage(offscreen, sx, 0, sw, offscreen.height, sx, dy, sw, sliceH);
-          }
-        }
-
         const { a, b, c, d, tx, ty } = layer.transform;
-        ctx.transform(a, b, c, d, tx, ty - topLeftShift);
-        ctx.drawImage(warped, 0, 0);
+        ctx.transform(a, b, c, d, tx, ty);
+        ctx.drawImage(offscreen, 0, 0);
       } else if (layer.transform) {
         const { a, b, c, d, tx, ty } = layer.transform;
         ctx.transform(a, b, c, d, tx, ty);
