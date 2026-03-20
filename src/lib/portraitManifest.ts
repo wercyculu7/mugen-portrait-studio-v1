@@ -129,7 +129,7 @@ const GROUP_9001_LAYERS: ManifestLayer[] = [
   },
   {
     id: 'layer-4', name: 'Traçado 2', kind: 'image', left: 2002, top: 72, width: 458, height: 973, opacity: 1, visible: true, renderOrder: 5, role: 'character', playerSlot: 2,
-    transform: computeSoTransform([2002.24, 68.06, 2460.01, 68.06, 2460.01, 1049.67, 2002.24, 1049.67], 475, 971),
+    transform: computeSoTransform([2002.24, 61.06, 2460.01, 68.06, 2460.01, 1049.67, 2002.24, 1049.67], 475, 971),
     soWidth: 475, soHeight: 971,
     clipMaskAsset: 'molde_do_personagem', clipTopY: 210,
   },
