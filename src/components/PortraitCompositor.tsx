@@ -352,7 +352,7 @@ function drawToCanvas(
         // Shift up 1px to align perfectly with the silver mold edge
         if (moldLayer.transform) {
           const { a, b, c, d, tx, ty } = moldLayer.transform;
-          ctx.transform(a, b, c, d, tx, ty - 1);
+          ctx.transform(a, b, c, d, tx, ty - 2);
           const drawW = moldLayer.soWidth ?? moldLayer.width;
           const drawH = moldLayer.soHeight ?? moldLayer.height;
           ctx.drawImage(overlayMold, 0, 0, drawW, drawH);
