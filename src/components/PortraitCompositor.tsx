@@ -49,6 +49,7 @@ const DEFAULT_OVERLAY_VARIANT = -1; // -1 means "off"
 
 interface LoadedImage {
   element: HTMLImageElement;
+  bitmap?: ImageBitmap;
   width: number;
   height: number;
   objectUrl: string;
