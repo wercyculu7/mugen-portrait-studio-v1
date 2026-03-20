@@ -718,6 +718,7 @@ function drawToCanvas(
 interface PortraitCompositorProps {
   manifest: PortraitManifest;
   className?: string;
+  initialGameId?: string;
 }
 
 export function PortraitCompositor({ manifest, className }: PortraitCompositorProps) {
