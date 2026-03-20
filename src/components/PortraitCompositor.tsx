@@ -442,7 +442,27 @@ function drawToCanvas(
     }
 
     if (layer.kind === 'text') {
-      const text = texts[layer.id] ?? layer.textDefault ?? '';
+      // Resolve text from unified keys
+      let text = texts[layer.id] ?? '';
+      if (!text) {
+        // Check unified shared keys
+        if (layer.name.startsWith('Nome')) {
+          text = texts['shared-name'] || layer.textDefault || '';
+        } else if (layer.name.startsWith('Lista Status')) {
+          const life = texts['shared-life'] || '1000';
+          const power = texts['shared-power'] || '3000';
+          const attack = texts['shared-attack'] || '100';
+          text = `Life        = ${life}\nPower  = ${power}\nAttack = ${attack}`;
+        } else if (layer.name.startsWith('Ability')) {
+          text = texts['shared-ability'] || layer.textDefault || '';
+        } else if (layer.name.includes('Burst')) {
+          // Burst level: replace "Lv 3" with "Lv X"
+          const lvl = texts['shared-burst-level'] || '3';
+          text = `⚡Burst\nLv ${lvl}`;
+        } else {
+          text = layer.textDefault ?? '';
+        }
+      }
       if (text) {
         const s = layer.textStyle;
         const fontSize = s?.fontSize ?? 24;
