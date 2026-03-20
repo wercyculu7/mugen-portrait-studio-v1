@@ -63,6 +63,27 @@ interface CharacterAlignment {
 type ImageMap = Record<string, LoadedImage>;
 type CharacterAlignmentMap = Record<string, CharacterAlignment>;
 
+/** Game preset — stores logo as data URL so it persists across sessions */
+export interface GamePreset {
+  id: string;
+  name: string;
+  logoDataUrl: string;
+  createdAt: number;
+}
+
+const GAME_PRESETS_KEY = 'mugen-game-presets';
+
+export function loadGamePresets(): GamePreset[] {
+  try {
+    const raw = localStorage.getItem(GAME_PRESETS_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch { return []; }
+}
+
+function saveGamePresets(presets: GamePreset[]) {
+  localStorage.setItem(GAME_PRESETS_KEY, JSON.stringify(presets));
+}
+
 const BUCKET = 'layer-pngs';
 const ALIGNMENT_STORAGE_PREFIX = 'portrait-character-alignments';
 const SHARED_CHARACTER_ALIGNMENT_KEY = 'shared-character';
