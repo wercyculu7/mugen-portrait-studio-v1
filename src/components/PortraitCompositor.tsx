@@ -524,17 +524,27 @@ function drawToCanvas(
         } else {
           ctx.font = `${fontSize}px "${s?.fontFamily ?? 'Arial'}", Arial, sans-serif`;
           ctx.fillStyle = `rgb(${s?.color?.r ?? 255}, ${s?.color?.g ?? 255}, ${s?.color?.b ?? 255})`;
-          ctx.textBaseline = 'top';
+          ctx.textBaseline = 'middle';
           ctx.textAlign = just;
+
+          // When a transform is applied, use SO-local coordinates
+          const useLocal = !!textTransform;
+          const localW = useLocal ? (layer.soWidth ?? layer.width) : layer.width;
+          const localH = useLocal ? (layer.soHeight ?? layer.height) : layer.height;
+          const originX = useLocal ? 0 : layer.left;
+          const originY = useLocal ? 0 : layer.top;
+
           const x = just === 'center'
-            ? layer.left + layer.width / 2
+            ? originX + localW / 2
             : just === 'right'
-              ? layer.left + layer.width
-              : layer.left;
+              ? originX + localW
+              : originX;
 
           const lines = text.split('\n');
+          const totalTextH = lines.length * fontSize * 1.2;
+          const startY = originY + (localH - totalTextH) / 2 + fontSize * 0.6;
           lines.forEach((line, i) => {
-            ctx.fillText(line, x, layer.top + i * fontSize * 1.2);
+            ctx.fillText(line, x, startY + i * fontSize * 1.2);
           });
         }
       }
