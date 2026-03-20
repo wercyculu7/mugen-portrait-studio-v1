@@ -59,6 +59,12 @@ export interface ManifestLayer {
   nameInsetRight?: number;
   /** Accent color for label portion of status lines (text before "=") */
   statusLabelColor?: { r: number; g: number; b: number };
+  /**
+   * Perspective quad for trapezoidal rendering (real 4-corner positions on canvas).
+   * [tlX, tlY, trX, trY, brX, brY, blX, blY]
+   * Used for character slots to apply real perspective instead of simple skew.
+   */
+  perspectiveQuad?: number[];
 }
 
 export interface PortraitManifest {
@@ -126,12 +132,16 @@ const GROUP_9001_LAYERS: ManifestLayer[] = [
     transform: computeSoTransform([80.09, 67.78, 538.78, 67.78, 538.78, 1049.39, 80.09, 1049.39], 475, 971),
     soWidth: 475, soHeight: 971,
     clipMaskAsset: 'molde_do_personagem', clipTopY: 210,
+    // Real perspective quad: TL, TR, BR, BL — right side leans inward (up)
+    perspectiveQuad: [80, 72, 538, 30, 538, 1005, 80, 1045],
   },
   {
     id: 'layer-4', name: 'Traçado 2', kind: 'image', left: 2002, top: 72, width: 458, height: 973, opacity: 1, visible: true, renderOrder: 5, role: 'character', playerSlot: 2,
     transform: computeSoTransform([2002.24, 68.06, 2460.01, 68.06, 2460.01, 1049.67, 2002.24, 1049.67], 475, 971),
     soWidth: 475, soHeight: 971,
     clipMaskAsset: 'molde_do_personagem', clipTopY: 210,
+    // Mirrored perspective: left side leans inward (up)
+    perspectiveQuad: [2002, 30, 2460, 72, 2460, 1045, 2002, 1005],
   },
 
   // === Silver mold frame (on top of character) ===
