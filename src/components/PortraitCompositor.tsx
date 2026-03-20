@@ -1184,7 +1184,7 @@ export function PortraitCompositor({ manifest, className }: PortraitCompositorPr
     const outCanvas = document.createElement('canvas');
     outCanvas.width = manifest.canvasWidth;
     outCanvas.height = manifest.canvasHeight;
-    const outCtx = outCanvas.getContext('2d', { colorSpace: 'srgb' });
+    const outCtx = outCanvas.getContext('2d', { colorSpace: CANVAS_COLOR_SPACE });
     if (!outCtx) return;
     outCtx.imageSmoothingEnabled = true;
     outCtx.imageSmoothingQuality = 'high';
