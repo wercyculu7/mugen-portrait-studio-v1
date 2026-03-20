@@ -442,7 +442,27 @@ function drawToCanvas(
     }
 
     if (layer.kind === 'text') {
-      const text = texts[layer.id] ?? layer.textDefault ?? '';
+      // Resolve text from unified keys
+      let text = texts[layer.id] ?? '';
+      if (!text) {
+        // Check unified shared keys
+        if (layer.name.startsWith('Nome')) {
+          text = texts['shared-name'] || layer.textDefault || '';
+        } else if (layer.name.startsWith('Lista Status')) {
+          const life = texts['shared-life'] || '1000';
+          const power = texts['shared-power'] || '3000';
+          const attack = texts['shared-attack'] || '100';
+          text = `Life        = ${life}\nPower  = ${power}\nAttack = ${attack}`;
+        } else if (layer.name.startsWith('Ability')) {
+          text = texts['shared-ability'] || layer.textDefault || '';
+        } else if (layer.name.includes('Burst')) {
+          // Burst level: replace "Lv 3" with "Lv X"
+          const lvl = texts['shared-burst-level'] || '3';
+          text = `⚡Burst\nLv ${lvl}`;
+        } else {
+          text = layer.textDefault ?? '';
+        }
+      }
       if (text) {
         const s = layer.textStyle;
         const fontSize = s?.fontSize ?? 24;
@@ -489,7 +509,13 @@ function drawToCanvas(
           const isBurst = layer.name.includes('Burst');
 
           let yOff = baseY;
+          const burstLvl = texts['shared-burst-level'] || '';
           for (const line of layer.textLines) {
+            // Dynamic burst level replacement
+            let lineText = line.text;
+            if (isBurst && burstLvl && lineText.startsWith('Lv')) {
+              lineText = `Lv ${burstLvl}`;
+            }
             const lColor = line.color ?? s?.color ?? { r: 255, g: 255, b: 255 };
             ctx.font = `${line.fontSize}px "${line.fontFamily}", Arial, sans-serif`;
 
@@ -504,7 +530,7 @@ function drawToCanvas(
               ctx.lineWidth = 2;
               ctx.lineJoin = 'round';
               ctx.miterLimit = 2;
-              ctx.strokeText(line.text, x, yOff);
+              ctx.strokeText(lineText, x, yOff);
 
               ctx.shadowColor = 'transparent';
               ctx.shadowOffsetX = 0;
@@ -513,7 +539,7 @@ function drawToCanvas(
             }
 
             ctx.fillStyle = `rgb(${lColor.r}, ${lColor.g}, ${lColor.b})`;
-            ctx.fillText(line.text, x, yOff);
+            ctx.fillText(lineText, x, yOff);
             yOff += line.fontSize * 0.85;
           }
 
@@ -1327,21 +1353,69 @@ export function PortraitCompositor({ manifest, className }: PortraitCompositorPr
             </button>
 
             {textPanelOpen && (
-              <div className="px-4 pb-4 space-y-3 border-t border-border">
-                {textLayers.map(layer => (
-                  <div key={layer.id} className="pt-3 space-y-1">
-                    <label className="text-[11px] text-muted-foreground font-medium">
-                      {layer.name} {layer.playerSlot ? `(P${layer.playerSlot})` : ''}
-                    </label>
+          <div className="px-4 pb-4 space-y-3 border-t border-border">
+                <div className="pt-3 space-y-1">
+                  <label className="text-[11px] text-muted-foreground font-medium">Nome do Personagem</label>
+                  <input
+                    type="text"
+                    value={texts['shared-name'] ?? ''}
+                    onChange={e => setTexts(prev => ({ ...prev, 'shared-name': e.target.value }))}
+                    placeholder="CHARACTER"
+                    className="w-full h-9 px-3 rounded-md bg-input border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                  />
+                </div>
+                <div className="grid grid-cols-3 gap-2 pt-2">
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-muted-foreground font-medium">Life</label>
                     <input
                       type="text"
-                      value={texts[layer.id] ?? ''}
-                      onChange={e => setTexts(prev => ({ ...prev, [layer.id]: e.target.value }))}
-                      placeholder={layer.textDefault || 'Texto...'}
-                      className="w-full h-9 px-3 rounded-md bg-input border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                      value={texts['shared-life'] ?? ''}
+                      onChange={e => setTexts(prev => ({ ...prev, 'shared-life': e.target.value }))}
+                      placeholder="1000"
+                      className="w-full h-8 px-2 rounded-md bg-input border border-border text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
                     />
                   </div>
-                ))}
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-muted-foreground font-medium">Power</label>
+                    <input
+                      type="text"
+                      value={texts['shared-power'] ?? ''}
+                      onChange={e => setTexts(prev => ({ ...prev, 'shared-power': e.target.value }))}
+                      placeholder="3000"
+                      className="w-full h-8 px-2 rounded-md bg-input border border-border text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-muted-foreground font-medium">Attack</label>
+                    <input
+                      type="text"
+                      value={texts['shared-attack'] ?? ''}
+                      onChange={e => setTexts(prev => ({ ...prev, 'shared-attack': e.target.value }))}
+                      placeholder="100"
+                      className="w-full h-8 px-2 rounded-md bg-input border border-border text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                    />
+                  </div>
+                </div>
+                <div className="pt-2 space-y-1">
+                  <label className="text-[11px] text-muted-foreground font-medium">Burst Level</label>
+                  <input
+                    type="text"
+                    value={texts['shared-burst-level'] ?? ''}
+                    onChange={e => setTexts(prev => ({ ...prev, 'shared-burst-level': e.target.value }))}
+                    placeholder="3"
+                    className="w-full h-9 px-3 rounded-md bg-input border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                  />
+                </div>
+                <div className="pt-2 space-y-1">
+                  <label className="text-[11px] text-muted-foreground font-medium">Ability</label>
+                  <input
+                    type="text"
+                    value={texts['shared-ability'] ?? ''}
+                    onChange={e => setTexts(prev => ({ ...prev, 'shared-ability': e.target.value }))}
+                    placeholder="Ability"
+                    className="w-full h-9 px-3 rounded-md bg-input border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                  />
+                </div>
               </div>
             )}
           </div>
