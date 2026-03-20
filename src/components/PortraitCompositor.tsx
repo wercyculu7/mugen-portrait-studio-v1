@@ -444,7 +444,7 @@ function drawToCanvas(
         }
 
         const { a, b, c, d, tx, ty } = layer.transform;
-        ctx.transform(a, b, c, d, tx, ty - perspectiveShift);
+        ctx.transform(a, b, c, d, tx, ty - topLeftShift);
         ctx.drawImage(warped, 0, 0);
       } else if (layer.transform) {
         const { a, b, c, d, tx, ty } = layer.transform;
