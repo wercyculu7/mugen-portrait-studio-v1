@@ -323,8 +323,7 @@ function drawToCanvas(
   overlayMold: HTMLImageElement | null,
 ) {
   ctx.clearRect(0, 0, w, h);
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
+  ctx.imageSmoothingEnabled = false;
 
   const sharedAlignment = getSharedCharacterAlignment(alignments);
   const orderedLayers = [...layers].sort((left, right) => {
@@ -387,8 +386,7 @@ function drawToCanvas(
         offscreen.height = slotHeight;
         const offCtx = offscreen.getContext('2d', { willReadFrequently: false, colorSpace: 'srgb' });
         if (offCtx) {
-          offCtx.imageSmoothingEnabled = true;
-          offCtx.imageSmoothingQuality = 'high';
+          offCtx.imageSmoothingEnabled = false;
         }
         if (!offCtx) {
           ctx.restore();
@@ -1227,7 +1225,7 @@ export function PortraitCompositor({ manifest, className }: PortraitCompositorPr
                     style={{
                       width: previewWidth,
                       height: previewHeight,
-                      imageRendering: zoom > 0.9 ? 'pixelated' : 'auto',
+                      imageRendering: 'auto',
                     }}
                     onPointerDown={handlePreviewPointerDown}
                     onPointerMove={handlePreviewPointerMove}
