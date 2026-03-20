@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { MugenLayout } from '@/components/MugenLayout';
 import { PortraitCompositor } from '@/components/PortraitCompositor';
 import { SffProcessor } from '@/components/SffProcessor';
@@ -8,6 +9,8 @@ import { cn } from '@/lib/utils';
 const AVAILABLE_GROUPS = Object.values(PORTRAIT_MANIFESTS);
 
 export default function PortraitGeneratorPage() {
+  const [searchParams] = useSearchParams();
+  const gameId = searchParams.get('game') ?? undefined;
   const [activeGroupId, setActiveGroupId] = useState(AVAILABLE_GROUPS[0]?.id ?? '9001');
   const manifest = getManifest(activeGroupId);
 
@@ -43,7 +46,7 @@ export default function PortraitGeneratorPage() {
 
         {/* Compositor */}
         {manifest ? (
-          <PortraitCompositor manifest={manifest} />
+          <PortraitCompositor manifest={manifest} initialGameId={gameId} />
         ) : (
           <div className="rounded-xl border border-border bg-card p-8 text-center text-muted-foreground">
             Manifesto do grupo {activeGroupId} ainda não foi criado

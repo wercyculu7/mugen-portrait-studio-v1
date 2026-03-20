@@ -3,7 +3,7 @@ import {
   Upload, Download, AlertCircle, Loader2,
   ZoomIn, ZoomOut, RotateCcw, Eye, EyeOff,
   ChevronDown, ChevronRight, Layers, Type, Shield, SlidersHorizontal,
-  Hand,
+  Hand, Save, Gamepad2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -62,6 +62,27 @@ interface CharacterAlignment {
 
 type ImageMap = Record<string, LoadedImage>;
 type CharacterAlignmentMap = Record<string, CharacterAlignment>;
+
+/** Game preset — stores logo as data URL so it persists across sessions */
+export interface GamePreset {
+  id: string;
+  name: string;
+  logoDataUrl: string;
+  createdAt: number;
+}
+
+const GAME_PRESETS_KEY = 'mugen-game-presets';
+
+export function loadGamePresets(): GamePreset[] {
+  try {
+    const raw = localStorage.getItem(GAME_PRESETS_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch { return []; }
+}
+
+function saveGamePresets(presets: GamePreset[]) {
+  localStorage.setItem(GAME_PRESETS_KEY, JSON.stringify(presets));
+}
 
 const BUCKET = 'layer-pngs';
 const ALIGNMENT_STORAGE_PREFIX = 'portrait-character-alignments';
@@ -155,7 +176,7 @@ function saveAlignments(manifestId: string, alignments: CharacterAlignmentMap) {
 function loadImageFromUrl(url: string): Promise<LoadedImage> {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.crossOrigin = 'anonymous';
+    if (!url.startsWith('data:')) img.crossOrigin = 'anonymous';
     img.onload = () => resolve({
       element: img,
       width: img.naturalWidth,
@@ -697,9 +718,10 @@ function drawToCanvas(
 interface PortraitCompositorProps {
   manifest: PortraitManifest;
   className?: string;
+  initialGameId?: string;
 }
 
-export function PortraitCompositor({ manifest, className }: PortraitCompositorProps) {
+export function PortraitCompositor({ manifest, className, initialGameId }: PortraitCompositorProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const sharedCharacterInputRef = useRef<HTMLInputElement | null>(null);
@@ -734,6 +756,11 @@ export function PortraitCompositor({ manifest, className }: PortraitCompositorPr
   const [overlayMoldImg, setOverlayMoldImg] = useState<HTMLImageElement | null>(null);
   const [psdExtractResult, setPsdExtractResult] = useState<string | null>(null);
   const [fontsLoaded, setFontsLoaded] = useState(false);
+
+  // Game preset state
+  const [gamePresets, setGamePresets] = useState<GamePreset[]>(() => loadGamePresets());
+  const [activeGameId, setActiveGameId] = useState<string | null>(initialGameId ?? null);
+  const [gameNameInput, setGameNameInput] = useState('');
   
 
   useEffect(() => {
@@ -1249,6 +1276,69 @@ export function PortraitCompositor({ manifest, className }: PortraitCompositorPr
     ? (alignmentPreview.localClipY / activeAlignmentSlotHeight) * 100
     : 0;
 
+  // --- Game preset functions ---
+  const saveCurrentAsGamePreset = useCallback(() => {
+    if (!gameNameInput.trim()) return;
+    if (!sharedLogoImage) {
+      setError('Suba um logo antes de salvar o jogo');
+      return;
+    }
+    // Convert current logo to data URL
+    const c = document.createElement('canvas');
+    c.width = sharedLogoImage.width;
+    c.height = sharedLogoImage.height;
+    const ctx = c.getContext('2d')!;
+    ctx.drawImage(sharedLogoImage.element, 0, 0);
+    const dataUrl = c.toDataURL('image/png');
+
+    const preset: GamePreset = {
+      id: crypto.randomUUID(),
+      name: gameNameInput.trim(),
+      logoDataUrl: dataUrl,
+      createdAt: Date.now(),
+    };
+    const updated = [...gamePresets, preset];
+    setGamePresets(updated);
+    saveGamePresets(updated);
+    setActiveGameId(preset.id);
+    setGameNameInput('');
+    setStatus(`Jogo "${preset.name}" salvo!`);
+  }, [gameNameInput, sharedLogoImage, gamePresets]);
+
+  const loadGamePreset = useCallback(async (preset: GamePreset) => {
+    setActiveGameId(preset.id);
+    try {
+      const img = await loadImageFromUrl(preset.logoDataUrl);
+      setImages(prev => {
+        const next = { ...prev };
+        logoSlots.forEach(slot => {
+          if (next[slot.id]?.objectUrl?.startsWith('blob:')) {
+            URL.revokeObjectURL(next[slot.id].objectUrl);
+          }
+          next[slot.id] = img;
+        });
+        return next;
+      });
+      setStatus(`Jogo "${preset.name}" carregado`);
+    } catch {
+      setError('Erro ao carregar logo do preset');
+    }
+  }, [logoSlots]);
+
+  const deleteGamePreset = useCallback((presetId: string) => {
+    const updated = gamePresets.filter(p => p.id !== presetId);
+    setGamePresets(updated);
+    saveGamePresets(updated);
+    if (activeGameId === presetId) setActiveGameId(null);
+  }, [gamePresets, activeGameId]);
+
+  // Auto-load game preset on mount
+  useEffect(() => {
+    if (initialGameId) {
+      const preset = gamePresets.find(p => p.id === initialGameId);
+      if (preset) loadGamePreset(preset);
+    }
+  }, []); // only on mount
 
   return (
     <>
@@ -1281,6 +1371,112 @@ export function PortraitCompositor({ manifest, className }: PortraitCompositorPr
           </div>
         )}
 
+        {/* === Logo do Jogo (above preview) === */}
+        <div className="rounded-xl border border-border bg-card overflow-hidden">
+          <div className="px-4 py-3 border-b border-border bg-muted/30 flex items-center justify-between">
+            <span className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <Gamepad2 className="w-4 h-4 text-primary" />
+              Logo do Jogo
+              {activeGameId && gamePresets.find(p => p.id === activeGameId) && (
+                <span className="text-[10px] bg-primary/15 text-primary px-2 py-0.5 rounded-full font-medium">
+                  {gamePresets.find(p => p.id === activeGameId)!.name}
+                </span>
+              )}
+            </span>
+          </div>
+          <div className="p-4">
+            <div className="flex flex-wrap items-end gap-3">
+              {/* Logo preview */}
+              {sharedLogoImage && (
+                <div className="h-14 w-28 rounded border border-border overflow-hidden bg-muted/20 flex-shrink-0">
+                  <img
+                    src={sharedLogoImage.objectUrl}
+                    alt="Logo do jogo"
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+              )}
+
+              {/* Upload button */}
+              <input
+                ref={logoInputRef}
+                type="file"
+                accept="image/png,image/*"
+                className="hidden"
+                onChange={e => {
+                  const file = e.target.files?.[0];
+                  if (file) handleLogoUpload(file);
+                  e.target.value = '';
+                }}
+              />
+              <Button
+                variant={sharedLogoImage ? 'secondary' : 'outline'}
+                size="sm"
+                className="h-8 text-xs gap-1.5"
+                onClick={() => logoInputRef.current?.click()}
+              >
+                <Upload className="w-3 h-3" />
+                {sharedLogoImage ? 'Trocar Logo' : 'Subir Logo'}
+              </Button>
+
+              {/* Save as game preset */}
+              {sharedLogoImage && (
+                <div className="flex items-end gap-2">
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-muted-foreground font-medium">Nome do jogo</label>
+                    <input
+                      type="text"
+                      value={gameNameInput}
+                      onChange={e => setGameNameInput(e.target.value)}
+                      placeholder="Ex: Originais"
+                      className="h-8 w-40 px-2 rounded-md bg-input border border-border text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                    />
+                  </div>
+                  <Button
+                    size="sm"
+                    className="h-8 text-xs gap-1.5"
+                    disabled={!gameNameInput.trim()}
+                    onClick={saveCurrentAsGamePreset}
+                  >
+                    <Save className="w-3 h-3" />
+                    Salvar Jogo
+                  </Button>
+                </div>
+              )}
+
+              {/* Saved presets quick-load */}
+              {gamePresets.length > 0 && (
+                <div className="flex items-center gap-1.5 ml-auto">
+                  <span className="text-[10px] text-muted-foreground">Jogos salvos:</span>
+                  {gamePresets.map(preset => (
+                    <div key={preset.id} className="flex items-center gap-0.5">
+                      <button
+                        onClick={() => loadGamePreset(preset)}
+                        className={cn(
+                          'px-2.5 py-1 rounded text-[11px] font-medium transition-colors',
+                          activeGameId === preset.id
+                            ? 'bg-primary text-primary-foreground'
+                            : 'bg-muted/40 text-muted-foreground hover:bg-muted/60',
+                        )}
+                      >
+                        {preset.name}
+                      </button>
+                      <button
+                        onClick={() => deleteGamePreset(preset.id)}
+                        className="text-muted-foreground/40 hover:text-destructive text-[10px] px-1 transition-colors"
+                        title="Remover jogo"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* === Preview === */}
         <div className="rounded-xl border border-border bg-card overflow-hidden">
           <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-muted/30">
             <div>
@@ -1408,49 +1604,8 @@ export function PortraitCompositor({ manifest, className }: PortraitCompositorPr
             </div>
           </div>
 
-          {/* Logo upload card */}
-          <div className="rounded-xl border border-border bg-card overflow-hidden">
-            <div className="px-4 py-3 border-b border-border bg-muted/30">
-              <span className="text-sm font-semibold text-foreground flex items-center gap-2">
-                <Upload className="w-4 h-4 text-primary" />
-                Logo do jogo
-              </span>
-            </div>
-            <div className="p-4 space-y-3">
-              <input
-                ref={logoInputRef}
-                type="file"
-                accept="image/png,image/*"
-                className="hidden"
-                onChange={e => {
-                  const file = e.target.files?.[0];
-                  if (file) handleLogoUpload(file);
-                  e.target.value = '';
-                }}
-              />
-              <label className="text-[11px] text-muted-foreground font-medium">
-                O logo será centralizado automaticamente dentro do fundo do logo nos dois lados.
-              </label>
-              <Button
-                variant={sharedLogoImage ? 'secondary' : 'outline'}
-                size="sm"
-                className="h-8 text-xs gap-1.5 w-full"
-                onClick={() => logoInputRef.current?.click()}
-              >
-                <Upload className="w-3 h-3" />
-                {sharedLogoImage ? 'Trocar Logo' : 'Subir Logo'}
-              </Button>
-              {sharedLogoImage && (
-                <div className="h-16 rounded border border-border overflow-hidden bg-muted/20">
-                  <img
-                    src={sharedLogoImage.objectUrl}
-                    alt="Logo do jogo"
-                    className="h-full w-full object-contain"
-                  />
-                </div>
-              )}
-            </div>
-          </div>
+
+
 
           <div className="rounded-xl border border-border bg-card overflow-hidden">
             <button
