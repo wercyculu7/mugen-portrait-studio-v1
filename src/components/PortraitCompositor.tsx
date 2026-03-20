@@ -1998,86 +1998,76 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
                     skipThumbnail: true,
                   });
 
-                  type SO = { name: string; transform: number[]; pw: number; ph: number };
-                  type TL = { name: string; left: number; top: number; width: number; height: number; text: string; fontSize: number; fontFamily: string; color: string; justification: string; rotation: number | null; transformMatrix: string | null; rawTransform: any };
-                  const soResults: SO[] = [];
+                  type LayerInfo = { name: string; left: number; top: number; width: number; height: number; visible: boolean; opacity: number; type: string };
+                  type TL = { name: string; left: number; top: number; width: number; height: number; text: string; fontSize: number; fontFamily: string; color: string; justification: string };
+                  const allLayers: LayerInfo[] = [];
                   const textResults: TL[] = [];
 
-                  function walk(children: any[] | undefined) {
+                  function walk(children: any[] | undefined, depth = 0) {
                     if (!children) return;
                     for (const layer of children) {
-                      if (layer.placedLayer?.transform) {
-                        const t = layer.placedLayer.transform;
-                        soResults.push({
-                          name: layer.name ?? '(sem nome)',
-                          transform: t,
-                          pw: layer.placedLayer.width ?? 0,
-                          ph: layer.placedLayer.height ?? 0,
-                        });
-                      }
+                      const w = (layer.right ?? 0) - (layer.left ?? 0);
+                      const h = (layer.bottom ?? 0) - (layer.top ?? 0);
+                      const isGroup = !!(layer.children?.length);
+                      const prefix = '  '.repeat(depth);
+
+                      allLayers.push({
+                        name: `${prefix}${layer.name ?? '(sem nome)'}`,
+                        left: layer.left ?? 0,
+                        top: layer.top ?? 0,
+                        width: w,
+                        height: h,
+                        visible: !layer.hidden,
+                        opacity: Math.round(((layer.opacity ?? 255) / 255) * 100),
+                        type: isGroup ? 'grupo' : (layer.text?.text ? 'texto' : (layer.placedLayer ? 'smart-object' : 'camada')),
+                      });
+
                       if (layer.text?.text) {
                         const style = layer.text.style ?? {};
                         const runs = layer.text.styleRuns ?? [];
                         const firstRun = runs[0]?.style ?? style;
                         const color = firstRun.fillColor ?? firstRun.color ?? style.fillColor ?? style.color;
                         const toC = (v: number) => {
-                          if (v > 1) return Math.round(v / 257); // 0-65535 range
-                          return Math.round(v * 255); // 0-1 range
+                          if (v > 1) return Math.round(v / 257);
+                          return Math.round(v * 255);
                         };
                         const colorStr = color
                           ? `rgb(${toC(color.r ?? color.l ?? 0)}, ${toC(color.g ?? color.a ?? 0)}, ${toC(color.b ?? 0)})`
                           : 'branco';
 
-                        // Check multiple transform sources
-                        const xform = layer.transform ?? (layer as any).transformMatrix ?? null;
-                        const rotation = xform
-                          ? Math.atan2(xform[1] ?? xform.b ?? 0, xform[0] ?? xform.a ?? 1)
-                          : null;
-                        const transformStr = xform
-                          ? JSON.stringify(xform)
-                          : null;
-
                         textResults.push({
                           name: layer.name ?? '(sem nome)',
                           left: layer.left ?? 0,
                           top: layer.top ?? 0,
-                          width: (layer.right ?? 0) - (layer.left ?? 0),
-                          height: (layer.bottom ?? 0) - (layer.top ?? 0),
+                          width: w,
+                          height: h,
                           text: (layer.text.text ?? '').replace(/\r/g, '\\n').trim(),
                           fontSize: firstRun.fontSize ?? style.fontSize ?? 0,
                           fontFamily: firstRun.font?.name ?? style.font?.name ?? '?',
                           color: colorStr,
                           justification: layer.text.paragraphStyle?.justification ?? style.justification ?? 'left',
-                          rotation: rotation && Math.abs(rotation) > 0.001 ? rotation : null,
-                          transformMatrix: transformStr,
-                          rawTransform: xform,
                         });
                       }
-                      if (layer.children) walk(layer.children);
+                      if (layer.children) walk(layer.children, depth + 1);
                     }
                   }
 
                   walk(psd.children);
 
-                  const soLines = soResults.map(l => {
-                    const pts = l.transform.map((n: number) => n.toFixed(2)).join(', ');
-                    return `"${l.name}" (${l.pw}×${l.ph})\n  [${pts}]`;
+                  const layerLines = allLayers.map(l => {
+                    const vis = l.visible ? '👁' : '🚫';
+                    return `${vis} [${l.type}] ${l.name}\n   pos:(${l.left}, ${l.top})  tam:${l.width}×${l.height}  opac:${l.opacity}%`;
                   });
 
                   const textLines = textResults.map(t => {
-                    const rot = t.rotation ? ` | rot: ${(t.rotation * 180 / Math.PI).toFixed(1)}°` : '';
-                    const xf = t.transformMatrix ? `\n  transform: ${t.transformMatrix}` : '';
-                    return `"${t.name}" pos:(${t.left}, ${t.top}) ${t.width}×${t.height}\n  texto: "${t.text}"\n  fonte: ${t.fontFamily} ${t.fontSize.toFixed(2)}pt | cor: ${t.color} | align: ${t.justification}${rot}${xf}`;
+                    return `"${t.name}" pos:(${t.left}, ${t.top}) ${t.width}×${t.height}\n  texto: "${t.text}"\n  fonte: ${t.fontFamily} ${t.fontSize.toFixed(2)}pt | cor: ${t.color} | align: ${t.justification}`;
                   });
 
                   const output: string[] = [];
-                  if (soLines.length > 0) output.push(`${soResults.length} Smart Objects:\n\n${soLines.join('\n\n')}`);
-                  if (textLines.length > 0) output.push(`${textResults.length} Camadas de Texto:\n\n${textLines.join('\n\n')}`);
+                  output.push(`📋 ${allLayers.length} Camadas:\n\n${layerLines.join('\n\n')}`);
+                  if (textLines.length > 0) output.push(`✏️ ${textResults.length} Textos (detalhe):\n\n${textLines.join('\n\n')}`);
 
-                  setPsdExtractResult(output.length > 0
-                    ? output.join('\n\n─────────────────\n\n')
-                    : 'Nenhum Smart Object ou texto encontrado'
-                  );
+                  setPsdExtractResult(output.join('\n\n─────────────────\n\n'));
                   setStatus('PSD processado com sucesso!');
                 } catch (err: any) {
                   setError(err.message || 'Erro ao processar PSD');
