@@ -413,6 +413,7 @@ function drawToCanvas(
   moldeMask: HTMLImageElement | null,
   alignments: CharacterAlignmentMap,
   overlayMold: HTMLImageElement | null,
+  abilityIconImg: HTMLImageElement | null,
   renderScale = 1,
 ) {
   ctx.clearRect(0, 0, w, h);
