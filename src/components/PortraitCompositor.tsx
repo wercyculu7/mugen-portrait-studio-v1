@@ -530,7 +530,7 @@ function drawToCanvas(
               ctx.lineWidth = 2;
               ctx.lineJoin = 'round';
               ctx.miterLimit = 2;
-              ctx.strokeText(line.text, x, yOff);
+              ctx.strokeText(lineText, x, yOff);
 
               ctx.shadowColor = 'transparent';
               ctx.shadowOffsetX = 0;
@@ -539,7 +539,7 @@ function drawToCanvas(
             }
 
             ctx.fillStyle = `rgb(${lColor.r}, ${lColor.g}, ${lColor.b})`;
-            ctx.fillText(line.text, x, yOff);
+            ctx.fillText(lineText, x, yOff);
             yOff += line.fontSize * 0.85;
           }
 
