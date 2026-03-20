@@ -96,7 +96,7 @@ export function CharacterTypePanel({ charData, classifyResult, onClassified }: C
         className="flex items-center gap-2 px-3 py-2 rounded-lg border"
         style={{ borderColor: t.color, backgroundColor: `${t.color}15` }}
       >
-        <span className="text-xl">{t.emoji}</span>
+        <img src={t.icon} alt={t.label} className="w-6 h-6 object-contain" />
         <span className="font-bold text-sm" style={{ color: t.color }}>{t.label}</span>
       </div>
     );
