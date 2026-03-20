@@ -175,6 +175,7 @@ function loadImageFromUrl(url: string): Promise<LoadedImage> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
+    img.decoding = 'async';
     img.onload = () => resolve({
       element: img,
       width: img.naturalWidth,
