@@ -32,6 +32,40 @@ import moldeOverlay04 from '@/assets/molde_overlay_04.png';
 import moldeOverlay05 from '@/assets/molde_overlay_05.png';
 import moldeOverlay06 from '@/assets/molde_overlay_06.png';
 
+import iconFire from '@/assets/icons/type-fire.png';
+import iconIce from '@/assets/icons/type-ice.png';
+import iconThunder from '@/assets/icons/type-thunder.png';
+import iconWind from '@/assets/icons/type-wind.png';
+import iconAqua from '@/assets/icons/type-aqua.png';
+import iconDark from '@/assets/icons/type-dark.png';
+import iconLight from '@/assets/icons/type-light.png';
+import iconNecro from '@/assets/icons/type-necro.png';
+import iconBlade from '@/assets/icons/type-blade.png';
+import iconGunner from '@/assets/icons/type-gunner.png';
+import iconBrawler from '@/assets/icons/type-brawler.png';
+import iconPsycho from '@/assets/icons/type-psycho.png';
+import iconSpeed from '@/assets/icons/type-speed.png';
+import iconGuard from '@/assets/icons/type-guard.png';
+import iconChaos from '@/assets/icons/type-chaos.png';
+
+const ABILITY_TYPE_ICONS: Record<string, { src: string; label: string }> = {
+  fire:    { src: iconFire,    label: 'Fire' },
+  ice:     { src: iconIce,     label: 'Ice' },
+  thunder: { src: iconThunder, label: 'Thunder' },
+  wind:    { src: iconWind,    label: 'Wind' },
+  aqua:    { src: iconAqua,    label: 'Aqua' },
+  dark:    { src: iconDark,    label: 'Dark' },
+  light:   { src: iconLight,   label: 'Light' },
+  necro:   { src: iconNecro,   label: 'Necro' },
+  blade:   { src: iconBlade,   label: 'Blade' },
+  gunner:  { src: iconGunner,  label: 'Gunner' },
+  brawler: { src: iconBrawler, label: 'Brawler' },
+  psycho:  { src: iconPsycho,  label: 'Psycho' },
+  speed:   { src: iconSpeed,   label: 'Speed' },
+  guard:   { src: iconGuard,   label: 'Guard' },
+  chaos:   { src: iconChaos,   label: 'Chaos' },
+};
+
 /**
  * Overlay mold variants — each is a half-cut version of the silver mold
  * placed ON TOP of the character to create a 3D depth illusion.
@@ -379,6 +413,7 @@ function drawToCanvas(
   moldeMask: HTMLImageElement | null,
   alignments: CharacterAlignmentMap,
   overlayMold: HTMLImageElement | null,
+  abilityIconImg: HTMLImageElement | null,
   renderScale = 1,
 ) {
   ctx.clearRect(0, 0, w, h);
@@ -693,6 +728,54 @@ function drawToCanvas(
       ctx.restore();
     }
   }
+
+  // Draw ability type icon in a circle with silver border next to each ability bar
+  if (abilityIconImg) {
+    const abilityBars = [
+      { left: 484, top: 487, width: 239, height: 69, playerSlot: 1 },  // P1
+      { left: 2408, top: 487, width: 239, height: 48, playerSlot: 2 }, // P2
+    ];
+    const iconRadius = 24;
+    const borderWidth = 3;
+
+    for (const bar of abilityBars) {
+      ctx.save();
+      // P1: icon at right end; P2: icon at left end (mirrored layout)
+      const cx = bar.playerSlot === 1
+        ? bar.left + bar.width - iconRadius - 4
+        : bar.left + iconRadius + 4;
+      const cy = bar.top + bar.height / 2;
+
+      // Silver border circle
+      ctx.beginPath();
+      ctx.arc(cx, cy, iconRadius + borderWidth, 0, Math.PI * 2);
+      const grad = ctx.createRadialGradient(cx - 6, cy - 6, 0, cx, cy, iconRadius + borderWidth);
+      grad.addColorStop(0, '#e0e0e0');
+      grad.addColorStop(0.5, '#c0c0c0');
+      grad.addColorStop(1, '#888888');
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Inner dark circle background
+      ctx.beginPath();
+      ctx.arc(cx, cy, iconRadius, 0, Math.PI * 2);
+      ctx.fillStyle = '#1a1a2e';
+      ctx.fill();
+
+      // Clip and draw icon
+      ctx.beginPath();
+      ctx.arc(cx, cy, iconRadius - 1, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(
+        abilityIconImg,
+        cx - (iconRadius - 1),
+        cy - (iconRadius - 1),
+        (iconRadius - 1) * 2,
+        (iconRadius - 1) * 2,
+      );
+      ctx.restore();
+    }
+  }
 }
 
 interface PortraitCompositorProps {
@@ -736,6 +819,8 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
   const [overlayMoldImg, setOverlayMoldImg] = useState<HTMLImageElement | null>(null);
   const [psdExtractResult, setPsdExtractResult] = useState<string | null>(null);
   const [fontsLoaded, setFontsLoaded] = useState(false);
+  const [abilityTypeId, setAbilityTypeId] = useState<string>('');
+  const [abilityIconImg, setAbilityIconImg] = useState<HTMLImageElement | null>(null);
 
   // Game preset state
   const [gamePresets, setGamePresets] = useState<GamePreset[]>(() => loadGamePresets());
@@ -748,6 +833,18 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
     Promise.all(families.map(f => document.fonts.load(`16px "${f}"`).catch(() => null)))
       .then(() => setFontsLoaded(true));
   }, []);
+
+  // Load ability type icon image when selection changes
+  useEffect(() => {
+    if (!abilityTypeId || !ABILITY_TYPE_ICONS[abilityTypeId]) {
+      setAbilityIconImg(null);
+      return;
+    }
+    const img = new Image();
+    img.onload = () => setAbilityIconImg(img);
+    img.onerror = () => setAbilityIconImg(null);
+    img.src = ABILITY_TYPE_ICONS[abilityTypeId].src;
+  }, [abilityTypeId]);
 
 
   const characterSlots = useMemo(() => getCharacterSlots(manifest), [manifest]);
@@ -949,8 +1046,9 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
       moldeMaskImg,
       characterAlignments,
       overlayMoldImg,
+      abilityIconImg,
     );
-  }, [manifest, images, texts, difficulty, moldeMaskImg, characterAlignments, overlayMoldImg]);
+  }, [manifest, images, texts, difficulty, moldeMaskImg, characterAlignments, overlayMoldImg, abilityIconImg]);
 
   useEffect(() => {
     renderToCanvas();
@@ -1227,6 +1325,7 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
       moldeMaskImg,
       characterAlignments,
       overlayMoldImg,
+      abilityIconImg,
       SUPERSAMPLE,
     );
 
@@ -1663,13 +1762,36 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
                 </div>
                 <div className="pt-2 space-y-1">
                   <label className="text-[11px] text-muted-foreground font-medium">Ability</label>
-                  <input
-                    type="text"
-                    value={texts['shared-ability'] ?? ''}
-                    onChange={e => setTexts(prev => ({ ...prev, 'shared-ability': e.target.value }))}
-                    placeholder="Ability"
-                    className="w-full h-9 px-3 rounded-md bg-input border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-                  />
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={texts['shared-ability'] ?? ''}
+                      onChange={e => setTexts(prev => ({ ...prev, 'shared-ability': e.target.value }))}
+                      placeholder="Ability"
+                      className="flex-1 h-9 px-3 rounded-md bg-input border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                    />
+                    <select
+                      value={abilityTypeId}
+                      onChange={e => {
+                        setAbilityTypeId(e.target.value);
+                        if (e.target.value && ABILITY_TYPE_ICONS[e.target.value]) {
+                          setTexts(prev => ({ ...prev, 'shared-ability': ABILITY_TYPE_ICONS[e.target.value].label }));
+                        }
+                      }}
+                      className="h-9 px-2 rounded-md bg-input border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                    >
+                      <option value="">Sem ícone</option>
+                      {Object.entries(ABILITY_TYPE_ICONS).map(([id, { label }]) => (
+                        <option key={id} value={id}>{label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  {abilityTypeId && ABILITY_TYPE_ICONS[abilityTypeId] && (
+                    <div className="flex items-center gap-2 mt-1">
+                      <img src={ABILITY_TYPE_ICONS[abilityTypeId].src} alt={ABILITY_TYPE_ICONS[abilityTypeId].label} className="w-6 h-6 object-contain" />
+                      <span className="text-xs text-muted-foreground">{ABILITY_TYPE_ICONS[abilityTypeId].label}</span>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
