@@ -94,6 +94,7 @@ interface CharacterAlignment {
   offsetY: number;
 }
 
+type ContentBounds = { top: number; bottom: number; left: number; right: number };
 type ImageMap = Record<string, LoadedImage>;
 type CharacterAlignmentMap = Record<string, CharacterAlignment>;
 
@@ -256,7 +257,7 @@ function getLocalClipY(layer: ManifestLayer) {
  * Scan alpha channel to find the bounding box of non-transparent pixels.
  * Returns fractions (0-1) relative to image dimensions.
  */
-function getContentBounds(img: HTMLImageElement): { top: number; bottom: number; left: number; right: number } {
+function getContentBounds(img: HTMLImageElement): ContentBounds {
   const w = Math.min(img.naturalWidth, 512);
   const h = Math.round(w * (img.naturalHeight / img.naturalWidth));
   const c = document.createElement('canvas');
@@ -288,43 +289,6 @@ function getContentBounds(img: HTMLImageElement): { top: number; bottom: number;
     left: minX / w,
     right: (maxX + 1) / w,
   };
-}
-
-async function trimTransparentPadding(
-  image: LoadedImage,
-): Promise<{ image: LoadedImage; blob: Blob }> {
-  const bounds = getContentBounds(image.element);
-
-  const srcW = image.width;
-  const srcH = image.height;
-  const left = Math.max(0, Math.floor(bounds.left * srcW));
-  const top = Math.max(0, Math.floor(bounds.top * srcH));
-  const right = Math.min(srcW, Math.ceil(bounds.right * srcW));
-  const bottom = Math.min(srcH, Math.ceil(bounds.bottom * srcH));
-  const cropW = Math.max(1, right - left);
-  const cropH = Math.max(1, bottom - top);
-
-  const canvas = document.createElement('canvas');
-  canvas.width = cropW;
-  canvas.height = cropH;
-  const ctx = canvas.getContext('2d', { colorSpace: 'srgb' });
-  if (!ctx) throw new Error('Falha ao processar imagem');
-
-  // Crop only transparent margins, preserving original pixels/quality.
-  ctx.drawImage(image.element, left, top, cropW, cropH, 0, 0, cropW, cropH);
-
-  const blob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      value => {
-        if (value) resolve(value);
-        else reject(new Error('Falha ao recortar imagem'));
-      },
-      'image/png',
-    );
-  });
-
-  const trimmedImage = await loadImageFromBlob(blob);
-  return { image: trimmedImage, blob };
 }
 
 function clipCharacterToShape(
@@ -390,16 +354,23 @@ function drawImageCoverAligned(
   dw: number,
   dh: number,
   alignment: CharacterAlignment,
+  contentBounds?: ContentBounds | null,
 ) {
+  const bounds = contentBounds ?? { top: 0, bottom: 1, left: 0, right: 1 };
+  const srcX = Math.max(0, Math.floor(bounds.left * img.naturalWidth));
+  const srcY = Math.max(0, Math.floor(bounds.top * img.naturalHeight));
+  const srcW = Math.max(1, Math.ceil((bounds.right - bounds.left) * img.naturalWidth));
+  const srcH = Math.max(1, Math.ceil((bounds.bottom - bounds.top) * img.naturalHeight));
+
   const { drawX, drawY, drawWidth, drawHeight } = getCoverPlacement(
-    img.naturalWidth,
-    img.naturalHeight,
+    srcW,
+    srcH,
     dw,
     dh,
     alignment,
   );
 
-  ctx.drawImage(img, dx + drawX, dy + drawY, drawWidth, drawHeight);
+  ctx.drawImage(img, srcX, srcY, srcW, srcH, dx + drawX, dy + drawY, drawWidth, drawHeight);
 }
 
 function drawToCanvas(
@@ -414,6 +385,7 @@ function drawToCanvas(
   alignments: CharacterAlignmentMap,
   overlayMold: HTMLImageElement | null,
   abilityIconImg: HTMLImageElement | null,
+  characterContentBounds: ContentBounds | null,
   renderScale = 1,
 ) {
   ctx.clearRect(0, 0, w, h);
@@ -506,7 +478,7 @@ function drawToCanvas(
         const yOffset = (slotWidth * halfSkewY) / 2;
         offCtx.transform(1, halfSkewY, 0, 1, 0, -yOffset);
 
-        drawImageCoverAligned(offCtx, img.element, 0, 0, slotWidth, slotHeight, sharedAlignment);
+        drawImageCoverAligned(offCtx, img.element, 0, 0, slotWidth, slotHeight, sharedAlignment, characterContentBounds);
         offCtx.restore();
 
         const { a, b, c, d, tx, ty } = layer.transform;
@@ -821,6 +793,7 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
   const [fontsLoaded, setFontsLoaded] = useState(false);
   const [abilityTypeId, setAbilityTypeId] = useState<string>('');
   const [abilityIconImg, setAbilityIconImg] = useState<HTMLImageElement | null>(null);
+  const [sharedCharacterContentBounds, setSharedCharacterContentBounds] = useState<ContentBounds | null>(null);
 
   // Game preset state
   const [gamePresets, setGamePresets] = useState<GamePreset[]>(() => loadGamePresets());
@@ -980,6 +953,9 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
           characterSlots.forEach(slot => {
             loaded[slot.id] = sharedLoadedCharacter;
           });
+          setSharedCharacterContentBounds(getContentBounds(sharedLoadedCharacter.element));
+        } else {
+          setSharedCharacterContentBounds(null);
         }
 
         // Share logo across both slots
@@ -1047,8 +1023,9 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
       characterAlignments,
       overlayMoldImg,
       abilityIconImg,
+      sharedCharacterContentBounds,
     );
-  }, [manifest, images, texts, difficulty, moldeMaskImg, characterAlignments, overlayMoldImg, abilityIconImg]);
+  }, [manifest, images, texts, difficulty, moldeMaskImg, characterAlignments, overlayMoldImg, abilityIconImg, sharedCharacterContentBounds]);
 
   useEffect(() => {
     renderToCanvas();
@@ -1129,17 +1106,14 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
     setError(null);
     try {
       const rawImage = await loadImageFromBlob(file);
-      const { image: trimmedImage, blob: trimmedBlob } = await trimTransparentPadding(rawImage);
-      if (rawImage.objectUrl?.startsWith('blob:')) {
-        URL.revokeObjectURL(rawImage.objectUrl);
-      }
+      const bounds = getContentBounds(rawImage.element);
 
       await Promise.all(
         characterSlots.map(slot => {
           const path = `${manifest.storagePath}/${slot.id}.png`;
-          return supabase.storage.from(BUCKET).upload(path, trimmedBlob, {
+          return supabase.storage.from(BUCKET).upload(path, file, {
             upsert: true,
-            contentType: 'image/png',
+            contentType: file.type || 'image/png',
           });
         }),
       );
@@ -1150,17 +1124,19 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
           if (next[slot.id]?.objectUrl?.startsWith('blob:')) {
             URL.revokeObjectURL(next[slot.id].objectUrl);
           }
-          next[slot.id] = trimmedImage;
+          next[slot.id] = rawImage;
         });
         return next;
       });
+
+      setSharedCharacterContentBounds(bounds);
 
       setCharacterAlignments(prev => ({
         ...prev,
         [SHARED_CHARACTER_ALIGNMENT_KEY]: { ...DEFAULT_CHARACTER_ALIGNMENT },
       }));
 
-      setStatus(`"${file.name}" recortado e aplicado aos dois slots de personagem`);
+      setStatus(`"${file.name}" aplicado com recorte inteligente sem perda de qualidade`);
     } catch (err: any) {
       setError(err.message || 'Erro ao carregar PNG');
     }
@@ -1326,6 +1302,7 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
       characterAlignments,
       overlayMoldImg,
       abilityIconImg,
+      sharedCharacterContentBounds,
       SUPERSAMPLE,
     );
 
@@ -1352,7 +1329,7 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
       URL.revokeObjectURL(url);
       setStatus('PNG exportado com supersampling 2×!');
     }, 'image/png');
-  }, [manifest.id, manifest.canvasWidth, manifest.canvasHeight, manifest.layers, images, texts, difficulty, moldeMaskImg, characterAlignments, overlayMoldImg]);
+  }, [manifest.id, manifest.canvasWidth, manifest.canvasHeight, manifest.layers, images, texts, difficulty, moldeMaskImg, characterAlignments, overlayMoldImg, abilityIconImg, sharedCharacterContentBounds]);
 
   const loadedImageCount = Object.keys(images).length;
   const previewWidth = Math.max(manifest.canvasWidth * zoom, 1);
