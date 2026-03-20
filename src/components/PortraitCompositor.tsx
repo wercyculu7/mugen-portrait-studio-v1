@@ -387,7 +387,8 @@ function drawToCanvas(
         offscreen.height = slotHeight;
         const offCtx = offscreen.getContext('2d', { willReadFrequently: false, colorSpace: 'srgb' });
         if (offCtx) {
-          offCtx.imageSmoothingEnabled = false;
+          offCtx.imageSmoothingEnabled = true;
+          offCtx.imageSmoothingQuality = 'high';
         }
         if (!offCtx) {
           ctx.restore();
