@@ -213,7 +213,7 @@ const GROUP_9001_LAYERS: ManifestLayer[] = [
   {
     id: 'layer-22', name: 'Lista Status 1', kind: 'text', left: 0, top: 0, width: 114, height: 66, opacity: 1, visible: true, renderOrder: 13, role: 'status-text', playerSlot: 1,
     textDefault: 'Life        = 1000\nPower  = 3000\nAttack = 100',
-    textStyle: { fontSize: 14, fontFamily: 'Poppins-SemiBold', color: { r: 255, g: 255, b: 255 }, justification: 'left' },
+    textStyle: { fontSize: 18, fontFamily: 'Poppins-SemiBold', color: { r: 255, g: 255, b: 255 }, justification: 'left' },
     transform: computeSoTransform([540, 100, 654, 112.8, 654, 178.8, 540, 166], 114, 66),
     soWidth: 114, soHeight: 66,
     statusLabelColor: { r: 255, g: 0, b: 13 },
@@ -221,8 +221,8 @@ const GROUP_9001_LAYERS: ManifestLayer[] = [
   {
     id: 'layer-17', name: 'Lista Status 2', kind: 'text', left: 0, top: 0, width: 114, height: 68, opacity: 1, visible: true, renderOrder: 13, role: 'status-text', playerSlot: 2,
     textDefault: 'Life        = 1000\nPower  = 3000\nAttack = 100',
-    textStyle: { fontSize: 14, fontFamily: 'Poppins-SemiBold', color: { r: 255, g: 255, b: 255 }, justification: 'left' },
-    transform: computeSoTransform([2440, 100, 2554, 112.8, 2554, 180.8, 2440, 168], 114, 68),
+    textStyle: { fontSize: 18, fontFamily: 'Poppins-SemiBold', color: { r: 255, g: 255, b: 255 }, justification: 'left' },
+    transform: computeSoTransform([2460, 100, 2574, 112.8, 2574, 178.8, 2460, 166], 114, 68),
     soWidth: 114, soHeight: 68,
     mirrored: true,
     statusLabelColor: { r: 0, g: 170, b: 255 },
