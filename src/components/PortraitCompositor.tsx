@@ -413,9 +413,36 @@ function drawToCanvas(
         drawImageCoverAligned(offCtx, img.element, 0, 0, slotWidth, slotHeight, sharedAlignment);
         offCtx.restore();
 
+        // ── Perspective warp: stretch top-left corner upward ──
+        // This simulates perspective by shifting vertical slices progressively.
+        // Left edge shifts up by perspectiveShift px, right edge stays put.
+        const perspectiveShift = 14; // px to raise top-left corner
+        const numSlices = 80;
+        const sliceW = Math.ceil(offscreen.width / numSlices);
+
+        const warped = document.createElement('canvas');
+        // Extra height at top to accommodate the upward shift
+        warped.width = offscreen.width;
+        warped.height = offscreen.height + perspectiveShift;
+        const wCtx = warped.getContext('2d', { colorSpace: 'srgb' });
+        if (wCtx) {
+          wCtx.imageSmoothingEnabled = true;
+          wCtx.imageSmoothingQuality = 'high';
+          for (let i = 0; i < numSlices; i++) {
+            const sx = i * sliceW;
+            const sw = Math.min(sliceW, offscreen.width - sx);
+            if (sw <= 0) break;
+            // t goes from 1 (leftmost) to 0 (rightmost)
+            const t = 1 - (sx + sw / 2) / offscreen.width;
+            const dy = perspectiveShift * (1 - t); // 0 at left, perspectiveShift at right
+            const sliceH = offscreen.height + perspectiveShift * t; // taller on left
+            wCtx.drawImage(offscreen, sx, 0, sw, offscreen.height, sx, dy, sw, sliceH);
+          }
+        }
+
         const { a, b, c, d, tx, ty } = layer.transform;
-        ctx.transform(a, b, c, d, tx, ty);
-        ctx.drawImage(offscreen, 0, 0);
+        ctx.transform(a, b, c, d, tx, ty - perspectiveShift);
+        ctx.drawImage(warped, 0, 0);
       } else if (layer.transform) {
         const { a, b, c, d, tx, ty } = layer.transform;
         ctx.transform(a, b, c, d, tx, ty);
