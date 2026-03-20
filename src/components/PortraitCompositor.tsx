@@ -819,6 +819,8 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
   const [overlayMoldImg, setOverlayMoldImg] = useState<HTMLImageElement | null>(null);
   const [psdExtractResult, setPsdExtractResult] = useState<string | null>(null);
   const [fontsLoaded, setFontsLoaded] = useState(false);
+  const [abilityTypeId, setAbilityTypeId] = useState<string>('');
+  const [abilityIconImg, setAbilityIconImg] = useState<HTMLImageElement | null>(null);
 
   // Game preset state
   const [gamePresets, setGamePresets] = useState<GamePreset[]>(() => loadGamePresets());
