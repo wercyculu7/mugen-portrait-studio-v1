@@ -257,7 +257,7 @@ function getLocalClipY(layer: ManifestLayer) {
  * Scan alpha channel to find the bounding box of non-transparent pixels.
  * Returns fractions (0-1) relative to image dimensions.
  */
-function getContentBounds(img: HTMLImageElement): { top: number; bottom: number; left: number; right: number } {
+function getContentBounds(img: HTMLImageElement): ContentBounds {
   const w = Math.min(img.naturalWidth, 512);
   const h = Math.round(w * (img.naturalHeight / img.naturalWidth));
   const c = document.createElement('canvas');
