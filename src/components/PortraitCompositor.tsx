@@ -782,51 +782,57 @@ function drawToCanvas(
     }
   }
 
-  // Draw ability bars (black rounded bar) + icon directly on top
+  // Draw ability bars (black rounded bar) + icon + text using PSD coordinates
   if (abilityBarImg) {
     const barNatW = abilityBarImg.naturalWidth;
     const barNatH = abilityBarImg.naturalHeight;
-    const iconSize = barNatH; // icon matches bar height
+
+    // PSD coordinates for icon and text
+    // P1: icone ability pos:(674,482) 40×49, texto pos:(565,507) 65×24
+    // P2: icone ability 2 pos:(2597,482) 40×49, texto pos:(2487,507) 65×24
+    const ICON_MAX_W = 40;
 
     const bars = [
-      { left: 540, top: 487, playerSlot: 1 },
-      { left: 2408 + 239 - barNatW, top: 487 + (48 - barNatH) / 2, playerSlot: 2 },
+      { barLeft: 540, barTop: 487, iconX: 674, iconY: 482, textX: 565, textY: 507, textW: 65, textH: 24, playerSlot: 1 },
+      { barLeft: 2408 + 239 - barNatW, barTop: 487, iconX: 2597, iconY: 482, textX: 2487, textY: 507, textW: 65, textH: 24, playerSlot: 2 },
     ];
 
     for (const bar of bars) {
       ctx.save();
-      const barCy = bar.top + barNatH / 2;
 
       // Draw bar image at natural size
-      ctx.drawImage(abilityBarImg, bar.left, bar.top, barNatW, barNatH);
+      ctx.drawImage(abilityBarImg, bar.barLeft, bar.barTop, barNatW, barNatH);
 
       if (abilityIconImg) {
-        // Both players: icon on RIGHT end of bar
-        const iconX = bar.left + barNatW - iconSize;
+        // Icon: max width 40, keep aspect ratio
+        const natIW = abilityIconImg.naturalWidth;
+        const natIH = abilityIconImg.naturalHeight;
+        const scale = Math.min(ICON_MAX_W / natIW, 1);
+        const drawW = natIW * scale;
+        const drawH = natIH * scale;
 
-        ctx.drawImage(abilityIconImg, iconX, bar.top, iconSize, iconSize);
+        ctx.drawImage(abilityIconImg, bar.iconX, bar.iconY, drawW, drawH);
+      }
 
-        // Draw ability text centered in remaining space (left of icon)
-        const abilityText = texts['shared-ability'] || '';
-        if (abilityText) {
-          const textAreaLeft = bar.left + 4;
-          const textAreaWidth = barNatW - iconSize - 8;
+      // Draw ability text at PSD position
+      const abilityText = texts['shared-ability'] || '';
+      if (abilityText) {
+        ctx.font = '25px MyriadPro-Regular, sans-serif';
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
 
-          ctx.font = '25px MyriadPro-Regular, sans-serif';
-          ctx.fillStyle = '#ffffff';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
+        const textCx = bar.textX + bar.textW / 2;
+        const textCy = bar.textY + bar.textH / 2;
 
-          if (bar.playerSlot === 2) {
-            const textCx = textAreaLeft + textAreaWidth / 2;
-            ctx.save();
-            ctx.translate(textCx, barCy);
-            ctx.scale(-1, 1);
-            ctx.fillText(abilityText, 0, 0);
-            ctx.restore();
-          } else {
-            ctx.fillText(abilityText, textAreaLeft + textAreaWidth / 2, barCy);
-          }
+        if (bar.playerSlot === 2) {
+          ctx.save();
+          ctx.translate(textCx, textCy);
+          ctx.scale(-1, 1);
+          ctx.fillText(abilityText, 0, 0);
+          ctx.restore();
+        } else {
+          ctx.fillText(abilityText, textCx, textCy);
         }
       }
 
