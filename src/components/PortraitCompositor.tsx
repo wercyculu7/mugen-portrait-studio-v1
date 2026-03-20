@@ -834,6 +834,18 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
       .then(() => setFontsLoaded(true));
   }, []);
 
+  // Load ability type icon image when selection changes
+  useEffect(() => {
+    if (!abilityTypeId || !ABILITY_TYPE_ICONS[abilityTypeId]) {
+      setAbilityIconImg(null);
+      return;
+    }
+    const img = new Image();
+    img.onload = () => setAbilityIconImg(img);
+    img.onerror = () => setAbilityIconImg(null);
+    img.src = ABILITY_TYPE_ICONS[abilityTypeId].src;
+  }, [abilityTypeId]);
+
 
   const characterSlots = useMemo(() => getCharacterSlots(manifest), [manifest]);
   const logoSlots = useMemo(() => getLogoSlots(manifest), [manifest]);
