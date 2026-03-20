@@ -782,50 +782,86 @@ function drawToCanvas(
     }
   }
 
-  // Draw ability type icon in a circle with silver border next to each ability bar
-  if (abilityIconImg) {
+  // Draw ability bars (black rounded bar) + icon in white semi-transparent circle
+  {
     const abilityBars = [
       { left: 484, top: 487, width: 239, height: 69, playerSlot: 1 },  // P1
       { left: 2408, top: 487, width: 239, height: 48, playerSlot: 2 }, // P2
     ];
-    const iconRadius = 24;
-    const borderWidth = 3;
+    const iconRadius = 26;
 
     for (const bar of abilityBars) {
       ctx.save();
-      // P1: icon at right end; P2: icon at left end (mirrored layout)
-      const cx = bar.playerSlot === 1
-        ? bar.left + bar.width - iconRadius - 4
-        : bar.left + iconRadius + 4;
-      const cy = bar.top + bar.height / 2;
 
-      // Silver border circle
-      ctx.beginPath();
-      ctx.arc(cx, cy, iconRadius + borderWidth, 0, Math.PI * 2);
-      const grad = ctx.createRadialGradient(cx - 6, cy - 6, 0, cx, cy, iconRadius + borderWidth);
-      grad.addColorStop(0, '#e0e0e0');
-      grad.addColorStop(0.5, '#c0c0c0');
-      grad.addColorStop(1, '#888888');
-      ctx.fillStyle = grad;
-      ctx.fill();
+      const barCy = bar.top + bar.height / 2;
 
-      // Inner dark circle background
-      ctx.beginPath();
-      ctx.arc(cx, cy, iconRadius, 0, Math.PI * 2);
-      ctx.fillStyle = '#1a1a2e';
-      ctx.fill();
+      // Draw the black bar image if available
+      if (abilityBarImg) {
+        ctx.drawImage(abilityBarImg, bar.left, bar.top, bar.width, bar.height);
+      }
 
-      // Clip and draw icon
-      ctx.beginPath();
-      ctx.arc(cx, cy, iconRadius - 1, 0, Math.PI * 2);
-      ctx.clip();
-      ctx.drawImage(
-        abilityIconImg,
-        cx - (iconRadius - 1),
-        cy - (iconRadius - 1),
-        (iconRadius - 1) * 2,
-        (iconRadius - 1) * 2,
-      );
+      if (abilityIconImg) {
+        // P1: icon at LEFT end; P2: icon at RIGHT end (near respective character)
+        const cx = bar.playerSlot === 1
+          ? bar.left + iconRadius + 2
+          : bar.left + bar.width - iconRadius - 2;
+
+        // White semi-transparent circle background
+        ctx.beginPath();
+        ctx.arc(cx, barCy, iconRadius, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+        ctx.fill();
+
+        // Draw icon clipped to circle
+        ctx.beginPath();
+        ctx.arc(cx, barCy, iconRadius - 2, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.drawImage(
+          abilityIconImg,
+          cx - (iconRadius - 2),
+          barCy - (iconRadius - 2),
+          (iconRadius - 2) * 2,
+          (iconRadius - 2) * 2,
+        );
+        ctx.restore();
+        ctx.save();
+
+        // Draw ability text centered in the remaining space
+        const abilityText = texts['shared-ability'] || '';
+        if (abilityText) {
+          const iconDiameter = iconRadius * 2 + 4;
+          let textAreaLeft: number;
+          let textAreaWidth: number;
+
+          if (bar.playerSlot === 1) {
+            // P1: icon is on left, text fills the rest
+            textAreaLeft = bar.left + iconDiameter + 4;
+            textAreaWidth = bar.width - iconDiameter - 8;
+          } else {
+            // P2: icon is on right, text fills the left side
+            textAreaLeft = bar.left + 4;
+            textAreaWidth = bar.width - iconDiameter - 8;
+          }
+
+          ctx.font = '25px MyriadPro-Regular, sans-serif';
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+
+          // For P2, the text is mirrored (flipped horizontally)
+          if (bar.playerSlot === 2) {
+            const textCx = textAreaLeft + textAreaWidth / 2;
+            ctx.save();
+            ctx.translate(textCx, barCy);
+            ctx.scale(-1, 1);
+            ctx.fillText(abilityText, 0, 0);
+            ctx.restore();
+          } else {
+            ctx.fillText(abilityText, textAreaLeft + textAreaWidth / 2, barCy);
+          }
+        }
+      }
+
       ctx.restore();
     }
   }
