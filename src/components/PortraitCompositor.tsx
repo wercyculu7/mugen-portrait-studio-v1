@@ -232,7 +232,7 @@ function getContentBounds(img: HTMLImageElement): { top: number; bottom: number;
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  const ctx = c.getContext('2d', { colorSpace: 'srgb' })!;
+  const ctx = c.getContext('2d', { colorSpace: CANVAS_COLOR_SPACE })!;
   ctx.drawImage(img, 0, 0, w, h);
   const data = ctx.getImageData(0, 0, w, h).data;
 
