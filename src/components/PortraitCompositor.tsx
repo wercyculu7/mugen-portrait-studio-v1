@@ -2082,64 +2082,7 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
                   <Button
                     variant="secondary"
                     onClick={() => {
-                      if (!primaryCharacterSlot || !sharedCharacterImage) return;
-                      const slotW = primaryCharacterSlot.soWidth ?? primaryCharacterSlot.width;
-                      const slotH = primaryCharacterSlot.soHeight ?? primaryCharacterSlot.height;
-                      const clipY = Math.min(getLocalClipY(primaryCharacterSlot), slotH);
-                      const pad = 12; // ~1 grid square padding on all sides
-
-                      // Visible area inside the slot
-                      const visTop = clipY + pad;
-                      const visBottom = slotH - pad;
-                      const visLeft = pad;
-                      const visRight = slotW - pad;
-                      const visW = visRight - visLeft;
-                      const visH = visBottom - visTop;
-
-                      // Detect actual character bounds (non-transparent pixels)
-                      const bounds = getContentBounds(sharedCharacterImage.element);
-
-                      // Base draw size at scale=1
-                      const imgAspect = sharedCharacterImage.width / sharedCharacterImage.height;
-                      const boxAspect = slotW / slotH;
-                      let baseW: number, baseH: number;
-                      if (imgAspect > boxAspect) {
-                        baseH = slotH;
-                        baseW = slotH * imgAspect;
-                      } else {
-                        baseW = slotW;
-                        baseH = slotW / imgAspect;
-                      }
-
-                      // Character content size in slot pixels at scale=1
-                      const contentW = baseW * (bounds.right - bounds.left);
-                      const contentH = baseH * (bounds.bottom - bounds.top);
-
-                      // Scale to fit content inside visible area
-                      const fitScale = Math.min(visW / contentW, visH / contentH);
-
-                      const drawW = baseW * fitScale;
-                      const drawH = baseH * fitScale;
-
-                      // Character content center in draw coordinates (at offset 0,0)
-                      const contentCenterX = (slotW - drawW) / 2 + drawW * ((bounds.left + bounds.right) / 2);
-                      const contentCenterY = (slotH - drawH) / 2 + drawH * ((bounds.top + bounds.bottom) / 2);
-
-                      // Target: center of visible area
-                      const targetCX = visLeft + visW / 2;
-                      const targetCY = visTop + visH / 2;
-
-                      // Compensate for the shear transform applied during rendering
-                      // The shear shifts Y based on X position: deltaY = skewY * x
-                      // At the center of the slot, the shift is skewY * (slotW/2)
-                      const shearSkewY = -0.1159 * 0.65;
-                      const shearCompensationY = -(shearSkewY * slotW * 0.25);
-
-                      updateCharacterAlignment({
-                        scale: fitScale,
-                        offsetX: targetCX - contentCenterX,
-                        offsetY: (targetCY - contentCenterY) + shearCompensationY,
-                      });
+                      updateCharacterAlignment({ ...DEFAULT_CHARACTER_ALIGNMENT });
                     }}
                   >
                     Centralizar
