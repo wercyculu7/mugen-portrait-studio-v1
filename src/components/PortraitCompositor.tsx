@@ -49,6 +49,7 @@ const DEFAULT_OVERLAY_VARIANT = -1; // -1 means "off"
 
 interface LoadedImage {
   element: HTMLImageElement;
+  bitmap?: ImageBitmap;
   width: number;
   height: number;
   objectUrl: string;
@@ -85,6 +86,24 @@ let clipMaskImageCache: HTMLImageElement | null = null;
 let clipMaskImagePromise: Promise<HTMLImageElement> | null = null;
 let moldeMaskImageCache: HTMLImageElement | null = null;
 let moldeMaskImagePromise: Promise<HTMLImageElement> | null = null;
+const CANVAS_COLOR_SPACE: PredefinedColorSpace = 'display-p3';
+
+async function decodeBitmapPreservingColor(blob: Blob): Promise<ImageBitmap | undefined> {
+  if (typeof createImageBitmap !== 'function') return undefined;
+
+  try {
+    return await createImageBitmap(blob, {
+      colorSpaceConversion: 'none',
+      premultiplyAlpha: 'none',
+    });
+  } catch {
+    try {
+      return await createImageBitmap(blob);
+    } catch {
+      return undefined;
+    }
+  }
+}
 
 function getClipMaskImage(): Promise<HTMLImageElement> {
   if (clipMaskImageCache) return Promise.resolve(clipMaskImageCache);
@@ -156,6 +175,7 @@ function loadImageFromUrl(url: string): Promise<LoadedImage> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
+    img.decoding = 'async';
     img.onload = () => resolve({
       element: img,
       width: img.naturalWidth,
@@ -171,12 +191,17 @@ function loadImageFromBlob(blob: Blob): Promise<LoadedImage> {
   return new Promise((resolve, reject) => {
     const objectUrl = URL.createObjectURL(blob);
     const img = new Image();
-    img.onload = () => resolve({
-      element: img,
-      width: img.naturalWidth,
-      height: img.naturalHeight,
-      objectUrl,
-    });
+    img.decoding = 'async';
+    img.onload = async () => {
+      const bitmap = await decodeBitmapPreservingColor(blob);
+      resolve({
+        element: img,
+        bitmap,
+        width: img.naturalWidth,
+        height: img.naturalHeight,
+        objectUrl,
+      });
+    };
     img.onerror = () => {
       URL.revokeObjectURL(objectUrl);
       reject(new Error('Falha ao carregar imagem'));
@@ -207,7 +232,7 @@ function getContentBounds(img: HTMLImageElement): { top: number; bottom: number;
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  const ctx = c.getContext('2d', { colorSpace: 'srgb' })!;
+  const ctx = c.getContext('2d', { colorSpace: CANVAS_COLOR_SPACE })!;
   ctx.drawImage(img, 0, 0, w, h);
   const data = ctx.getImageData(0, 0, w, h).data;
 
@@ -292,7 +317,9 @@ function getCoverPlacement(
 
 function drawImageCoverAligned(
   ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement,
+  source: CanvasImageSource,
+  sourceWidth: number,
+  sourceHeight: number,
   dx: number,
   dy: number,
   dw: number,
@@ -300,14 +327,14 @@ function drawImageCoverAligned(
   alignment: CharacterAlignment,
 ) {
   const { drawX, drawY, drawWidth, drawHeight } = getCoverPlacement(
-    img.naturalWidth,
-    img.naturalHeight,
+    sourceWidth,
+    sourceHeight,
     dw,
     dh,
     alignment,
   );
 
-  ctx.drawImage(img, dx + drawX, dy + drawY, drawWidth, drawHeight);
+  ctx.drawImage(source, dx + drawX, dy + drawY, drawWidth, drawHeight);
 }
 
 function drawToCanvas(
@@ -389,7 +416,7 @@ function drawToCanvas(
         const offscreen = document.createElement('canvas');
         offscreen.width = Math.max(1, Math.round(offscreenWidth * offscreenScale));
         offscreen.height = Math.max(1, Math.round(offscreenHeight * offscreenScale));
-        const offCtx = offscreen.getContext('2d', { willReadFrequently: false, colorSpace: 'srgb' });
+        const offCtx = offscreen.getContext('2d', { willReadFrequently: false, colorSpace: CANVAS_COLOR_SPACE });
         if (!offCtx) {
           ctx.restore();
           continue;
@@ -413,7 +440,8 @@ function drawToCanvas(
         const yOffset = (slotWidth * halfSkewY) / 2;
         offCtx.transform(1, halfSkewY, 0, 1, 0, -yOffset);
 
-        drawImageCoverAligned(offCtx, img.element, 0, 0, slotWidth, slotHeight, sharedAlignment);
+        const source = img.bitmap ?? img.element;
+        drawImageCoverAligned(offCtx, source, img.width, img.height, 0, 0, slotWidth, slotHeight, sharedAlignment);
         offCtx.restore();
 
         const { a, b, c, d, tx, ty } = layer.transform;
@@ -432,14 +460,16 @@ function drawToCanvas(
           ctx.scale(-1, 1);
         }
 
-        ctx.drawImage(img.element, 0, 0, drawW, drawH);
+        const source = img.bitmap ?? img.element;
+        ctx.drawImage(source, 0, 0, drawW, drawH);
       } else {
+        const source = img.bitmap ?? img.element;
         if (layer.mirrored) {
           ctx.translate(layer.left + layer.width, layer.top);
           ctx.scale(-1, 1);
-          ctx.drawImage(img.element, 0, 0, layer.width, layer.height);
+          ctx.drawImage(source, 0, 0, layer.width, layer.height);
         } else {
-          ctx.drawImage(img.element, layer.left, layer.top, layer.width, layer.height);
+          ctx.drawImage(source, layer.left, layer.top, layer.width, layer.height);
         }
       }
     }
@@ -871,7 +901,7 @@ export function PortraitCompositor({ manifest, className }: PortraitCompositorPr
 
     canvas.width = manifest.canvasWidth;
     canvas.height = manifest.canvasHeight;
-    const ctx = canvas.getContext('2d', { willReadFrequently: false, colorSpace: 'srgb' });
+    const ctx = canvas.getContext('2d', { willReadFrequently: false, colorSpace: CANVAS_COLOR_SPACE });
     if (!ctx) return;
 
     drawToCanvas(
@@ -1024,7 +1054,7 @@ export function PortraitCompositor({ manifest, className }: PortraitCompositorPr
       const c = document.createElement('canvas');
       c.width = soW;
       c.height = soH;
-      const ctx = c.getContext('2d', { colorSpace: 'srgb' })!;
+      const ctx = c.getContext('2d', { colorSpace: CANVAS_COLOR_SPACE })!;
       ctx.clearRect(0, 0, soW, soH);
 
       // Source crop based on content bounds
@@ -1134,7 +1164,7 @@ export function PortraitCompositor({ manifest, className }: PortraitCompositorPr
     const hiCanvas = document.createElement('canvas');
     hiCanvas.width = hiW;
     hiCanvas.height = hiH;
-    const hiCtx = hiCanvas.getContext('2d', { colorSpace: 'srgb' });
+    const hiCtx = hiCanvas.getContext('2d', { colorSpace: CANVAS_COLOR_SPACE });
     if (!hiCtx) return;
 
     // Scale up so drawToCanvas paints at 2x
@@ -1157,7 +1187,7 @@ export function PortraitCompositor({ manifest, className }: PortraitCompositorPr
     const outCanvas = document.createElement('canvas');
     outCanvas.width = manifest.canvasWidth;
     outCanvas.height = manifest.canvasHeight;
-    const outCtx = outCanvas.getContext('2d', { colorSpace: 'srgb' });
+    const outCtx = outCanvas.getContext('2d', { colorSpace: CANVAS_COLOR_SPACE });
     if (!outCtx) return;
     outCtx.imageSmoothingEnabled = true;
     outCtx.imageSmoothingQuality = 'high';
