@@ -3,7 +3,7 @@ import {
   Upload, Download, AlertCircle, Loader2,
   ZoomIn, ZoomOut, RotateCcw, Eye, EyeOff,
   ChevronDown, ChevronRight, Layers, Type, Shield, SlidersHorizontal,
-  Hand,
+  Hand, Save, Gamepad2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
