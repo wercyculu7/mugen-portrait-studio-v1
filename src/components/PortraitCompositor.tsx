@@ -32,6 +32,40 @@ import moldeOverlay04 from '@/assets/molde_overlay_04.png';
 import moldeOverlay05 from '@/assets/molde_overlay_05.png';
 import moldeOverlay06 from '@/assets/molde_overlay_06.png';
 
+import iconFire from '@/assets/icons/type-fire.png';
+import iconIce from '@/assets/icons/type-ice.png';
+import iconThunder from '@/assets/icons/type-thunder.png';
+import iconWind from '@/assets/icons/type-wind.png';
+import iconAqua from '@/assets/icons/type-aqua.png';
+import iconDark from '@/assets/icons/type-dark.png';
+import iconLight from '@/assets/icons/type-light.png';
+import iconNecro from '@/assets/icons/type-necro.png';
+import iconBlade from '@/assets/icons/type-blade.png';
+import iconGunner from '@/assets/icons/type-gunner.png';
+import iconBrawler from '@/assets/icons/type-brawler.png';
+import iconPsycho from '@/assets/icons/type-psycho.png';
+import iconSpeed from '@/assets/icons/type-speed.png';
+import iconGuard from '@/assets/icons/type-guard.png';
+import iconChaos from '@/assets/icons/type-chaos.png';
+
+const ABILITY_TYPE_ICONS: Record<string, { src: string; label: string }> = {
+  fire:    { src: iconFire,    label: 'Fire' },
+  ice:     { src: iconIce,     label: 'Ice' },
+  thunder: { src: iconThunder, label: 'Thunder' },
+  wind:    { src: iconWind,    label: 'Wind' },
+  aqua:    { src: iconAqua,    label: 'Aqua' },
+  dark:    { src: iconDark,    label: 'Dark' },
+  light:   { src: iconLight,   label: 'Light' },
+  necro:   { src: iconNecro,   label: 'Necro' },
+  blade:   { src: iconBlade,   label: 'Blade' },
+  gunner:  { src: iconGunner,  label: 'Gunner' },
+  brawler: { src: iconBrawler, label: 'Brawler' },
+  psycho:  { src: iconPsycho,  label: 'Psycho' },
+  speed:   { src: iconSpeed,   label: 'Speed' },
+  guard:   { src: iconGuard,   label: 'Guard' },
+  chaos:   { src: iconChaos,   label: 'Chaos' },
+};
+
 /**
  * Overlay mold variants — each is a half-cut version of the silver mold
  * placed ON TOP of the character to create a 3D depth illusion.
