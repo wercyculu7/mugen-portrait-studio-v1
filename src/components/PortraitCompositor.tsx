@@ -1042,12 +1042,14 @@ export function PortraitCompositor({ manifest, className }: PortraitCompositorPr
         return next;
       });
 
-      // Apply default alignment when a new character image is loaded
-      setCharacterAlignments(prev => {
-        const next = { ...prev };
-        next[SHARED_CHARACTER_ALIGNMENT_KEY] = { ...DEFAULT_CHARACTER_ALIGNMENT };
-        return next;
-      });
+      // Auto-center based on content bounds (ignoring transparent pixels)
+      if (primaryCharacterSlot) {
+        const autoAlignment = computeAutoCenter(img, primaryCharacterSlot);
+        setCharacterAlignments(prev => ({
+          ...prev,
+          [SHARED_CHARACTER_ALIGNMENT_KEY]: autoAlignment,
+        }));
+      }
 
       setStatus(`"${file.name}" salvo e aplicado aos dois slots de personagem`);
     } catch (err: any) {
