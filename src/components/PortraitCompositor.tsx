@@ -990,6 +990,9 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
           characterSlots.forEach(slot => {
             loaded[slot.id] = sharedLoadedCharacter;
           });
+          setSharedCharacterContentBounds(getContentBounds(sharedLoadedCharacter.element));
+        } else {
+          setSharedCharacterContentBounds(null);
         }
 
         // Share logo across both slots
