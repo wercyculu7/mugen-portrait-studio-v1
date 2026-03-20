@@ -1068,7 +1068,7 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
     } catch (err: any) {
       setError(err.message || 'Erro ao carregar PNG');
     }
-  }, [characterSlots, manifest.storagePath]);
+  }, [characterSlots, manifest.storagePath, primaryCharacterSlot]);
 
   const handleLogoUpload = useCallback(async (file: File) => {
     setError(null);
