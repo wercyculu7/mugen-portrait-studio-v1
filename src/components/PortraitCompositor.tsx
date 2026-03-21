@@ -1188,6 +1188,12 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
     const ctx = canvas.getContext('2d', { willReadFrequently: false, colorSpace: 'srgb' });
     if (!ctx) return;
 
+    const abilityTextArr = [
+      texts['shared-ability-0'] || '',
+      texts['shared-ability-1'] || '',
+      texts['shared-ability-2'] || '',
+    ];
+
     drawToCanvas(
       ctx,
       manifest.canvasWidth,
@@ -1199,11 +1205,12 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
       moldeMaskImg,
       characterAlignments,
       overlayMoldImg,
-      abilityIconImg,
+      abilityIconImgs,
       abilityBarImgEl,
       sharedCharacterContentBounds,
+      abilityTextArr,
     );
-  }, [manifest, images, texts, difficulty, moldeMaskImg, characterAlignments, overlayMoldImg, abilityIconImg, abilityBarImgEl, sharedCharacterContentBounds]);
+  }, [manifest, images, texts, difficulty, moldeMaskImg, characterAlignments, overlayMoldImg, abilityIconImgs, abilityBarImgEl, sharedCharacterContentBounds]);
 
   useEffect(() => {
     renderToCanvas();
