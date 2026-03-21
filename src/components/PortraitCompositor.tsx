@@ -871,7 +871,8 @@ function drawToCanvas(
           const contentW = maxX - minX + 1;
           const contentH = maxY - minY + 1;
           // Scale so content height = bar height (40px), keep aspect ratio
-          const scale = bar.barH / contentH;
+          // Scale so content width = ICON_BOX_W (40px), keep aspect ratio
+          const scale = ICON_BOX_W / contentW;
           const drawW = contentW * scale;
           const drawH = contentH * scale;
           // Center icon vertically on the bar
