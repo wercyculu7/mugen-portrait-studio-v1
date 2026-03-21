@@ -870,20 +870,18 @@ function drawToCanvas(
         if (maxX >= minX && maxY >= minY) {
           const contentW = maxX - minX + 1;
           const contentH = maxY - minY + 1;
-          // Scale so content height = bar height (40px), keep aspect ratio
-          // Scale so content width = ICON_BOX_W (40px), keep aspect ratio
-          const scale = ICON_BOX_W / contentW;
-          const drawW = contentW * scale;
-          const drawH = contentH * scale;
+          // Stretch trimmed content to fill 40x40 box (no aspect ratio preservation)
+          const drawW = ICON_BOX_W;
+          const drawH = ICON_BOX_W;
           // Center icon vertically on the bar
           const barCenterY = bar.barTop + bar.barH / 2;
           const iconDestY = barCenterY - drawH / 2;
-          const iconDestX = bar.iconX + (ICON_BOX_W - drawW) / 2;
-          // Draw trimmed content centered on bar
+          const iconDestX = bar.iconX;
+          // Draw trimmed content stretched to 40x40
           ctx.drawImage(
             abilityIconImg,
             minX, minY, contentW, contentH, // source: trimmed bounds
-            iconDestX, iconDestY, drawW, drawH, // dest: centered on bar
+            iconDestX, iconDestY, drawW, drawH, // dest: 40x40 centered on bar
           );
         }
       }
