@@ -820,124 +820,91 @@ function drawToCanvas(
     }
   }
 
-  // Draw ability bars (black rounded bar) + icon + text using absolute PSD coordinates
+  // Draw ability bars (up to 3 stacked) + icon + text using absolute PSD coordinates
   if (abilityBarImg) {
-    const barNatW = abilityBarImg.naturalWidth;
-    const barNatH = abilityBarImg.naturalHeight;
-
-    // PSD absolute coordinates (base 3840x1080):
-    // Retângulo ability P1: pos:(489,498) 215×40 | P2: pos:(2413,498) 213×40
-    // icone ability P1: pos:(674,482) 40×49 | P2: pos:(2597,482) 40×49
-    // texto Ability P1: pos:(565,507) 65×24 | P2: pos:(2487,507) 65×24
     const ICON_BOX_W = 40;
+    const BAR_GAP = 5;
 
-    const bars = [
+    const barPositions = [
       { barLeft: 489, barTop: 498, barW: 215, barH: 40, iconX: 674, iconY: 482, textX: 565, textY: 507, textW: 65, textH: 24 },
       { barLeft: 2413, barTop: 498, barW: 213, barH: 40, iconX: 2597, iconY: 482, textX: 2487, textY: 507, textW: 65, textH: 24 },
     ];
 
-    for (const bar of bars) {
-      ctx.save();
+    const activeAbilities: { text: string; iconImg: HTMLImageElement | null }[] = [];
+    for (let i = 0; i < 3; i++) {
+      const text = abilityTexts[i] || '';
+      const iconImg = abilityIconImgs[i] || null;
+      if (text || iconImg) activeAbilities.push({ text, iconImg });
+    }
 
-      // Draw bar image stretched to PSD dimensions
-      ctx.drawImage(abilityBarImg, bar.barLeft, bar.barTop, bar.barW, bar.barH);
+    if (activeAbilities.length > 0) {
+      for (const baseBar of barPositions) {
+        for (let slotIdx = 0; slotIdx < activeAbilities.length; slotIdx++) {
+          const ability = activeAbilities[slotIdx];
+          const yOffset = slotIdx * (baseBar.barH + BAR_GAP);
+          ctx.save();
+          ctx.drawImage(abilityBarImg, baseBar.barLeft, baseBar.barTop + yOffset, baseBar.barW, baseBar.barH);
 
-      if (abilityIconImg) {
-        // Trim transparency: find content bounds of the icon
-        const natIW = abilityIconImg.naturalWidth;
-        const natIH = abilityIconImg.naturalHeight;
-
-        // Create temp canvas to analyze transparency
-        const tmpC = document.createElement('canvas');
-        tmpC.width = natIW;
-        tmpC.height = natIH;
-        const tmpCtx = tmpC.getContext('2d')!;
-        tmpCtx.drawImage(abilityIconImg, 0, 0);
-        const imgData = tmpCtx.getImageData(0, 0, natIW, natIH);
-        const d = imgData.data;
-
-        let minX = natIW, minY = natIH, maxX = 0, maxY = 0;
-        for (let y = 0; y < natIH; y++) {
-          for (let x = 0; x < natIW; x++) {
-            if (d[(y * natIW + x) * 4 + 3] > 10) { // alpha > 10
-              if (x < minX) minX = x;
-              if (x > maxX) maxX = x;
-              if (y < minY) minY = y;
-              if (y > maxY) maxY = y;
-            }
-          }
-        }
-
-        if (maxX >= minX && maxY >= minY) {
-          const contentW = maxX - minX + 1;
-          const contentH = maxY - minY + 1;
-          const aspectRatio = contentH / contentW;
-          // If icon is taller than wide, use 50h x 40w; otherwise 40x40
-          const drawW = ICON_BOX_W;
-          const drawH = aspectRatio > 1.15 ? 50 : ICON_BOX_W;
-          // Center icon vertically on the bar
-          const barCenterY = bar.barTop + bar.barH / 2;
-          const iconDestY = barCenterY - drawH / 2;
-          const iconDestX = bar.iconX;
-
-          // Draw white filled silhouette behind icon (outline effect)
-          // Use a slightly larger temp canvas to create the white stroke
-          const strokeSize = 3; // px of white border
-          const tmpStroke = document.createElement('canvas');
-          const sW = contentW;
-          const sH = contentH;
-          tmpStroke.width = sW + strokeSize * 2;
-          tmpStroke.height = sH + strokeSize * 2;
-          const sCtx = tmpStroke.getContext('2d')!;
-          // Draw the trimmed icon offset in 8 directions to create a solid white silhouette
-          sCtx.globalCompositeOperation = 'source-over';
-          for (let dy = -strokeSize; dy <= strokeSize; dy++) {
-            for (let dx = -strokeSize; dx <= strokeSize; dx++) {
-              if (dx * dx + dy * dy <= strokeSize * strokeSize + strokeSize) {
-                sCtx.drawImage(
-                  abilityIconImg,
-                  minX, minY, contentW, contentH,
-                  strokeSize + dx, strokeSize + dy, sW, sH,
-                );
+          if (ability.iconImg) {
+            const abilityIcon = ability.iconImg;
+            const natIW = abilityIcon.naturalWidth;
+            const natIH = abilityIcon.naturalHeight;
+            const tmpC = document.createElement('canvas');
+            tmpC.width = natIW; tmpC.height = natIH;
+            const tmpCtx = tmpC.getContext('2d')!;
+            tmpCtx.drawImage(abilityIcon, 0, 0);
+            const imgData = tmpCtx.getImageData(0, 0, natIW, natIH);
+            const d = imgData.data;
+            let minX = natIW, minY = natIH, maxX = 0, maxY = 0;
+            for (let y = 0; y < natIH; y++) {
+              for (let x = 0; x < natIW; x++) {
+                if (d[(y * natIW + x) * 4 + 3] > 10) {
+                  if (x < minX) minX = x; if (x > maxX) maxX = x;
+                  if (y < minY) minY = y; if (y > maxY) maxY = y;
+                }
               }
             }
+            if (maxX >= minX && maxY >= minY) {
+              const contentW = maxX - minX + 1;
+              const contentH = maxY - minY + 1;
+              const aspectRatio = contentH / contentW;
+              const drawW = ICON_BOX_W;
+              const drawH = aspectRatio > 1.15 ? 50 : ICON_BOX_W;
+              const barCenterY = baseBar.barTop + yOffset + baseBar.barH / 2;
+              const iconDestY = barCenterY - drawH / 2;
+              const iconDestX = baseBar.iconX;
+              const strokeSize = 3;
+              const tmpStroke = document.createElement('canvas');
+              tmpStroke.width = contentW + strokeSize * 2;
+              tmpStroke.height = contentH + strokeSize * 2;
+              const sCtx = tmpStroke.getContext('2d')!;
+              for (let dy2 = -strokeSize; dy2 <= strokeSize; dy2++) {
+                for (let dx = -strokeSize; dx <= strokeSize; dx++) {
+                  if (dx * dx + dy2 * dy2 <= strokeSize * strokeSize + strokeSize) {
+                    sCtx.drawImage(abilityIcon, minX, minY, contentW, contentH, strokeSize + dx, strokeSize + dy2, contentW, contentH);
+                  }
+                }
+              }
+              sCtx.globalCompositeOperation = 'source-in';
+              sCtx.fillStyle = '#ffffff';
+              sCtx.fillRect(0, 0, tmpStroke.width, tmpStroke.height);
+              ctx.drawImage(tmpStroke, 0, 0, tmpStroke.width, tmpStroke.height,
+                iconDestX - strokeSize * (drawW / contentW), iconDestY - strokeSize * (drawH / contentH),
+                drawW + strokeSize * 2 * (drawW / contentW), drawH + strokeSize * 2 * (drawH / contentH));
+              ctx.drawImage(abilityIcon, minX, minY, contentW, contentH, iconDestX, iconDestY, drawW, drawH);
+            }
           }
-          // Fill everything that was drawn with solid white
-          sCtx.globalCompositeOperation = 'source-in';
-          sCtx.fillStyle = '#ffffff';
-          sCtx.fillRect(0, 0, tmpStroke.width, tmpStroke.height);
 
-          // Draw the white silhouette behind
-          ctx.drawImage(
-            tmpStroke,
-            0, 0, tmpStroke.width, tmpStroke.height,
-            iconDestX - strokeSize * (drawW / sW), iconDestY - strokeSize * (drawH / sH),
-            drawW + strokeSize * 2 * (drawW / sW), drawH + strokeSize * 2 * (drawH / sH),
-          );
-
-          // Draw the actual icon on top
-          ctx.drawImage(
-            abilityIconImg,
-            minX, minY, contentW, contentH,
-            iconDestX, iconDestY, drawW, drawH,
-          );
+          if (ability.text) {
+            ctx.font = '25px MyriadPro-Regular, sans-serif';
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(ability.text, baseBar.textX + baseBar.textW / 2, baseBar.textY + yOffset + baseBar.textH / 2);
+          }
+          ctx.restore();
         }
       }
-
-      // Draw ability text at absolute PSD position — NO mirroring
-      const abilityText = texts['shared-ability'] || '';
-      if (abilityText) {
-        ctx.font = '25px MyriadPro-Regular, sans-serif';
-        ctx.fillStyle = '#ffffff';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-
-        const textCx = bar.textX + bar.textW / 2;
-        const textCy = bar.textY + bar.textH / 2;
-        ctx.fillText(abilityText, textCx, textCy);
-      }
-
-      ctx.restore();
     }
   }
 }
