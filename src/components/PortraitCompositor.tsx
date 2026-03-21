@@ -641,7 +641,7 @@ function drawToCanvas(
           const attack = texts['shared-attack'] || '100';
           text = `Life        = ${life}\nPower  = ${power}\nAttack = ${attack}`;
         } else if (layer.name.startsWith('Ability')) {
-          text = texts['shared-ability'] || layer.textDefault || '';
+          text = texts['shared-ability-0'] || layer.textDefault || '';
         } else if (layer.name.includes('Burst')) {
           // Burst level: replace "Lv 3" with "Lv X"
           const lvl = texts['shared-burst-level'] || '3';
