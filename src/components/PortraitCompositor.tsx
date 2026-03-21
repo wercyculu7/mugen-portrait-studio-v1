@@ -968,17 +968,26 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
       .then(() => setFontsLoaded(true));
   }, []);
 
-  // Load ability type icon image when selection changes
+  // Load ability type icon images when selections change
   useEffect(() => {
-    if (!abilityTypeId || !ABILITY_TYPE_ICONS[abilityTypeId]) {
-      setAbilityIconImg(null);
-      return;
-    }
-    const img = new Image();
-    img.onload = () => setAbilityIconImg(img);
-    img.onerror = () => setAbilityIconImg(null);
-    img.src = ABILITY_TYPE_ICONS[abilityTypeId].src;
-  }, [abilityTypeId]);
+    const newImgs: (HTMLImageElement | null)[] = [null, null, null];
+    let loaded = 0;
+    const total = abilityTypeIds.filter(id => id && ABILITY_TYPE_ICONS[id]).length;
+    if (total === 0) { setAbilityIconImgs([null, null, null]); return; }
+
+    abilityTypeIds.forEach((typeId, idx) => {
+      if (!typeId || !ABILITY_TYPE_ICONS[typeId]) {
+        newImgs[idx] = null;
+        loaded++;
+        if (loaded >= total) setAbilityIconImgs([...newImgs]);
+        return;
+      }
+      const img = new Image();
+      img.onload = () => { newImgs[idx] = img; loaded++; if (loaded >= total) setAbilityIconImgs([...newImgs]); };
+      img.onerror = () => { newImgs[idx] = null; loaded++; if (loaded >= total) setAbilityIconImgs([...newImgs]); };
+      img.src = ABILITY_TYPE_ICONS[typeId].src;
+    });
+  }, [abilityTypeIds]);
 
   // Load ability bar image once
   useEffect(() => {
