@@ -950,9 +950,9 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
   const [overlayMoldImg, setOverlayMoldImg] = useState<HTMLImageElement | null>(null);
   const [psdExtractResult, setPsdExtractResult] = useState<string | null>(null);
   const [fontsLoaded, setFontsLoaded] = useState(false);
-  const [abilityTypeId, setAbilityTypeId] = useState<string>('');
-  const [abilityDropdownOpen, setAbilityDropdownOpen] = useState(false);
-  const [abilityIconImg, setAbilityIconImg] = useState<HTMLImageElement | null>(null);
+  const [abilityTypeIds, setAbilityTypeIds] = useState<[string, string, string]>(['', '', '']);
+  const [abilityDropdownOpen, setAbilityDropdownOpen] = useState<number | null>(null);
+  const [abilityIconImgs, setAbilityIconImgs] = useState<(HTMLImageElement | null)[]>([null, null, null]);
   const [abilityBarImgEl, setAbilityBarImgEl] = useState<HTMLImageElement | null>(null);
   const [sharedCharacterContentBounds, setSharedCharacterContentBounds] = useState<ContentBounds | null>(null);
 
