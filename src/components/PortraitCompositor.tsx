@@ -501,9 +501,10 @@ function drawToCanvas(
   moldeMask: HTMLImageElement | null,
   alignments: CharacterAlignmentMap,
   overlayMold: HTMLImageElement | null,
-  abilityIconImg: HTMLImageElement | null,
+  abilityIconImgs: (HTMLImageElement | null)[],
   abilityBarImg: HTMLImageElement | null,
   characterContentBounds: ContentBounds | null,
+  abilityTexts: string[],
   renderScale = 1,
 ) {
   ctx.clearRect(0, 0, w, h);
@@ -640,7 +641,7 @@ function drawToCanvas(
           const attack = texts['shared-attack'] || '100';
           text = `Life        = ${life}\nPower  = ${power}\nAttack = ${attack}`;
         } else if (layer.name.startsWith('Ability')) {
-          text = texts['shared-ability'] || layer.textDefault || '';
+          text = texts['shared-ability-0'] || layer.textDefault || '';
         } else if (layer.name.includes('Burst')) {
           // Burst level: replace "Lv 3" with "Lv X"
           const lvl = texts['shared-burst-level'] || '3';
@@ -819,124 +820,91 @@ function drawToCanvas(
     }
   }
 
-  // Draw ability bars (black rounded bar) + icon + text using absolute PSD coordinates
+  // Draw ability bars (up to 3 stacked) + icon + text using absolute PSD coordinates
   if (abilityBarImg) {
-    const barNatW = abilityBarImg.naturalWidth;
-    const barNatH = abilityBarImg.naturalHeight;
-
-    // PSD absolute coordinates (base 3840x1080):
-    // Retângulo ability P1: pos:(489,498) 215×40 | P2: pos:(2413,498) 213×40
-    // icone ability P1: pos:(674,482) 40×49 | P2: pos:(2597,482) 40×49
-    // texto Ability P1: pos:(565,507) 65×24 | P2: pos:(2487,507) 65×24
     const ICON_BOX_W = 40;
+    const BAR_GAP = 5;
 
-    const bars = [
+    const barPositions = [
       { barLeft: 489, barTop: 498, barW: 215, barH: 40, iconX: 674, iconY: 482, textX: 565, textY: 507, textW: 65, textH: 24 },
       { barLeft: 2413, barTop: 498, barW: 213, barH: 40, iconX: 2597, iconY: 482, textX: 2487, textY: 507, textW: 65, textH: 24 },
     ];
 
-    for (const bar of bars) {
-      ctx.save();
+    const activeAbilities: { text: string; iconImg: HTMLImageElement | null }[] = [];
+    for (let i = 0; i < 3; i++) {
+      const text = abilityTexts[i] || '';
+      const iconImg = abilityIconImgs[i] || null;
+      if (text || iconImg) activeAbilities.push({ text, iconImg });
+    }
 
-      // Draw bar image stretched to PSD dimensions
-      ctx.drawImage(abilityBarImg, bar.barLeft, bar.barTop, bar.barW, bar.barH);
+    if (activeAbilities.length > 0) {
+      for (const baseBar of barPositions) {
+        for (let slotIdx = 0; slotIdx < activeAbilities.length; slotIdx++) {
+          const ability = activeAbilities[slotIdx];
+          const yOffset = slotIdx * (baseBar.barH + BAR_GAP);
+          ctx.save();
+          ctx.drawImage(abilityBarImg, baseBar.barLeft, baseBar.barTop + yOffset, baseBar.barW, baseBar.barH);
 
-      if (abilityIconImg) {
-        // Trim transparency: find content bounds of the icon
-        const natIW = abilityIconImg.naturalWidth;
-        const natIH = abilityIconImg.naturalHeight;
-
-        // Create temp canvas to analyze transparency
-        const tmpC = document.createElement('canvas');
-        tmpC.width = natIW;
-        tmpC.height = natIH;
-        const tmpCtx = tmpC.getContext('2d')!;
-        tmpCtx.drawImage(abilityIconImg, 0, 0);
-        const imgData = tmpCtx.getImageData(0, 0, natIW, natIH);
-        const d = imgData.data;
-
-        let minX = natIW, minY = natIH, maxX = 0, maxY = 0;
-        for (let y = 0; y < natIH; y++) {
-          for (let x = 0; x < natIW; x++) {
-            if (d[(y * natIW + x) * 4 + 3] > 10) { // alpha > 10
-              if (x < minX) minX = x;
-              if (x > maxX) maxX = x;
-              if (y < minY) minY = y;
-              if (y > maxY) maxY = y;
-            }
-          }
-        }
-
-        if (maxX >= minX && maxY >= minY) {
-          const contentW = maxX - minX + 1;
-          const contentH = maxY - minY + 1;
-          const aspectRatio = contentH / contentW;
-          // If icon is taller than wide, use 50h x 40w; otherwise 40x40
-          const drawW = ICON_BOX_W;
-          const drawH = aspectRatio > 1.15 ? 50 : ICON_BOX_W;
-          // Center icon vertically on the bar
-          const barCenterY = bar.barTop + bar.barH / 2;
-          const iconDestY = barCenterY - drawH / 2;
-          const iconDestX = bar.iconX;
-
-          // Draw white filled silhouette behind icon (outline effect)
-          // Use a slightly larger temp canvas to create the white stroke
-          const strokeSize = 3; // px of white border
-          const tmpStroke = document.createElement('canvas');
-          const sW = contentW;
-          const sH = contentH;
-          tmpStroke.width = sW + strokeSize * 2;
-          tmpStroke.height = sH + strokeSize * 2;
-          const sCtx = tmpStroke.getContext('2d')!;
-          // Draw the trimmed icon offset in 8 directions to create a solid white silhouette
-          sCtx.globalCompositeOperation = 'source-over';
-          for (let dy = -strokeSize; dy <= strokeSize; dy++) {
-            for (let dx = -strokeSize; dx <= strokeSize; dx++) {
-              if (dx * dx + dy * dy <= strokeSize * strokeSize + strokeSize) {
-                sCtx.drawImage(
-                  abilityIconImg,
-                  minX, minY, contentW, contentH,
-                  strokeSize + dx, strokeSize + dy, sW, sH,
-                );
+          if (ability.iconImg) {
+            const abilityIcon = ability.iconImg;
+            const natIW = abilityIcon.naturalWidth;
+            const natIH = abilityIcon.naturalHeight;
+            const tmpC = document.createElement('canvas');
+            tmpC.width = natIW; tmpC.height = natIH;
+            const tmpCtx = tmpC.getContext('2d')!;
+            tmpCtx.drawImage(abilityIcon, 0, 0);
+            const imgData = tmpCtx.getImageData(0, 0, natIW, natIH);
+            const d = imgData.data;
+            let minX = natIW, minY = natIH, maxX = 0, maxY = 0;
+            for (let y = 0; y < natIH; y++) {
+              for (let x = 0; x < natIW; x++) {
+                if (d[(y * natIW + x) * 4 + 3] > 10) {
+                  if (x < minX) minX = x; if (x > maxX) maxX = x;
+                  if (y < minY) minY = y; if (y > maxY) maxY = y;
+                }
               }
             }
+            if (maxX >= minX && maxY >= minY) {
+              const contentW = maxX - minX + 1;
+              const contentH = maxY - minY + 1;
+              const aspectRatio = contentH / contentW;
+              const drawW = ICON_BOX_W;
+              const drawH = aspectRatio > 1.15 ? 50 : ICON_BOX_W;
+              const barCenterY = baseBar.barTop + yOffset + baseBar.barH / 2;
+              const iconDestY = barCenterY - drawH / 2;
+              const iconDestX = baseBar.iconX;
+              const strokeSize = 3;
+              const tmpStroke = document.createElement('canvas');
+              tmpStroke.width = contentW + strokeSize * 2;
+              tmpStroke.height = contentH + strokeSize * 2;
+              const sCtx = tmpStroke.getContext('2d')!;
+              for (let dy2 = -strokeSize; dy2 <= strokeSize; dy2++) {
+                for (let dx = -strokeSize; dx <= strokeSize; dx++) {
+                  if (dx * dx + dy2 * dy2 <= strokeSize * strokeSize + strokeSize) {
+                    sCtx.drawImage(abilityIcon, minX, minY, contentW, contentH, strokeSize + dx, strokeSize + dy2, contentW, contentH);
+                  }
+                }
+              }
+              sCtx.globalCompositeOperation = 'source-in';
+              sCtx.fillStyle = '#ffffff';
+              sCtx.fillRect(0, 0, tmpStroke.width, tmpStroke.height);
+              ctx.drawImage(tmpStroke, 0, 0, tmpStroke.width, tmpStroke.height,
+                iconDestX - strokeSize * (drawW / contentW), iconDestY - strokeSize * (drawH / contentH),
+                drawW + strokeSize * 2 * (drawW / contentW), drawH + strokeSize * 2 * (drawH / contentH));
+              ctx.drawImage(abilityIcon, minX, minY, contentW, contentH, iconDestX, iconDestY, drawW, drawH);
+            }
           }
-          // Fill everything that was drawn with solid white
-          sCtx.globalCompositeOperation = 'source-in';
-          sCtx.fillStyle = '#ffffff';
-          sCtx.fillRect(0, 0, tmpStroke.width, tmpStroke.height);
 
-          // Draw the white silhouette behind
-          ctx.drawImage(
-            tmpStroke,
-            0, 0, tmpStroke.width, tmpStroke.height,
-            iconDestX - strokeSize * (drawW / sW), iconDestY - strokeSize * (drawH / sH),
-            drawW + strokeSize * 2 * (drawW / sW), drawH + strokeSize * 2 * (drawH / sH),
-          );
-
-          // Draw the actual icon on top
-          ctx.drawImage(
-            abilityIconImg,
-            minX, minY, contentW, contentH,
-            iconDestX, iconDestY, drawW, drawH,
-          );
+          if (ability.text) {
+            ctx.font = '25px MyriadPro-Regular, sans-serif';
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(ability.text, baseBar.textX + baseBar.textW / 2, baseBar.textY + yOffset + baseBar.textH / 2);
+          }
+          ctx.restore();
         }
       }
-
-      // Draw ability text at absolute PSD position — NO mirroring
-      const abilityText = texts['shared-ability'] || '';
-      if (abilityText) {
-        ctx.font = '25px MyriadPro-Regular, sans-serif';
-        ctx.fillStyle = '#ffffff';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-
-        const textCx = bar.textX + bar.textW / 2;
-        const textCy = bar.textY + bar.textH / 2;
-        ctx.fillText(abilityText, textCx, textCy);
-      }
-
-      ctx.restore();
     }
   }
 }
@@ -982,9 +950,9 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
   const [overlayMoldImg, setOverlayMoldImg] = useState<HTMLImageElement | null>(null);
   const [psdExtractResult, setPsdExtractResult] = useState<string | null>(null);
   const [fontsLoaded, setFontsLoaded] = useState(false);
-  const [abilityTypeId, setAbilityTypeId] = useState<string>('');
-  const [abilityDropdownOpen, setAbilityDropdownOpen] = useState(false);
-  const [abilityIconImg, setAbilityIconImg] = useState<HTMLImageElement | null>(null);
+  const [abilityTypeIds, setAbilityTypeIds] = useState<[string, string, string]>(['', '', '']);
+  const [abilityDropdownOpen, setAbilityDropdownOpen] = useState<number | null>(null);
+  const [abilityIconImgs, setAbilityIconImgs] = useState<(HTMLImageElement | null)[]>([null, null, null]);
   const [abilityBarImgEl, setAbilityBarImgEl] = useState<HTMLImageElement | null>(null);
   const [sharedCharacterContentBounds, setSharedCharacterContentBounds] = useState<ContentBounds | null>(null);
 
@@ -1000,17 +968,26 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
       .then(() => setFontsLoaded(true));
   }, []);
 
-  // Load ability type icon image when selection changes
+  // Load ability type icon images when selections change
   useEffect(() => {
-    if (!abilityTypeId || !ABILITY_TYPE_ICONS[abilityTypeId]) {
-      setAbilityIconImg(null);
-      return;
-    }
-    const img = new Image();
-    img.onload = () => setAbilityIconImg(img);
-    img.onerror = () => setAbilityIconImg(null);
-    img.src = ABILITY_TYPE_ICONS[abilityTypeId].src;
-  }, [abilityTypeId]);
+    const newImgs: (HTMLImageElement | null)[] = [null, null, null];
+    let loaded = 0;
+    const total = abilityTypeIds.filter(id => id && ABILITY_TYPE_ICONS[id]).length;
+    if (total === 0) { setAbilityIconImgs([null, null, null]); return; }
+
+    abilityTypeIds.forEach((typeId, idx) => {
+      if (!typeId || !ABILITY_TYPE_ICONS[typeId]) {
+        newImgs[idx] = null;
+        loaded++;
+        if (loaded >= total) setAbilityIconImgs([...newImgs]);
+        return;
+      }
+      const img = new Image();
+      img.onload = () => { newImgs[idx] = img; loaded++; if (loaded >= total) setAbilityIconImgs([...newImgs]); };
+      img.onerror = () => { newImgs[idx] = null; loaded++; if (loaded >= total) setAbilityIconImgs([...newImgs]); };
+      img.src = ABILITY_TYPE_ICONS[typeId].src;
+    });
+  }, [abilityTypeIds]);
 
   // Load ability bar image once
   useEffect(() => {
@@ -1211,6 +1188,12 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
     const ctx = canvas.getContext('2d', { willReadFrequently: false, colorSpace: 'srgb' });
     if (!ctx) return;
 
+    const abilityTextArr = [
+      texts['shared-ability-0'] || '',
+      texts['shared-ability-1'] || '',
+      texts['shared-ability-2'] || '',
+    ];
+
     drawToCanvas(
       ctx,
       manifest.canvasWidth,
@@ -1222,11 +1205,12 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
       moldeMaskImg,
       characterAlignments,
       overlayMoldImg,
-      abilityIconImg,
+      abilityIconImgs,
       abilityBarImgEl,
       sharedCharacterContentBounds,
+      abilityTextArr,
     );
-  }, [manifest, images, texts, difficulty, moldeMaskImg, characterAlignments, overlayMoldImg, abilityIconImg, abilityBarImgEl, sharedCharacterContentBounds]);
+  }, [manifest, images, texts, difficulty, moldeMaskImg, characterAlignments, overlayMoldImg, abilityIconImgs, abilityBarImgEl, sharedCharacterContentBounds]);
 
   useEffect(() => {
     renderToCanvas();
@@ -1491,6 +1475,11 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
 
     // Scale up so drawToCanvas paints at 2x
     hiCtx.scale(SUPERSAMPLE, SUPERSAMPLE);
+    const exportAbilityTexts = [
+      texts['shared-ability-0'] || '',
+      texts['shared-ability-1'] || '',
+      texts['shared-ability-2'] || '',
+    ];
     drawToCanvas(
       hiCtx,
       manifest.canvasWidth,
@@ -1502,9 +1491,10 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
       moldeMaskImg,
       characterAlignments,
       overlayMoldImg,
-      abilityIconImg,
+      abilityIconImgs,
       abilityBarImgEl,
       sharedCharacterContentBounds,
+      exportAbilityTexts,
       SUPERSAMPLE,
     );
 
@@ -1531,7 +1521,7 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
       URL.revokeObjectURL(url);
       setStatus('PNG exportado com supersampling 2×!');
     }, 'image/png');
-  }, [manifest.id, manifest.canvasWidth, manifest.canvasHeight, manifest.layers, images, texts, difficulty, moldeMaskImg, characterAlignments, overlayMoldImg, abilityIconImg, sharedCharacterContentBounds]);
+  }, [manifest.id, manifest.canvasWidth, manifest.canvasHeight, manifest.layers, images, texts, difficulty, moldeMaskImg, characterAlignments, overlayMoldImg, abilityIconImgs, sharedCharacterContentBounds]);
 
   const loadedImageCount = Object.keys(images).length;
   const previewWidth = Math.max(manifest.canvasWidth * zoom, 1);
@@ -1939,71 +1929,71 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
                     className="w-full h-9 px-3 rounded-md bg-input border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
                   />
                 </div>
-                <div className="pt-2 space-y-1">
-                  <label className="text-[11px] text-muted-foreground font-medium">Ability</label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="text"
-                      value={texts['shared-ability'] ?? ''}
-                      onChange={e => setTexts(prev => ({ ...prev, 'shared-ability': e.target.value }))}
-                      placeholder="Ability"
-                      className="w-full h-9 px-3 rounded-md bg-input border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-                    />
-                    <div className="relative w-full">
-                      <button
-                        type="button"
-                        onClick={() => setAbilityDropdownOpen(prev => !prev)}
-                        className="w-full h-9 px-2 rounded-md bg-input border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring flex items-center gap-1"
-                      >
-                        {abilityTypeId && ABILITY_TYPE_ICONS[abilityTypeId] ? (
-                          <>
-                            <img src={ABILITY_TYPE_ICONS[abilityTypeId].src} alt="" className="w-5 h-5 object-contain shrink-0" />
-                            <span className="truncate text-left">{ABILITY_TYPE_ICONS[abilityTypeId].label}</span>
-                          </>
-                        ) : (
-                          <span className="text-muted-foreground">Tipo</span>
-                        )}
-                        <ChevronDown className="w-3 h-3 ml-auto opacity-50 shrink-0" />
-                      </button>
-                      {abilityDropdownOpen && (
-                        <div className="absolute right-0 bottom-full mb-1 z-[70] w-full rounded-md border border-border bg-popover shadow-lg">
-                          <div className="max-h-56 overflow-y-auto p-1">
-                            <button
-                              type="button"
-                              className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground"
-                              onClick={() => { setAbilityTypeId(''); setAbilityDropdownOpen(false); }}
-                            >
-                              <span className="text-muted-foreground">Sem ícone</span>
-                            </button>
-                            {Object.entries(ABILITY_TYPE_ICONS).map(([id, { src, label }]) => (
+                <div className="pt-2 space-y-2">
+                  <label className="text-[11px] text-muted-foreground font-medium">Abilities (até 3)</label>
+                  {[0, 1, 2].map(slotIdx => (
+                    <div key={slotIdx} className="grid grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        value={texts[`shared-ability-${slotIdx}`] ?? ''}
+                        onChange={e => setTexts(prev => ({ ...prev, [`shared-ability-${slotIdx}`]: e.target.value }))}
+                        placeholder={`Ability ${slotIdx + 1}`}
+                        className="w-full h-9 px-3 rounded-md bg-input border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                      />
+                      <div className="relative w-full">
+                        <button
+                          type="button"
+                          onClick={() => setAbilityDropdownOpen(prev => prev === slotIdx ? null : slotIdx)}
+                          className="w-full h-9 px-2 rounded-md bg-input border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring flex items-center gap-1"
+                        >
+                          {abilityTypeIds[slotIdx] && ABILITY_TYPE_ICONS[abilityTypeIds[slotIdx]] ? (
+                            <>
+                              <img src={ABILITY_TYPE_ICONS[abilityTypeIds[slotIdx]].src} alt="" className="w-5 h-5 object-contain shrink-0" />
+                              <span className="truncate text-left">{ABILITY_TYPE_ICONS[abilityTypeIds[slotIdx]].label}</span>
+                            </>
+                          ) : (
+                            <span className="text-muted-foreground">Tipo</span>
+                          )}
+                          <ChevronDown className="w-3 h-3 ml-auto opacity-50 shrink-0" />
+                        </button>
+                        {abilityDropdownOpen === slotIdx && (
+                          <div className="absolute right-0 bottom-full mb-1 z-[70] w-full rounded-md border border-border bg-popover shadow-lg">
+                            <div className="max-h-56 overflow-y-auto p-1">
                               <button
-                                key={id}
                                 type="button"
-                                className={cn(
-                                  'flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground',
-                                  abilityTypeId === id && 'bg-accent text-accent-foreground',
-                                )}
+                                className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground"
                                 onClick={() => {
-                                  setAbilityTypeId(id);
-                                  setTexts(prev => ({ ...prev, 'shared-ability': label }));
-                                  setAbilityDropdownOpen(false);
+                                  setAbilityTypeIds(prev => { const n = [...prev] as [string, string, string]; n[slotIdx] = ''; return n; });
+                                  setTexts(prev => ({ ...prev, [`shared-ability-${slotIdx}`]: '' }));
+                                  setAbilityDropdownOpen(null);
                                 }}
                               >
-                                <img src={src} alt={label} className="w-6 h-6 object-contain shrink-0" />
-                                <span className="truncate">{label}</span>
+                                <span className="text-muted-foreground">Sem ícone</span>
                               </button>
-                            ))}
+                              {Object.entries(ABILITY_TYPE_ICONS).map(([id, { src, label }]) => (
+                                <button
+                                  key={id}
+                                  type="button"
+                                  className={cn(
+                                    'flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground',
+                                    abilityTypeIds[slotIdx] === id && 'bg-accent text-accent-foreground',
+                                  )}
+                                  onClick={() => {
+                                    setAbilityTypeIds(prev => { const n = [...prev] as [string, string, string]; n[slotIdx] = id; return n; });
+                                    setTexts(prev => ({ ...prev, [`shared-ability-${slotIdx}`]: label }));
+                                    setAbilityDropdownOpen(null);
+                                  }}
+                                >
+                                  <img src={src} alt={label} className="w-6 h-6 object-contain shrink-0" />
+                                  <span className="truncate">{label}</span>
+                                </button>
+                              ))}
+                            </div>
                           </div>
-                        </div>
-                      )}
+                        )}
+                      </div>
                     </div>
-                  </div>
-                  {abilityTypeId && ABILITY_TYPE_ICONS[abilityTypeId] && (
-                    <div className="flex items-center gap-2 mt-1">
-                      <img src={ABILITY_TYPE_ICONS[abilityTypeId].src} alt={ABILITY_TYPE_ICONS[abilityTypeId].label} className="w-8 h-8 object-contain" />
-                      <span className="text-xs text-muted-foreground">{ABILITY_TYPE_ICONS[abilityTypeId].label}</span>
-                    </div>
-                  )}
+                  ))}
                 </div>
               </div>
             )}
