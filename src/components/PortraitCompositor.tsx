@@ -89,8 +89,28 @@ import iconAbyss from '@/assets/icons/type-abyss.png';
 import iconCurseEye from '@/assets/icons/type-curse-eye.png';
 import iconControl from '@/assets/icons/type-control.png';
 import iconTrickster from '@/assets/icons/type-trickster.png';
+// --- New icons ---
+import iconKi from '@/assets/icons/type-ki.png';
+import iconMartial from '@/assets/icons/type-martial.png';
+import iconMecha from '@/assets/icons/type-mecha.png';
+import iconBlood from '@/assets/icons/type-blood.png';
+import iconTime from '@/assets/icons/type-time.png';
+import iconSpace from '@/assets/icons/type-space.png';
+import iconSound from '@/assets/icons/type-sound.png';
+import iconMirror from '@/assets/icons/type-mirror.png';
+import iconBone from '@/assets/icons/type-bone.png';
+import iconPaper from '@/assets/icons/type-paper.png';
+import iconSand from '@/assets/icons/type-sand.png';
+import iconMetal from '@/assets/icons/type-metal.png';
+import iconChakra from '@/assets/icons/type-chakra.png';
+import iconCosmo from '@/assets/icons/type-cosmo.png';
+import iconFatality from '@/assets/icons/type-fatality.png';
+import iconDemon from '@/assets/icons/type-demon.png';
+import iconDivine from '@/assets/icons/type-divine.png';
+import iconPlasma from '@/assets/icons/type-plasma.png';
 
 const ABILITY_TYPE_ICONS: Record<string, { src: string; label: string }> = {
+  // --- Base ---
   fire:       { src: iconFire,       label: 'Fire' },
   ice:        { src: iconIce,        label: 'Ice' },
   thunder:    { src: iconThunder,    label: 'Thunder' },
@@ -106,6 +126,7 @@ const ABILITY_TYPE_ICONS: Record<string, { src: string; label: string }> = {
   speed:      { src: iconSpeed,      label: 'Speed' },
   guard:      { src: iconGuard,      label: 'Guard' },
   flux:       { src: iconFlux,       label: 'Flux' },
+  // --- Extra ---
   nature:     { src: iconNature,     label: 'Nature' },
   poison:     { src: iconPoison,     label: 'Poison' },
   earth:      { src: iconEarth,      label: 'Earth' },
@@ -129,6 +150,7 @@ const ABILITY_TYPE_ICONS: Record<string, { src: string; label: string }> = {
   defense:    { src: iconDefense,    label: 'Defense' },
   precision:  { src: iconPrecision,  label: 'Precision' },
   burst:      { src: iconBurst,      label: 'Burst' },
+  // --- Bonus ---
   alchemy:    { src: iconAlchemy,    label: 'Alchemy' },
   rune:       { src: iconRune,       label: 'Rune' },
   gravity:    { src: iconGravity,    label: 'Gravity' },
@@ -144,6 +166,25 @@ const ABILITY_TYPE_ICONS: Record<string, { src: string; label: string }> = {
   curse_eye:  { src: iconCurseEye,   label: 'Curse Eye' },
   control:    { src: iconControl,    label: 'Control' },
   trickster:  { src: iconTrickster,  label: 'Trickster' },
+  // --- Game-specific ---
+  ki:         { src: iconKi,         label: 'Ki' },
+  chakra:     { src: iconChakra,     label: 'Chakra' },
+  cosmo:      { src: iconCosmo,      label: 'Cosmo' },
+  martial:    { src: iconMartial,    label: 'Martial' },
+  mecha:      { src: iconMecha,      label: 'Mecha' },
+  blood:      { src: iconBlood,      label: 'Blood' },
+  time:       { src: iconTime,       label: 'Time' },
+  space:      { src: iconSpace,      label: 'Space' },
+  sound:      { src: iconSound,      label: 'Sound' },
+  mirror:     { src: iconMirror,     label: 'Mirror' },
+  bone:       { src: iconBone,       label: 'Bone' },
+  paper:      { src: iconPaper,      label: 'Paper' },
+  sand:       { src: iconSand,       label: 'Sand' },
+  metal:      { src: iconMetal,      label: 'Metal' },
+  fatality:   { src: iconFatality,   label: 'Fatality' },
+  demon:      { src: iconDemon,      label: 'Demon' },
+  divine:     { src: iconDivine,     label: 'Divine' },
+  plasma:     { src: iconPlasma,     label: 'Plasma' },
 };
 
 /**
@@ -833,15 +874,19 @@ function drawToCanvas(
         if (maxX >= minX && maxY >= minY) {
           const contentW = maxX - minX + 1;
           const contentH = maxY - minY + 1;
-          // Scale so content width = ICON_BOX_W (40px), keep aspect ratio
-          const scale = ICON_BOX_W / contentW;
+          // Scale so content height = bar height (40px), keep aspect ratio
+          const scale = bar.barH / contentH;
           const drawW = contentW * scale;
           const drawH = contentH * scale;
-          // Draw trimmed content at PSD icon position
+          // Center icon vertically on the bar
+          const barCenterY = bar.barTop + bar.barH / 2;
+          const iconDestY = barCenterY - drawH / 2;
+          const iconDestX = bar.iconX + (ICON_BOX_W - drawW) / 2;
+          // Draw trimmed content centered on bar
           ctx.drawImage(
             abilityIconImg,
             minX, minY, contentW, contentH, // source: trimmed bounds
-            bar.iconX, bar.iconY, drawW, drawH, // dest: PSD position, scaled size
+            iconDestX, iconDestY, drawW, drawH, // dest: centered on bar
           );
         }
       }
