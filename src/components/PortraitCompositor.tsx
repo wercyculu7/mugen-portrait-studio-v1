@@ -874,15 +874,19 @@ function drawToCanvas(
         if (maxX >= minX && maxY >= minY) {
           const contentW = maxX - minX + 1;
           const contentH = maxY - minY + 1;
-          // Scale so content width = ICON_BOX_W (40px), keep aspect ratio
-          const scale = ICON_BOX_W / contentW;
+          // Scale so content height = bar height (40px), keep aspect ratio
+          const scale = bar.barH / contentH;
           const drawW = contentW * scale;
           const drawH = contentH * scale;
-          // Draw trimmed content at PSD icon position
+          // Center icon vertically on the bar
+          const barCenterY = bar.barTop + bar.barH / 2;
+          const iconDestY = barCenterY - drawH / 2;
+          const iconDestX = bar.iconX + (ICON_BOX_W - drawW) / 2;
+          // Draw trimmed content centered on bar
           ctx.drawImage(
             abilityIconImg,
             minX, minY, contentW, contentH, // source: trimmed bounds
-            bar.iconX, bar.iconY, drawW, drawH, // dest: PSD position, scaled size
+            iconDestX, iconDestY, drawW, drawH, // dest: centered on bar
           );
         }
       }
