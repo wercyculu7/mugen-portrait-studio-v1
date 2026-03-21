@@ -1475,6 +1475,11 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
 
     // Scale up so drawToCanvas paints at 2x
     hiCtx.scale(SUPERSAMPLE, SUPERSAMPLE);
+    const exportAbilityTexts = [
+      texts['shared-ability-0'] || '',
+      texts['shared-ability-1'] || '',
+      texts['shared-ability-2'] || '',
+    ];
     drawToCanvas(
       hiCtx,
       manifest.canvasWidth,
@@ -1486,9 +1491,10 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
       moldeMaskImg,
       characterAlignments,
       overlayMoldImg,
-      abilityIconImg,
+      abilityIconImgs,
       abilityBarImgEl,
       sharedCharacterContentBounds,
+      exportAbilityTexts,
       SUPERSAMPLE,
     );
 
@@ -1515,7 +1521,7 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
       URL.revokeObjectURL(url);
       setStatus('PNG exportado com supersampling 2×!');
     }, 'image/png');
-  }, [manifest.id, manifest.canvasWidth, manifest.canvasHeight, manifest.layers, images, texts, difficulty, moldeMaskImg, characterAlignments, overlayMoldImg, abilityIconImg, sharedCharacterContentBounds]);
+  }, [manifest.id, manifest.canvasWidth, manifest.canvasHeight, manifest.layers, images, texts, difficulty, moldeMaskImg, characterAlignments, overlayMoldImg, abilityIconImgs, sharedCharacterContentBounds]);
 
   const loadedImageCount = Object.keys(images).length;
   const previewWidth = Math.max(manifest.canvasWidth * zoom, 1);
