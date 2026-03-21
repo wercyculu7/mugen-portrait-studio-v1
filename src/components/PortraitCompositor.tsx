@@ -870,18 +870,55 @@ function drawToCanvas(
         if (maxX >= minX && maxY >= minY) {
           const contentW = maxX - minX + 1;
           const contentH = maxY - minY + 1;
-          // Stretch trimmed content to fill 40x40 box (no aspect ratio preservation)
+          const aspectRatio = contentH / contentW;
+          // If icon is taller than wide, use 50h x 40w; otherwise 40x40
           const drawW = ICON_BOX_W;
-          const drawH = ICON_BOX_W;
+          const drawH = aspectRatio > 1.15 ? 50 : ICON_BOX_W;
           // Center icon vertically on the bar
           const barCenterY = bar.barTop + bar.barH / 2;
           const iconDestY = barCenterY - drawH / 2;
           const iconDestX = bar.iconX;
-          // Draw trimmed content stretched to 40x40
+
+          // Draw white filled silhouette behind icon (outline effect)
+          // Use a slightly larger temp canvas to create the white stroke
+          const strokeSize = 3; // px of white border
+          const tmpStroke = document.createElement('canvas');
+          const sW = contentW;
+          const sH = contentH;
+          tmpStroke.width = sW + strokeSize * 2;
+          tmpStroke.height = sH + strokeSize * 2;
+          const sCtx = tmpStroke.getContext('2d')!;
+          // Draw the trimmed icon offset in 8 directions to create a solid white silhouette
+          sCtx.globalCompositeOperation = 'source-over';
+          for (let dy = -strokeSize; dy <= strokeSize; dy++) {
+            for (let dx = -strokeSize; dx <= strokeSize; dx++) {
+              if (dx * dx + dy * dy <= strokeSize * strokeSize + strokeSize) {
+                sCtx.drawImage(
+                  abilityIconImg,
+                  minX, minY, contentW, contentH,
+                  strokeSize + dx, strokeSize + dy, sW, sH,
+                );
+              }
+            }
+          }
+          // Fill everything that was drawn with solid white
+          sCtx.globalCompositeOperation = 'source-in';
+          sCtx.fillStyle = '#ffffff';
+          sCtx.fillRect(0, 0, tmpStroke.width, tmpStroke.height);
+
+          // Draw the white silhouette behind
+          ctx.drawImage(
+            tmpStroke,
+            0, 0, tmpStroke.width, tmpStroke.height,
+            iconDestX - strokeSize * (drawW / sW), iconDestY - strokeSize * (drawH / sH),
+            drawW + strokeSize * 2 * (drawW / sW), drawH + strokeSize * 2 * (drawH / sH),
+          );
+
+          // Draw the actual icon on top
           ctx.drawImage(
             abilityIconImg,
-            minX, minY, contentW, contentH, // source: trimmed bounds
-            iconDestX, iconDestY, drawW, drawH, // dest: 40x40 centered on bar
+            minX, minY, contentW, contentH,
+            iconDestX, iconDestY, drawW, drawH,
           );
         }
       }
