@@ -501,9 +501,10 @@ function drawToCanvas(
   moldeMask: HTMLImageElement | null,
   alignments: CharacterAlignmentMap,
   overlayMold: HTMLImageElement | null,
-  abilityIconImg: HTMLImageElement | null,
+  abilityIconImgs: (HTMLImageElement | null)[],
   abilityBarImg: HTMLImageElement | null,
   characterContentBounds: ContentBounds | null,
+  abilityTexts: string[],
   renderScale = 1,
 ) {
   ctx.clearRect(0, 0, w, h);
