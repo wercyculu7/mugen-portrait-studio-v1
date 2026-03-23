@@ -518,7 +518,6 @@ function drawToCanvas(
   renderScale = 1,
 ) {
   ctx.clearRect(0, 0, w, h);
-  // Default: smoothing ON for UI elements (molde, text, icons)
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
@@ -590,8 +589,8 @@ function drawToCanvas(
           continue;
         }
 
-        // NEAREST NEIGHBOR for character art — preserve original pixel fidelity
-        offCtx.imageSmoothingEnabled = false;
+        offCtx.imageSmoothingEnabled = true;
+        offCtx.imageSmoothingQuality = 'high';
         offCtx.scale(offscreenScale, offscreenScale);
         offCtx.clearRect(0, 0, offscreenWidth, offscreenHeight);
         offCtx.save();
@@ -1516,8 +1515,8 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
     outCanvas.height = manifest.canvasHeight;
     const outCtx = outCanvas.getContext('2d', { colorSpace: 'srgb' });
     if (!outCtx) return;
-    // NEAREST NEIGHBOR downscale — preserve pixel-perfect character art
-    outCtx.imageSmoothingEnabled = false;
+    outCtx.imageSmoothingEnabled = true;
+    outCtx.imageSmoothingQuality = 'high';
     outCtx.drawImage(hiCanvas, 0, 0, manifest.canvasWidth, manifest.canvasHeight);
 
     outCanvas.toBlob(blob => {
