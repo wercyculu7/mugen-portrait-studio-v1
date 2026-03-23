@@ -13,6 +13,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
@@ -761,7 +771,7 @@ function drawToCanvas(
 
           const lines = text.split('\n');
           const totalTextH = lines.length * fontSize * 1.2;
-          const startY = originY + (localH - totalTextH) / 2 + fontSize * 0.6;
+          const startY = originY + (localH - totalTextH) / 2 + fontSize * 0.6 + 1;
           const labelColor = layer.statusLabelColor;
           const valueColor = s?.color ?? { r: 255, g: 255, b: 255 };
 
@@ -960,6 +970,7 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
   const [gamePresets, setGamePresets] = useState<GamePreset[]>(() => loadGamePresets());
   const [activeGameId, setActiveGameId] = useState<string | null>(initialGameId ?? null);
   const [gameNameInput, setGameNameInput] = useState('');
+  const [gameToDelete, setGameToDelete] = useState<string | null>(null);
   
 
   useEffect(() => {
@@ -1676,9 +1687,9 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
 
               {/* Save as game preset */}
               {sharedLogoImage && (
-                <div className="flex items-end gap-2">
+                <div className="flex items-end gap-3">
                   <div className="space-y-1">
-                    <label className="text-[10px] text-muted-foreground font-medium">Nome do jogo</label>
+                    <label className="text-[10px] text-muted-foreground font-medium mr-1">Nome do jogo</label>
                     <input
                       type="text"
                       value={gameNameInput}
@@ -1717,7 +1728,7 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
                         {preset.name}
                       </button>
                       <button
-                        onClick={() => deleteGamePreset(preset.id)}
+                        onClick={() => setGameToDelete(preset.id)}
                         className="text-muted-foreground/40 hover:text-destructive text-[10px] px-1 transition-colors"
                         title="Remover jogo"
                       >
@@ -1742,9 +1753,13 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
               <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => applyZoom(zoom - 0.2)}>
                 <ZoomOut className="w-3.5 h-3.5" />
               </Button>
-              <span className="text-xs font-mono text-muted-foreground w-12 text-center">
+              <button
+                onClick={() => applyZoom(1)}
+                className="text-xs font-mono text-muted-foreground w-12 text-center hover:text-foreground transition-colors"
+                title="Clique para ir a 100%"
+              >
                 {Math.round(zoom * 100)}%
-              </span>
+              </button>
               <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => applyZoom(zoom + 0.2)}>
                 <ZoomIn className="w-3.5 h-3.5" />
               </Button>
@@ -2455,6 +2470,30 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Confirmation dialog for deleting a game preset */}
+      <AlertDialog open={!!gameToDelete} onOpenChange={(open) => { if (!open) setGameToDelete(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Apagar jogo?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tem certeza que deseja apagar este jogo salvo? Essa ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (gameToDelete) deleteGamePreset(gameToDelete);
+                setGameToDelete(null);
+              }}
+            >
+              Apagar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
