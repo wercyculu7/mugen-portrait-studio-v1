@@ -761,7 +761,7 @@ function drawToCanvas(
 
           const lines = text.split('\n');
           const totalTextH = lines.length * fontSize * 1.2;
-          const startY = originY + (localH - totalTextH) / 2 + fontSize * 0.6;
+          const startY = originY + (localH - totalTextH) / 2 + fontSize * 0.6 + 1;
           const labelColor = layer.statusLabelColor;
           const valueColor = s?.color ?? { r: 255, g: 255, b: 255 };
 
