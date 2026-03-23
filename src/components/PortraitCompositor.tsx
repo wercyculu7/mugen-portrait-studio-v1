@@ -1063,8 +1063,17 @@ export function PortraitCompositor({ manifest, className, initialGameId, onChara
       placement,
     };
   }, [primaryCharacterSlot, sharedCharacterImage, sharedCharacterAlignment]);
-
+  // Sync character image to parent
   useEffect(() => {
+    onCharacterImageChange?.(sharedCharacterImage?.element ?? null);
+  }, [sharedCharacterImage, onCharacterImageChange]);
+
+  // Sync texts to parent
+  useEffect(() => {
+    onTextsChange?.(texts);
+  }, [texts, onTextsChange]);
+
+
     setCharacterAlignments(loadSavedAlignments(manifest.id));
   }, [manifest.id]);
 
