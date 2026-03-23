@@ -1717,7 +1717,7 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
                         {preset.name}
                       </button>
                       <button
-                        onClick={() => deleteGamePreset(preset.id)}
+                        onClick={() => setGameToDelete(preset.id)}
                         className="text-muted-foreground/40 hover:text-destructive text-[10px] px-1 transition-colors"
                         title="Remover jogo"
                       >
