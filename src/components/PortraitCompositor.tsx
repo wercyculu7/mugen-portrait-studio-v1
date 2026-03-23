@@ -1742,7 +1742,11 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
               <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => applyZoom(zoom - 0.2)}>
                 <ZoomOut className="w-3.5 h-3.5" />
               </Button>
-              <span className="text-xs font-mono text-muted-foreground w-12 text-center">
+              <button
+                onClick={() => applyZoom(1)}
+                className="text-xs font-mono text-muted-foreground w-12 text-center hover:text-foreground transition-colors"
+                title="Clique para ir a 100%"
+              >
                 {Math.round(zoom * 100)}%
               </span>
               <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => applyZoom(zoom + 0.2)}>
