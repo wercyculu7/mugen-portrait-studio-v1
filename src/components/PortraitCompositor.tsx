@@ -923,9 +923,13 @@ interface PortraitCompositorProps {
   manifest: PortraitManifest;
   className?: string;
   initialGameId?: string;
+  /** Called when the shared character image changes (upload or initial load) */
+  onCharacterImageChange?: (img: HTMLImageElement | null) => void;
+  /** Called when any text field changes */
+  onTextsChange?: (texts: Record<string, string>) => void;
 }
 
-export function PortraitCompositor({ manifest, className, initialGameId }: PortraitCompositorProps) {
+export function PortraitCompositor({ manifest, className, initialGameId, onCharacterImageChange, onTextsChange }: PortraitCompositorProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const sharedCharacterInputRef = useRef<HTMLInputElement | null>(null);
