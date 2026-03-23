@@ -1073,7 +1073,7 @@ export function PortraitCompositor({ manifest, className, initialGameId, onChara
     onTextsChange?.(texts);
   }, [texts, onTextsChange]);
 
-
+  useEffect(() => {
     setCharacterAlignments(loadSavedAlignments(manifest.id));
   }, [manifest.id]);
 
