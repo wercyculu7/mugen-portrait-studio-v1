@@ -304,6 +304,15 @@ const GROUP_9001_LAYERS: ManifestLayer[] = [
 ];
 
 export const PORTRAIT_MANIFESTS: Record<string, PortraitManifest> = {
+  '9000': {
+    id: '9000',
+    label: 'Grupo 9000,0',
+    description: 'Banner / Character Select — 3840×476',
+    canvasWidth: 3840,
+    canvasHeight: 476,
+    storagePath: 'group-9000',
+    layers: GROUP_9000_0_LAYERS.sort((a, b) => a.renderOrder - b.renderOrder),
+  },
   '9001': {
     id: '9001',
     label: 'Grupo 9001',
