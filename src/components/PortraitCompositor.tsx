@@ -1516,8 +1516,8 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
     outCanvas.height = manifest.canvasHeight;
     const outCtx = outCanvas.getContext('2d', { colorSpace: 'srgb' });
     if (!outCtx) return;
-    outCtx.imageSmoothingEnabled = true;
-    outCtx.imageSmoothingQuality = 'high';
+    // NEAREST NEIGHBOR downscale — preserve pixel-perfect character art
+    outCtx.imageSmoothingEnabled = false;
     outCtx.drawImage(hiCanvas, 0, 0, manifest.canvasWidth, manifest.canvasHeight);
 
     outCanvas.toBlob(blob => {
