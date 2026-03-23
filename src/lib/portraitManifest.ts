@@ -88,6 +88,52 @@ function computeSoTransform(
   };
 }
 
+// ─── GROUP 9000,0 — Banner / Character Select (portrait grande) ─────────────
+// Canvas: 3840×476   (PSD confirmed)
+// Known layers from PSD:
+//   molde rosa:        (0,0)   3840×285  — guia, não renderiza
+//   molde preto:       (0,0)   3840×210  — barra preta estática
+//   000 MOLDE DO NOME: (107,252) 523×143 — slot de nome esquerdo
+//   000 MOLDE DO NOME: (2027,252) 523×143 — slot de nome direito
+//   Retângulo layers:  guides decorativos (ignorados)
+
+const GROUP_9000_0_LAYERS: ManifestLayer[] = [
+  // Black bar background
+  {
+    id: 'layer-9000-molde-preto', name: 'Molde Preto', kind: 'image',
+    left: 0, top: 0, width: 3840, height: 210,
+    opacity: 1, visible: true, renderOrder: 1, role: 'static',
+  },
+  // Name mold left
+  {
+    id: 'layer-9000-nome-1', name: '000 MOLDE DO NOME 1', kind: 'image',
+    left: 107, top: 252, width: 523, height: 143,
+    opacity: 1, visible: true, renderOrder: 5, role: 'name', playerSlot: 1,
+  },
+  // Name mold right
+  {
+    id: 'layer-9000-nome-2', name: '000 MOLDE DO NOME 2', kind: 'image',
+    left: 2027, top: 252, width: 523, height: 143,
+    opacity: 1, visible: true, renderOrder: 5, role: 'name', playerSlot: 2,
+  },
+  // Name text left (rendered on top of the name mold)
+  {
+    id: 'layer-9000-name-text-1', name: 'Nome 1', kind: 'text',
+    left: 107, top: 252, width: 523, height: 143,
+    opacity: 1, visible: true, renderOrder: 6, role: 'status-text', playerSlot: 1,
+    textDefault: 'CHARACTER',
+    textStyle: { fontSize: 36, fontFamily: 'GillSans-CondensedBold', color: { r: 255, g: 255, b: 255 }, justification: 'center' },
+  },
+  // Name text right
+  {
+    id: 'layer-9000-name-text-2', name: 'Nome 2', kind: 'text',
+    left: 2027, top: 252, width: 523, height: 143,
+    opacity: 1, visible: true, renderOrder: 6, role: 'status-text', playerSlot: 2,
+    textDefault: 'CHARACTER',
+    textStyle: { fontSize: 36, fontFamily: 'GillSans-CondensedBold', color: { r: 255, g: 255, b: 255 }, justification: 'center' },
+  },
+];
+
 // ─── GROUP 9001 — VS Screen (portrait pequeno) ─────────────────────────────
 
 const GROUP_9001_LAYERS: ManifestLayer[] = [
@@ -258,6 +304,15 @@ const GROUP_9001_LAYERS: ManifestLayer[] = [
 ];
 
 export const PORTRAIT_MANIFESTS: Record<string, PortraitManifest> = {
+  '9000': {
+    id: '9000',
+    label: 'Grupo 9000,0',
+    description: 'Banner / Character Select — 3840×476',
+    canvasWidth: 3840,
+    canvasHeight: 476,
+    storagePath: 'group-9000',
+    layers: GROUP_9000_0_LAYERS.sort((a, b) => a.renderOrder - b.renderOrder),
+  },
   '9001': {
     id: '9001',
     label: 'Grupo 9001',

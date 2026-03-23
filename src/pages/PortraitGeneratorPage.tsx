@@ -4,15 +4,13 @@ import { MugenLayout } from '@/components/MugenLayout';
 import { PortraitCompositor } from '@/components/PortraitCompositor';
 import { SffProcessor } from '@/components/SffProcessor';
 import { getManifest, PORTRAIT_MANIFESTS } from '@/lib/portraitManifest';
-import { cn } from '@/lib/utils';
-
-const AVAILABLE_GROUPS = Object.values(PORTRAIT_MANIFESTS);
 
 export default function PortraitGeneratorPage() {
   const [searchParams] = useSearchParams();
   const gameId = searchParams.get('game') ?? undefined;
-  const [activeGroupId, setActiveGroupId] = useState(AVAILABLE_GROUPS[0]?.id ?? '9001');
-  const manifest = getManifest(activeGroupId);
+
+  const manifest9000 = getManifest('9000');
+  const manifest9001 = getManifest('9001');
 
   return (
     <MugenLayout>
@@ -24,32 +22,25 @@ export default function PortraitGeneratorPage() {
           </p>
         </div>
 
-        {/* Group selector */}
-        {AVAILABLE_GROUPS.length > 1 && (
-          <div className="flex gap-2 mb-6">
-            {AVAILABLE_GROUPS.map(group => (
-              <button
-                key={group.id}
-                onClick={() => setActiveGroupId(group.id)}
-                className={cn(
-                  'px-4 py-2 rounded-lg text-sm font-medium transition-colors',
-                  activeGroupId === group.id
-                    ? 'bg-primary text-primary-foreground'
-                    : 'bg-muted/30 text-muted-foreground hover:bg-muted/50 border border-border',
-                )}
-              >
-                {group.label}
-              </button>
-            ))}
+        {/* === Grupo 9001 — VS Screen === */}
+        {manifest9001 && (
+          <div className="mb-10">
+            <h2 className="text-xl font-semibold text-foreground mb-4">
+              Portrait 9001 — VS Screen
+              <span className="text-sm font-normal text-muted-foreground ml-2">3840×1080</span>
+            </h2>
+            <PortraitCompositor manifest={manifest9001} initialGameId={gameId} />
           </div>
         )}
 
-        {/* Compositor */}
-        {manifest ? (
-          <PortraitCompositor manifest={manifest} initialGameId={gameId} />
-        ) : (
-          <div className="rounded-xl border border-border bg-card p-8 text-center text-muted-foreground">
-            Manifesto do grupo {activeGroupId} ainda não foi criado
+        {/* === Grupo 9000,0 — Banner / Character Select === */}
+        {manifest9000 && (
+          <div className="mb-10">
+            <h2 className="text-xl font-semibold text-foreground mb-4">
+              Portrait 9000,0 — Banner
+              <span className="text-sm font-normal text-muted-foreground ml-2">3840×476</span>
+            </h2>
+            <PortraitCompositor manifest={manifest9000} initialGameId={gameId} />
           </div>
         )}
 
