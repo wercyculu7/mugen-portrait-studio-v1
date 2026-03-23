@@ -1194,10 +1194,17 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    canvas.width = manifest.canvasWidth;
-    canvas.height = manifest.canvasHeight;
+    const pixelRatio = typeof window !== 'undefined'
+      ? Math.max(window.devicePixelRatio || 1, 1)
+      : 1;
+
+    canvas.width = Math.max(1, Math.round(manifest.canvasWidth * pixelRatio));
+    canvas.height = Math.max(1, Math.round(manifest.canvasHeight * pixelRatio));
     const ctx = canvas.getContext('2d', { willReadFrequently: false, colorSpace: 'srgb' });
     if (!ctx) return;
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.scale(pixelRatio, pixelRatio);
 
     const abilityTextArr = [
       texts['shared-ability-0'] || '',
@@ -1220,6 +1227,7 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
       abilityBarImgEl,
       sharedCharacterContentBounds,
       abilityTextArr,
+      pixelRatio,
     );
   }, [manifest, images, texts, difficulty, moldeMaskImg, characterAlignments, overlayMoldImg, abilityIconImgs, abilityBarImgEl, sharedCharacterContentBounds]);
 
@@ -1522,8 +1530,8 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
   }, [manifest.id, manifest.canvasWidth, manifest.canvasHeight, manifest.layers, images, texts, difficulty, moldeMaskImg, characterAlignments, overlayMoldImg, abilityIconImgs, sharedCharacterContentBounds]);
 
   const loadedImageCount = Object.keys(images).length;
-  const previewWidth = Math.max(manifest.canvasWidth * zoom, 1);
-  const previewHeight = Math.max(manifest.canvasHeight * zoom, 1);
+  const previewWidth = Math.max(Math.round(manifest.canvasWidth * zoom), 1);
+  const previewHeight = Math.max(Math.round(manifest.canvasHeight * zoom), 1);
   const activeAlignmentSlotHeight = primaryCharacterSlot ? (primaryCharacterSlot.soHeight ?? primaryCharacterSlot.height) : 1;
   const activeAlignmentClipPercent = alignmentPreview
     ? (alignmentPreview.localClipY / activeAlignmentSlotHeight) * 100
