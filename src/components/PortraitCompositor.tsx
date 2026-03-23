@@ -2470,6 +2470,30 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Confirmation dialog for deleting a game preset */}
+      <AlertDialog open={!!gameToDelete} onOpenChange={(open) => { if (!open) setGameToDelete(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Apagar jogo?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tem certeza que deseja apagar este jogo salvo? Essa ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (gameToDelete) deleteGamePreset(gameToDelete);
+                setGameToDelete(null);
+              }}
+            >
+              Apagar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
