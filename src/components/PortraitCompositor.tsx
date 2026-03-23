@@ -305,9 +305,9 @@ function getMoldeMaskImage(): Promise<HTMLImageElement> {
 
 function normalizeCharacterAlignment(value?: Partial<CharacterAlignment>): CharacterAlignment {
   return {
-    scale: typeof value?.scale === 'number' && Number.isFinite(value.scale) ? Math.max(0.5, Math.min(3, value.scale)) : 1,
-    offsetX: typeof value?.offsetX === 'number' && Number.isFinite(value.offsetX) ? value.offsetX : 0,
-    offsetY: typeof value?.offsetY === 'number' && Number.isFinite(value.offsetY) ? value.offsetY : 0,
+    scale: typeof value?.scale === 'number' && Number.isFinite(value.scale) ? Math.max(0.5, Math.min(3, value.scale)) : DEFAULT_CHARACTER_ALIGNMENT.scale,
+    offsetX: typeof value?.offsetX === 'number' && Number.isFinite(value.offsetX) ? value.offsetX : DEFAULT_CHARACTER_ALIGNMENT.offsetX,
+    offsetY: typeof value?.offsetY === 'number' && Number.isFinite(value.offsetY) ? value.offsetY : DEFAULT_CHARACTER_ALIGNMENT.offsetY,
   };
 }
 
