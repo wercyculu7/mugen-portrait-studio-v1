@@ -1530,8 +1530,8 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
   }, [manifest.id, manifest.canvasWidth, manifest.canvasHeight, manifest.layers, images, texts, difficulty, moldeMaskImg, characterAlignments, overlayMoldImg, abilityIconImgs, sharedCharacterContentBounds]);
 
   const loadedImageCount = Object.keys(images).length;
-  const previewWidth = Math.max(manifest.canvasWidth * zoom, 1);
-  const previewHeight = Math.max(manifest.canvasHeight * zoom, 1);
+  const previewWidth = Math.max(Math.round(manifest.canvasWidth * zoom), 1);
+  const previewHeight = Math.max(Math.round(manifest.canvasHeight * zoom), 1);
   const activeAlignmentSlotHeight = primaryCharacterSlot ? (primaryCharacterSlot.soHeight ?? primaryCharacterSlot.height) : 1;
   const activeAlignmentClipPercent = alignmentPreview
     ? (alignmentPreview.localClipY / activeAlignmentSlotHeight) * 100
