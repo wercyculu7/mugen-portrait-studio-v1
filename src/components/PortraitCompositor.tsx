@@ -518,6 +518,7 @@ function drawToCanvas(
   renderScale = 1,
 ) {
   ctx.clearRect(0, 0, w, h);
+  // Default: smoothing ON for UI elements (molde, text, icons)
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
