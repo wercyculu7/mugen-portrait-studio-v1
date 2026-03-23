@@ -1194,17 +1194,10 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const pixelRatio = typeof window !== 'undefined'
-      ? Math.max(window.devicePixelRatio || 1, 1)
-      : 1;
-
-    canvas.width = Math.max(1, Math.round(manifest.canvasWidth * pixelRatio));
-    canvas.height = Math.max(1, Math.round(manifest.canvasHeight * pixelRatio));
+    canvas.width = manifest.canvasWidth;
+    canvas.height = manifest.canvasHeight;
     const ctx = canvas.getContext('2d', { willReadFrequently: false, colorSpace: 'srgb' });
     if (!ctx) return;
-
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.scale(pixelRatio, pixelRatio);
 
     const abilityTextArr = [
       texts['shared-ability-0'] || '',
@@ -1227,7 +1220,6 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
       abilityBarImgEl,
       sharedCharacterContentBounds,
       abilityTextArr,
-      pixelRatio,
     );
   }, [manifest, images, texts, difficulty, moldeMaskImg, characterAlignments, overlayMoldImg, abilityIconImgs, abilityBarImgEl, sharedCharacterContentBounds]);
 
@@ -1480,15 +1472,19 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    // Export at native 1:1 resolution — NO supersampling, NO recompression, NO interpolation
+    // Supersampling: render at 2x and export at 2x (NO downscale) for maximum quality
+    const SUPERSAMPLE = 2;
+    const outW = manifest.canvasWidth * SUPERSAMPLE;
+    const outH = manifest.canvasHeight * SUPERSAMPLE;
+
     const outCanvas = document.createElement('canvas');
-    outCanvas.width = manifest.canvasWidth;
-    outCanvas.height = manifest.canvasHeight;
+    outCanvas.width = outW;
+    outCanvas.height = outH;
     const outCtx = outCanvas.getContext('2d', { colorSpace: 'srgb' });
     if (!outCtx) return;
 
-    // Nearest-neighbor: no smoothing/blur on any drawImage call
-    outCtx.imageSmoothingEnabled = false;
+    // Scale up so drawToCanvas paints at 2x
+    outCtx.scale(SUPERSAMPLE, SUPERSAMPLE);
 
     const exportAbilityTexts = [
       texts['shared-ability-0'] || '',
@@ -1510,10 +1506,10 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
       abilityBarImgEl,
       sharedCharacterContentBounds,
       exportAbilityTexts,
-      1, // scale = 1 (native resolution, no supersampling)
+      SUPERSAMPLE,
     );
 
-    // Lossless PNG export — no quality parameter needed (PNG is always lossless)
+    // Export the full 2x resolution PNG directly — NO downscale, lossless
     outCanvas.toBlob(blob => {
       if (!blob) {
         setError('Falha ao exportar');
@@ -1525,7 +1521,7 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
       a.download = `portrait-${manifest.id}-export.png`;
       a.click();
       URL.revokeObjectURL(url);
-      setStatus('PNG exportado em qualidade original (1:1 lossless)!');
+      setStatus(`PNG exportado em ${outW}×${outH}px (2× lossless)!`);
     }, 'image/png');
   }, [manifest.id, manifest.canvasWidth, manifest.canvasHeight, manifest.layers, images, texts, difficulty, moldeMaskImg, characterAlignments, overlayMoldImg, abilityIconImgs, sharedCharacterContentBounds]);
 
