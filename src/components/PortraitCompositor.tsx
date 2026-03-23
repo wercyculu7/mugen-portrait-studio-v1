@@ -960,6 +960,7 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
   const [gamePresets, setGamePresets] = useState<GamePreset[]>(() => loadGamePresets());
   const [activeGameId, setActiveGameId] = useState<string | null>(initialGameId ?? null);
   const [gameNameInput, setGameNameInput] = useState('');
+  const [gameToDelete, setGameToDelete] = useState<string | null>(null);
   
 
   useEffect(() => {
