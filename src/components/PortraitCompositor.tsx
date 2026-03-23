@@ -590,8 +590,8 @@ function drawToCanvas(
           continue;
         }
 
-        offCtx.imageSmoothingEnabled = true;
-        offCtx.imageSmoothingQuality = 'high';
+        // NEAREST NEIGHBOR for character art — preserve original pixel fidelity
+        offCtx.imageSmoothingEnabled = false;
         offCtx.scale(offscreenScale, offscreenScale);
         offCtx.clearRect(0, 0, offscreenWidth, offscreenHeight);
         offCtx.save();
