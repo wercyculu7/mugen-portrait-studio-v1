@@ -1676,9 +1676,9 @@ export function PortraitCompositor({ manifest, className, initialGameId }: Portr
 
               {/* Save as game preset */}
               {sharedLogoImage && (
-                <div className="flex items-end gap-2">
+                <div className="flex items-end gap-3">
                   <div className="space-y-1">
-                    <label className="text-[10px] text-muted-foreground font-medium">Nome do jogo</label>
+                    <label className="text-[10px] text-muted-foreground font-medium mr-1">Nome do jogo</label>
                     <input
                       type="text"
                       value={gameNameInput}
