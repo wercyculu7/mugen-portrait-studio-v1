@@ -1,5 +1,7 @@
 export type DocumentationFile = { name: string; content: string };
 
+// v5.0 - 2026-03-24 - FORCE REDEPLOY
+
 type Candidate = {
   value: string;
   score: number;
@@ -9,20 +11,12 @@ type Candidate = {
 const DISPLAY_NAME_BLOCKLIST = [
   "fighter factory",
   "created in fighter factory ultimate",
-  "crivon hero",
-  "crivonmugen",
   "personagem original",
   "mugenicos",
   "mgbr",
   "virtualltek",
-  "scaner ex",
-  "scaner-ex",
   "read this file",
   "leia este arquivo",
-  "author",
-  "version",
-  "mugenversion",
-  "data de lancamento",
 ];
 
 const ALIAS_BLOCKLIST = [
@@ -33,10 +27,6 @@ const ALIAS_BLOCKLIST = [
   "virtualltek",
   "read this file",
   "leia este arquivo",
-  "author",
-  "version",
-  "mugenversion",
-  "data de lancamento",
 ];
 
 function normalizeForCompare(value: string) {
