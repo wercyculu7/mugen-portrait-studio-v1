@@ -47,14 +47,13 @@ export default function PortraitGeneratorPage() {
           </div>
 
           <Button
-              variant="outline"
-              onClick={handleClearCharacter}
-              className="gap-2"
-            >
-              <Trash2 className="w-4 h-4" />
-              Limpar Personagem
-            </Button>
-          </div>
+            variant="outline"
+            onClick={handleClearCharacter}
+            className="gap-2"
+          >
+            <Trash2 className="w-4 h-4" />
+            Limpar Personagem
+          </Button>
         </div>
 
         {/* === Grupo 9001 — VS Screen === */}
