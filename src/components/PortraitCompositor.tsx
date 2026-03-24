@@ -928,6 +928,7 @@ interface PortraitCompositorProps {
   onCharacterImageChange?: (img: HTMLImageElement | null) => void;
   /** Called when any text field changes */
   onTextsChange?: (texts: Record<string, string>) => void;
+  bulkLocalFiles?: File[];
 }
 
 const EMPTY_FILES: File[] = [];
