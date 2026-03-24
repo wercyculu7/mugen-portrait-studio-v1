@@ -17,12 +17,16 @@ export interface MovelistDebugInfo {
   extractedSections: string[];
   fallbackReason: string;
   fallbackUsed: 'none' | 'cmd' | 'empty';
+  descriptionSource: 'local' | 'internet' | 'none';
+  descriptionDetails: string; // e.g. "Encontrado em readme.txt, seção 'Enredo'" or "Buscado via IA: Street Fighter"
 }
 
 export interface MovelistResult {
   movelistDat: string;
   confidence: number;
   debug: MovelistDebugInfo;
+  /** If description was not found locally, this flag tells the caller to search the internet */
+  needsInternetDescription?: boolean;
 }
 
 // ==================== COMMAND CONVERSION ====================
@@ -235,7 +239,7 @@ function extractAuthor(docs: CharacterDocumentationFile[], defAuthor: string): s
   return defAuthor || '';
 }
 
-function extractDescription(docs: CharacterDocumentationFile[]): string {
+function extractDescription(docs: CharacterDocumentationFile[]): { text: string; sourceFile: string } {
   for (const doc of docs) {
     const lines = doc.content.replace(/\r/g, '').split('\n');
     let inEnredo = false;
@@ -251,7 +255,6 @@ function extractDescription(docs: CharacterDocumentationFile[]): string {
       if (inEnredo) {
         if (/^\.{3,}$/.test(t) || /^-{3,}$/.test(t) || /^={3,}$/.test(t)) break;
         if (/^já\s*concluído/i.test(t) || /^obrigado/i.test(t) || /^©/i.test(t)) break;
-        // Allow empty lines within description (paragraph breaks)
         if (!t) {
           descLines.push('');
           continue;
@@ -260,11 +263,11 @@ function extractDescription(docs: CharacterDocumentationFile[]): string {
       }
     }
     if (descLines.length > 0) {
-      // Return FULL description, no truncation
-      return descLines.join('\n').trim();
+      const fileName = doc.name.split('/').pop() || doc.name;
+      return { text: descLines.join('\n').trim(), sourceFile: fileName };
     }
   }
-  return '';
+  return { text: '', sourceFile: '' };
 }
 
 // ==================== MAIN: COPY EVERYTHING, CONVERT COMMANDS ====================
@@ -363,10 +366,14 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
   }));
 
   const author = extractAuthor(allDocs, charData.def?.author || '');
-  const description = extractDescription(txtDocs);
+  const descResult = extractDescription(txtDocs);
   const header = knownAs ? `${displayName} (${knownAs})` : displayName;
 
-  // Process all docs — just copy everything with command conversion
+  const descSource: 'local' | 'none' = descResult.text ? 'local' : 'none';
+  const descDetails = descResult.text
+    ? `Encontrado em ${descResult.sourceFile}, seção Enredo/História`
+    : 'Nenhuma descrição encontrada nos arquivos locais';
+
   let allOutputLines: string[] = [];
   let totalMoves = 0;
   let allSections: string[] = [];
@@ -381,15 +388,13 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
   }
 
   if (allOutputLines.length > 0) {
-    // Build final output
     let output = `<#f0f000>:${header}:</>\n\n`;
     if (author) output += `Autor: ${author}\n\n`;
-    if (description) {
+    if (descResult.text) {
       output += `<#f0f000>:Descrição:</>\n\n`;
-      output += `${description}\n\n`;
+      output += `${descResult.text}\n\n`;
     }
 
-    // Clean up consecutive empty lines
     const cleaned: string[] = [];
     let lastEmpty = false;
     for (const line of allOutputLines) {
@@ -408,19 +413,21 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
     return {
       movelistDat: output,
       confidence: 90,
+      needsInternetDescription: !descResult.text,
       debug: {
         txtFilesRead,
         extractedMovesCount: totalMoves,
         extractedSections: [...new Set(allSections)],
         fallbackReason: '',
         fallbackUsed: 'none',
+        descriptionSource: descSource,
+        descriptionDetails: descDetails,
       },
     };
   }
 
-  // Fallback to .cmd — only real moves (with directional inputs), exclude AI and basic commands
+  // Fallback to .cmd
   if (charData.cmd?.commands && charData.cmd.commands.length > 0) {
-    // Filter: exclude AI commands, basic single-button commands, and system commands
     const EXCLUDED_NAMES = new Set([
       'a','b','c','x','y','z','s','start',
       'holdfwd','holdback','holdup','holddown',
@@ -438,9 +445,8 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
       if (AI_NAME_RE.test(cmd.name.trim())) return false;
       if (EXCLUDED_NAMES.has(nameLower)) return false;
       if (SYSTEM_NAME_RE.test(cmd.name.trim())) return false;
-      // Parse command tokens — must have at least one button (a-z) paired with a directional
-      const cleaned = cmd.command.replace(/[~$/]/g, '');
-      const parts = cleaned.split(/[,+]/).map(p => p.trim().toLowerCase()).filter(Boolean);
+      const cleanedCmd = cmd.command.replace(/[~$/]/g, '');
+      const parts = cleanedCmd.split(/[,+]/).map(p => p.trim().toLowerCase()).filter(Boolean);
       const hasButton = parts.some(p => BUTTONS.has(p));
       const hasDir = parts.some(p => ['u','d','f','b','uf','ub','df','db'].includes(p));
       return hasButton && hasDir;
@@ -448,6 +454,7 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
 
     if (realMoves.length > 0) {
       let output = `<#f0f000>:${header}:</>\n\n`;
+      if (author) output += `Autor: ${author}\n\n`;
       output += `<#f0f000>:COMANDOS (do .cmd):</>\n`;
       for (const cmd of realMoves) {
         output += ` ${convertCommand(cmd.command)}    ${cmd.name}\n`;
@@ -457,6 +464,7 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
       return {
         movelistDat: output,
         confidence: 50,
+        needsInternetDescription: true,
         debug: {
           txtFilesRead,
           extractedMovesCount: realMoves.length,
@@ -465,6 +473,8 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
             ? 'Nenhum arquivo .txt encontrado no ZIP.'
             : 'Nenhuma seção de golpes reconhecida nos .txt.',
           fallbackUsed: 'cmd',
+          descriptionSource: 'none',
+          descriptionDetails: 'Nenhuma descrição local. Busca na internet será tentada.',
         },
       };
     }
@@ -473,12 +483,40 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
   return {
     movelistDat: `<#f0f000>:${header}:</>\n\nNenhum golpe encontrado.\n\n- End of Commands -\n`,
     confidence: 0,
+    needsInternetDescription: true,
     debug: {
       txtFilesRead,
       extractedMovesCount: 0,
       extractedSections: [],
       fallbackReason: 'Sem .txt e sem .cmd.',
       fallbackUsed: 'empty',
+      descriptionSource: 'none',
+      descriptionDetails: 'Nenhuma descrição encontrada.',
+    },
+  };
+}
+
+/**
+ * Inject an internet-sourced description into an existing movelist result.
+ */
+export function injectInternetDescription(result: MovelistResult, description: string, source: string): MovelistResult {
+  const lines = result.movelistDat.split('\n');
+  let insertIdx = 2;
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].startsWith('Autor:')) { insertIdx = i + 2; break; }
+  }
+
+  const descBlock = `<#f0f000>:Descrição (via internet):</>\n\n${description}\n`;
+  lines.splice(insertIdx, 0, descBlock);
+
+  return {
+    ...result,
+    movelistDat: lines.join('\n'),
+    needsInternetDescription: false,
+    debug: {
+      ...result.debug,
+      descriptionSource: 'internet',
+      descriptionDetails: `Buscado via IA. Fonte: ${source}`,
     },
   };
 }

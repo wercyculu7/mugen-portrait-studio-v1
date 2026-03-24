@@ -17,7 +17,7 @@ import type { MovelistResult } from '@/components/MovelistPanel';
 import type { DifficultyResult } from '@/components/DifficultyPanel';
 import { normalizeClassifyResult, normalizeRenameResult } from '@/lib/aiReasoning';
 import { extractCharacterIdentity } from '@/lib/characterIdentity';
-import { extractMovelist } from '@/lib/movelistExtractor';
+import { extractMovelist, injectInternetDescription } from '@/lib/movelistExtractor';
 
 interface RenameResult {
   displayName: string;
@@ -345,12 +345,67 @@ export function StagingProvider({ children }: { children: ReactNode }) {
         ));
         setAIResult(char.id, 'isRenaming', false);
 
-        // AUTO-RUN movelist extraction (100% local)
+        // AUTO-RUN movelist extraction (100% local first)
         try {
           const movelistName = renameResult.displayName || char.parsedData.def?.displayname || char.parsedData.def?.name || char.originalFolderName;
-          const movelistResultData = extractMovelist(char.parsedData, movelistName, renameResult.knownAs || '');
+          let movelistResultData = extractMovelist(char.parsedData, movelistName, renameResult.knownAs || '');
           setAIResult(char.id, 'movelist', movelistResultData);
-          addAILog(char.id, 'movelist-auto-local', { displayName: movelistName, method: 'LOCAL deterministic' }, movelistResultData);
+          addAILog(char.id, 'movelist-auto-local', {
+            displayName: movelistName,
+            method: 'LOCAL deterministic',
+            descriptionSource: movelistResultData.debug.descriptionSource,
+            descriptionDetails: movelistResultData.debug.descriptionDetails,
+            fallbackUsed: movelistResultData.debug.fallbackUsed,
+            fallbackReason: movelistResultData.debug.fallbackReason,
+          }, movelistResultData);
+
+          // If no description found locally, search the internet
+          if (movelistResultData.needsInternetDescription) {
+            addAILog(char.id, 'description-internet-search', {
+              characterName: movelistName,
+              franchise: renameResult.franchise || '',
+              reason: 'Nenhuma descrição encontrada nos arquivos locais',
+            }, { status: 'searching...' });
+
+            try {
+              const { data: descData, error: descError } = await supabase.functions.invoke('search-character-description', {
+                body: {
+                  characterName: movelistName,
+                  franchise: renameResult.franchise || '',
+                  author: char.parsedData.def?.author || '',
+                },
+              });
+
+              if (!descError && descData?.found && descData?.description) {
+                movelistResultData = injectInternetDescription(movelistResultData, descData.description, descData.source || 'internet');
+                setAIResult(char.id, 'movelist', movelistResultData);
+                addAILog(char.id, 'description-internet-found', {
+                  characterName: movelistName,
+                  source: descData.source,
+                }, {
+                  found: true,
+                  descriptionPreview: descData.description.slice(0, 200),
+                  descriptionSource: 'internet',
+                  descriptionDetails: `Fonte: ${descData.source}`,
+                });
+              } else {
+                addAILog(char.id, 'description-internet-notfound', {
+                  characterName: movelistName,
+                  error: descError?.message || descData?.error || 'Não encontrado',
+                }, {
+                  found: false,
+                  descriptionSource: 'none',
+                  descriptionDetails: 'IA não encontrou descrição na internet. Sem descrição.',
+                });
+              }
+            } catch (descErr) {
+              console.error(`Busca de descrição falhou para ${movelistName}:`, descErr);
+              addAILog(char.id, 'description-internet-error', {
+                characterName: movelistName,
+                error: String(descErr),
+              }, { found: false, error: String(descErr) });
+            }
+          }
         } catch (moveErr) {
           console.error(`Movelist falhou para ${char.originalFolderName}:`, moveErr);
         }
