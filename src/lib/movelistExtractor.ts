@@ -595,11 +595,14 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
     let output = `<#f0f000>:${header}:</>\n\n`;
     if (author) output += `Autor: ${author}\n\n`;
     if (descResult.text && !descriptionNeedsEnglish) {
-      output += `<#f0f000>:Descrição:</>\n\n`;
-      output += `${descResult.text}\n\n`;
+      // Local description goes at the end, before "End of Commands"
     }
     output += STANDARD_CONTROLS + '\n\n';
     output += convertedContent + '\n\n';
+    if (descResult.text && !descriptionNeedsEnglish) {
+      output += `<#f0f000>:Description / Story:</>\n\n`;
+      output += `${descResult.text}\n\n`;
+    }
     if (!output.includes('- End of Commands -')) {
       output += '- End of Commands -\n';
     }
