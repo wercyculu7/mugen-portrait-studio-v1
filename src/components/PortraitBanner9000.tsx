@@ -3,65 +3,71 @@ import { Download, Loader2, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-// Direct imports — no storage loading needed
+// Direct imports — all assets from the PSD
 import moldeDoNomePng from '@/assets/9000/molde_do_nome.png';
 import ret1TopoPng from '@/assets/9000/retangulo_1_topo.png';
 import ret2LateralPng from '@/assets/9000/retangulo_2_lateral.png';
 import ret2Lateral2Png from '@/assets/9000/retangulo_2_lateral_2.png';
 import ret3ImagemPng from '@/assets/9000/retangulo_3_imagem.png';
 import ret3Imagem2Png from '@/assets/9000/retangulo_3_imagem_2.png';
+import portraitSlotPng from '@/assets/9000/portrait_slot.png';
 
 const CANVAS_W = 3840;
 const CANVAS_H = 476;
-const CHAR_BOX = 750;
 
-// PSD-based positions (confirmed from extraction)
-const MOLDE_PRETO = { x: 0, y: 0, w: 3840, h: 210 };
-const MOLDE_NOME_1 = { x: 107, y: 252, w: 523, h: 143 };
-const MOLDE_NOME_2 = { x: 2027, y: 252, w: 523, h: 143 };
-
-// Guide rectangles — positions estimated from layout context
-// retangulo_1_topo (1920×2): thin horizontal line at top
-const RET_1_TOPO = { x: 0, y: 0, w: 1920, h: 2 };
-// retangulo_2_lateral (6×229): left side vertical guide
-const RET_2_LATERAL = { x: 0, y: 0, w: 6, h: 229 };
-// retangulo_2_lateral_2 (6×229): right side vertical guide
-const RET_2_LATERAL_2 = { x: 1914, y: 0, w: 6, h: 229 };
-// retangulo_3_imagem (7×206): left character area edge marker
-const RET_3_IMAGEM = { x: 100, y: 2, w: 7, h: 206 };
-// retangulo_3_imagem_2 (7×206): right character area edge marker
-const RET_3_IMAGEM_2 = { x: 2020, y: 2, w: 7, h: 206 };
-
-// Character box positions (derived from guide rectangles)
-const CHAR_BOXES = [
-  { x: 107, y: 0, mirror: false },   // Player 1 (left, aligned with name mold)
-  { x: 2027, y: 0, mirror: true },   // Player 2 (right, mirrored)
-];
-
-interface AssetEntry {
+/**
+ * All layers positioned exactly per PSD extraction.
+ * Layers with pos (0,0) and 0×0 from PSD extractor are placed at (0,0)
+ * using their actual pixel dimensions.
+ * renderOrder: lower = drawn first (behind).
+ */
+interface LayerDef {
+  id: string;
   src: string;
-  pos: { x: number; y: number; w: number; h: number };
+  x: number;
+  y: number;
+  w: number;
+  h: number;
   order: number;
+  mirror?: boolean;
 }
 
-// All assets in render order
-const LAYER_ASSETS: AssetEntry[] = [
-  // Guide rectangles (behind everything, temporary)
-  { src: ret3ImagemPng,   pos: RET_3_IMAGEM,    order: 0 },
-  { src: ret3Imagem2Png,  pos: RET_3_IMAGEM_2,  order: 0 },
-  { src: ret1TopoPng,     pos: RET_1_TOPO,       order: 0 },
-  { src: ret2LateralPng,  pos: RET_2_LATERAL,    order: 0 },
-  { src: ret2Lateral2Png, pos: RET_2_LATERAL_2,  order: 0 },
-  // Name molds (same PNG, two positions)
-  { src: moldeDoNomePng,  pos: MOLDE_NOME_1,     order: 5 },
-  { src: moldeDoNomePng,  pos: MOLDE_NOME_2,     order: 5 },
+// PSD layer order (bottom to top in Photoshop = first drawn):
+// 1. molde rosa          (0, 0)  3840×285  — MISSING PNG (user needs to upload)
+// 2. molde preto         (0, 0)  3840×210  — MISSING PNG (user needs to upload)
+// 3. 000 MOLDE DO NOME   (107, 252)  523×143
+// 4. 000 MOLDE DO NOME   (2027, 252)  523×143
+// 5. Retângulo 3 imagem  (0, 0)  7×206
+// 6. Retângulo 3 imagem 2(0, 0)  7×206
+// 7. Retângulo 1 topo    (0, 0)  1920×2
+// 8. Retângulo 2 lateral (0, 0)  6×229
+// 9. Retângulo 2 lateral 2 (0, 0) 6×229
+
+// Portrait slots (206×206) — user-created guides for where portraits go
+// Positioned at (0, 0) for now — user will confirm exact positions
+
+const ALL_LAYERS: LayerDef[] = [
+  // Name molds (from PSD with confirmed positions)
+  { id: 'nome-1',      src: moldeDoNomePng,  x: 107,  y: 252, w: 523, h: 143, order: 3 },
+  { id: 'nome-2',      src: moldeDoNomePng,  x: 2027, y: 252, w: 523, h: 143, order: 3 },
+
+  // Portrait slots (206×206) — guide squares
+  { id: 'portrait-1',  src: portraitSlotPng,  x: 0, y: 0, w: 206, h: 206, order: 2 },
+  { id: 'portrait-2',  src: portraitSlotPng,  x: 1920, y: 0, w: 206, h: 206, order: 2 },
+
+  // Guide rectangles (all at PSD position 0,0, drawn at original pixel size)
+  { id: 'ret3-img',    src: ret3ImagemPng,   x: 0, y: 0, w: 7, h: 206, order: 4 },
+  { id: 'ret3-img2',   src: ret3Imagem2Png,  x: 0, y: 0, w: 7, h: 206, order: 4 },
+  { id: 'ret1-topo',   src: ret1TopoPng,     x: 0, y: 0, w: 1920, h: 2, order: 5 },
+  { id: 'ret2-lat',    src: ret2LateralPng,  x: 0, y: 0, w: 6, h: 229, order: 5 },
+  { id: 'ret2-lat2',   src: ret2Lateral2Png, x: 0, y: 0, w: 6, h: 229, order: 5 },
 ];
 
 function loadImg(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`Failed to load ${src}`));
+    img.onerror = () => reject(new Error(`Failed: ${src}`));
     img.src = src;
   });
 }
@@ -80,25 +86,25 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
   const [zoom, setZoom] = useState(0.35);
   const [autoFit, setAutoFit] = useState(0.35);
   const [isPanning, setIsPanning] = useState(false);
-  const [loadedAssets, setLoadedAssets] = useState<{ img: HTMLImageElement; entry: AssetEntry }[]>([]);
+  const [loadedLayers, setLoadedLayers] = useState<{ img: HTMLImageElement; def: LayerDef }[]>([]);
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState('Carregando assets...');
 
-  // Load all embedded assets on mount
+  // Load all assets
   useEffect(() => {
     let cancelled = false;
     async function load() {
       setLoading(true);
       try {
         const results = await Promise.all(
-          LAYER_ASSETS.map(async (entry) => {
-            const img = await loadImg(entry.src);
-            return { img, entry };
+          ALL_LAYERS.map(async (def) => {
+            const img = await loadImg(def.src);
+            return { img, def };
           }),
         );
         if (!cancelled) {
-          setLoadedAssets(results.sort((a, b) => a.entry.order - b.entry.order));
-          setStatus(`Pronto · ${CANVAS_W}×${CANVAS_H}px`);
+          setLoadedLayers(results.sort((a, b) => a.def.order - b.def.order));
+          setStatus(`Pronto · ${CANVAS_W}×${CANVAS_H}px · Faltam: molde_preto.png e molde_rosa.png`);
         }
       } catch {
         if (!cancelled) setStatus('Erro ao carregar assets');
@@ -126,7 +132,7 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
     return () => ro.disconnect();
   }, []);
 
-  // Draw canvas
+  // Draw
   const render = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -136,50 +142,34 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
     if (!ctx) return;
 
     ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
+    ctx.imageSmoothingEnabled = false; // pixel-perfect, no smoothing
 
-    // 1. Draw molde preto (solid black bar)
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(MOLDE_PRETO.x, MOLDE_PRETO.y, MOLDE_PRETO.w, MOLDE_PRETO.h);
-
-    // 2. Draw character in 750×750 boxes (on top of molde preto)
-    if (characterImage) {
-      for (const box of CHAR_BOXES) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(box.x, box.y, CHAR_BOX, Math.min(CHAR_BOX, CANVAS_H));
-        ctx.clip();
-
-        if (box.mirror) {
-          ctx.translate(box.x + CHAR_BOX, box.y);
-          ctx.scale(-1, 1);
-        } else {
-          ctx.translate(box.x, box.y);
-        }
-
-        // Scale to fit width, align to top (original quality)
-        const scale = CHAR_BOX / characterImage.naturalWidth;
-        const drawW = CHAR_BOX;
-        const drawH = characterImage.naturalHeight * scale;
-        ctx.drawImage(characterImage, 0, 0, drawW, drawH);
-        ctx.restore();
+    // Draw all layers in order (no scaling — original pixel size at PSD positions)
+    for (const { img, def } of loadedLayers) {
+      ctx.save();
+      if (def.mirror) {
+        ctx.translate(def.x + def.w, def.y);
+        ctx.scale(-1, 1);
+        ctx.drawImage(img, 0, 0);
+      } else {
+        ctx.drawImage(img, def.x, def.y);
       }
+      ctx.restore();
     }
 
-    // 3. Draw all loaded asset layers (guides, name molds)
-    for (const { img, entry } of loadedAssets) {
-      ctx.drawImage(img, entry.pos.x, entry.pos.y, entry.pos.w, entry.pos.h);
-    }
-
-    // 4. Draw name text (on top of name molds)
+    // Draw name text on top of name molds
     if (characterName) {
       ctx.save();
+      ctx.imageSmoothingEnabled = true;
       ctx.font = '48px "GillSans-CondensedBold", Arial, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
 
-      const nameSlots = [MOLDE_NOME_1, MOLDE_NOME_2];
+      const nameSlots = [
+        { x: 107, y: 252, w: 523, h: 143 },
+        { x: 2027, y: 252, w: 523, h: 143 },
+      ];
+
       for (let i = 0; i < nameSlots.length; i++) {
         const pos = nameSlots[i];
         const cx = pos.x + pos.w / 2;
@@ -191,27 +181,29 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
           ctx.scale(-1, 1);
           ctx.translate(-cx, -cy);
         }
-
-        // Stroke outline
         ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
         ctx.lineWidth = 5;
         ctx.lineJoin = 'round';
         ctx.strokeText(characterName, cx, cy);
-
-        // Fill
         ctx.fillStyle = '#ffffff';
         ctx.fillText(characterName, cx, cy);
         ctx.restore();
       }
       ctx.restore();
     }
-  }, [loadedAssets, characterImage, characterName]);
 
-  useEffect(() => {
-    render();
-  }, [render]);
+    // Placeholder labels for missing layers
+    ctx.save();
+    ctx.font = '24px Arial';
+    ctx.fillStyle = 'rgba(255, 0, 0, 0.5)';
+    ctx.textAlign = 'center';
+    ctx.fillText('⚠ FALTA: molde_preto.png (3840×210)', CANVAS_W / 2, 105);
+    ctx.fillText('⚠ FALTA: molde_rosa.png (3840×285) — vai por cima de tudo', CANVAS_W / 2, 430);
+    ctx.restore();
+  }, [loadedLayers, characterName]);
 
-  // Zoom controls
+  useEffect(() => { render(); }, [render]);
+
   const applyZoom = useCallback((next: number) => {
     const viewport = containerRef.current;
     const clamped = Math.max(0.05, Math.min(3, next));
@@ -225,7 +217,6 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
     });
   }, [zoom]);
 
-  // Panning
   const handlePointerDown = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.button !== 0) return;
     const v = containerRef.current;
@@ -257,7 +248,6 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
     applyZoom(zoom + (e.deltaY < 0 ? 0.1 : -0.1));
   }, [applyZoom, zoom]);
 
-  // Export (2× supersampling, lossless)
   const handleExport = useCallback(() => {
     const SUPERSAMPLE = 2;
     const out = document.createElement('canvas');
@@ -265,65 +255,17 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
     out.height = CANVAS_H * SUPERSAMPLE;
     const ctx = out.getContext('2d', { colorSpace: 'srgb' });
     if (!ctx) return;
-
     ctx.scale(SUPERSAMPLE, SUPERSAMPLE);
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
+    ctx.imageSmoothingEnabled = false;
 
-    // Molde preto
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(MOLDE_PRETO.x, MOLDE_PRETO.y, MOLDE_PRETO.w, MOLDE_PRETO.h);
-
-    // Characters
-    if (characterImage) {
-      for (const box of CHAR_BOXES) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(box.x, box.y, CHAR_BOX, Math.min(CHAR_BOX, CANVAS_H));
-        ctx.clip();
-        if (box.mirror) {
-          ctx.translate(box.x + CHAR_BOX, box.y);
-          ctx.scale(-1, 1);
-        } else {
-          ctx.translate(box.x, box.y);
-        }
-        const scale = CHAR_BOX / characterImage.naturalWidth;
-        ctx.drawImage(characterImage, 0, 0, CHAR_BOX, characterImage.naturalHeight * scale);
-        ctx.restore();
-      }
-    }
-
-    // Layer assets (skip guide rectangles in export — order 0)
-    for (const { img, entry } of loadedAssets) {
-      if (entry.order > 0) {
-        ctx.drawImage(img, entry.pos.x, entry.pos.y, entry.pos.w, entry.pos.h);
-      }
-    }
-
-    // Name text
-    if (characterName) {
+    for (const { img, def } of loadedLayers) {
       ctx.save();
-      ctx.font = '48px "GillSans-CondensedBold", Arial, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      const nameSlots = [MOLDE_NOME_1, MOLDE_NOME_2];
-      for (let i = 0; i < nameSlots.length; i++) {
-        const pos = nameSlots[i];
-        const cx = pos.x + pos.w / 2;
-        const cy = pos.y + pos.h / 2;
-        ctx.save();
-        if (i === 1) {
-          ctx.translate(cx, cy);
-          ctx.scale(-1, 1);
-          ctx.translate(-cx, -cy);
-        }
-        ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
-        ctx.lineWidth = 5;
-        ctx.lineJoin = 'round';
-        ctx.strokeText(characterName, cx, cy);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(characterName, cx, cy);
-        ctx.restore();
+      if (def.mirror) {
+        ctx.translate(def.x + def.w, def.y);
+        ctx.scale(-1, 1);
+        ctx.drawImage(img, 0, 0);
+      } else {
+        ctx.drawImage(img, def.x, def.y);
       }
       ctx.restore();
     }
@@ -338,7 +280,7 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
       URL.revokeObjectURL(url);
       setStatus(`PNG exportado em ${out.width}×${out.height}px (2× lossless)!`);
     }, 'image/png');
-  }, [loadedAssets, characterImage, characterName]);
+  }, [loadedLayers]);
 
   const previewW = Math.max(Math.round(CANVAS_W * zoom), 1);
   const previewH = Math.max(Math.round(CANVAS_H * zoom), 1);
@@ -363,17 +305,11 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
         </div>
       </div>
 
-      {!characterImage && (
-        <div className="flex items-center gap-2 text-muted-foreground bg-muted/20 rounded-lg p-2.5 text-xs">
-          ⬆ Suba um personagem no compositor 9001 acima — ele aparecerá aqui automaticamente.
-        </div>
-      )}
-
       <div className="rounded-xl border border-border bg-card overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-muted/30">
           <div>
             <h3 className="text-sm font-semibold text-foreground">Preview — Grupo 9000,0</h3>
-            <p className="text-[11px] text-muted-foreground">Arraste para navegar · Ctrl/⌘ + scroll para zoom</p>
+            <p className="text-[11px] text-muted-foreground">Todas as camadas nas posições do PSD · Ctrl/⌘ + scroll para zoom</p>
           </div>
           <div className="flex items-center gap-1">
             <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => applyZoom(zoom - 0.1)}>
