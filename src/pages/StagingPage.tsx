@@ -243,6 +243,9 @@ function StagingPageContent() {
                                   </div>
                                   <div className="text-xs text-muted-foreground">
                                     {char.displayName}
+                                    {char.knownAs && (
+                                      <span className="ml-1.5 italic text-primary/70">"{char.knownAs}"</span>
+                                    )}
                                     {char.originalFolderName !== char.finalName && (
                                       <span className="ml-2 line-through">{char.originalFolderName}</span>
                                     )}
