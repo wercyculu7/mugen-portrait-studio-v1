@@ -150,6 +150,52 @@ export function MovelistPanel({ charData, movelistResult, onGenerated, displayNa
             </Card>
           )}
 
+          {movelistResult.webSearchDebug && (
+            <Card className="space-y-3 border-border bg-muted/20 p-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Globe className="h-4 w-4 text-primary" />
+                  <p className="text-sm font-semibold text-foreground">Debug da busca web (Perplexity + OpenAI)</p>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Perplexity: {movelistResult.webSearchDebug.perplexityUsed ? '✅ Usado' : '❌ Não usado'}
+                  {movelistResult.webSearchDebug.perplexityError && ` · Erro: ${movelistResult.webSearchDebug.perplexityError}`}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Conteúdo web: {movelistResult.webSearchDebug.webContentLength} chars · Citações: {movelistResult.webSearchDebug.webCitationsCount}
+                </p>
+              </div>
+
+              {movelistResult.webSearchDebug.documentUrlsSent && movelistResult.webSearchDebug.documentUrlsSent.length > 0 && (
+                <details className="rounded-md border border-border bg-card p-3">
+                  <summary className="cursor-pointer text-xs font-medium text-foreground">
+                    <Link2 className="mr-1 inline h-3 w-3" />
+                    URLs dos arquivos enviadas ({movelistResult.webSearchDebug.documentUrlsSent.length})
+                  </summary>
+                  <ul className="mt-2 space-y-0.5">
+                    {movelistResult.webSearchDebug.documentUrlsSent.map((url, i) => (
+                      <li key={i} className="text-[10px] text-muted-foreground break-all">{url}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+
+              {movelistResult.webSearchDebug.webCitations && movelistResult.webSearchDebug.webCitations.length > 0 && (
+                <details className="rounded-md border border-border bg-card p-3">
+                  <summary className="cursor-pointer text-xs font-medium text-foreground">
+                    <Globe className="mr-1 inline h-3 w-3" />
+                    Citações web encontradas ({movelistResult.webSearchDebug.webCitations.length})
+                  </summary>
+                  <ul className="mt-2 space-y-0.5">
+                    {movelistResult.webSearchDebug.webCitations.map((url, i) => (
+                      <li key={i} className="text-[10px] text-muted-foreground break-all">{url}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </Card>
+          )}
+
           <Card className="overflow-hidden border-border bg-card p-0">
             <div className="max-h-[62vh] overflow-auto">
               <pre className="min-w-max whitespace-pre p-4 font-mono text-xs leading-relaxed text-foreground">
