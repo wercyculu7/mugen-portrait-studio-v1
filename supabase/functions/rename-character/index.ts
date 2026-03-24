@@ -1,4 +1,4 @@
-// v4.0 - 2026-03-24 - Nome local primeiro, web só para complementar o knownAs
+// v5.0 - 2026-03-24 - FORCE REDEPLOY - Nome determinístico local, knownAs obrigatório
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { extractCharacterIdentityLocally, sanitizeText } from "../_shared/mugenExtraction.ts";
 
@@ -64,6 +64,8 @@ serve(async (req) => {
   try {
     const { name, displayname, author, folderName, comments, moveNames, documentationFiles } = await req.json();
 
+    console.log("[rename-character v5.0] INPUT:", JSON.stringify({ name, displayname, author, folderName }));
+
     const local = extractCharacterIdentityLocally({
       name,
       displayname,
@@ -73,6 +75,11 @@ serve(async (req) => {
       moveNames,
       documentationFiles,
     });
+
+    console.log("[rename-character v5.0] LOCAL:", JSON.stringify({
+      displayName: local.displayName, knownAs: local.knownAs, slug: local.slug,
+      needsWebKnownAs: local.needsWebKnownAs, fallback: local.generatedKnownAsFallback,
+    }));
 
     let webKnownAs = "";
     let webFranchise = "";
@@ -92,6 +99,7 @@ serve(async (req) => {
     }
 
     const knownAs = local.knownAs || webKnownAs || local.generatedKnownAsFallback;
+    console.log("[rename-character v5.0] FINAL:", JSON.stringify({ displayName: local.displayName, knownAs, franchise }));
     const franchise = local.franchise !== "original" ? local.franchise : sanitizeText(webFranchise || local.franchise || "original");
     const reasoning = [
       `Nome principal definido localmente como '${local.displayName}'.`,
