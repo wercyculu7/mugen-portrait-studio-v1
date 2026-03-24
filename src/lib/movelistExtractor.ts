@@ -536,7 +536,7 @@ function processDocFile(doc: CharacterDocumentationFile): { lines: string[]; sec
     let processed = trimmed.replace(/^[\u00AE\u24C7®•*►▸·→]+\s*/, '');
 
     // Apply arrow conversion to all lines
-    const arrowified = arrowifyLine(processed);
+    const arrowified = convertLine(processed);
     if (isCommandLine(processed) || /\b[1-46-9]{2,}\s+[ABCXYZabcxyz]\b/.test(processed)) {
       outputLines.push(` ${isCommandLine(processed) ? convertCommand(processed) : arrowified}`);
       moveCount++;
@@ -612,7 +612,7 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
   if (movelistDatFile) {
     const rawContent = movelistDatFile.content.replace(/\r/g, '');
     const convertedLines = rawContent.split('\n').map(line => {
-      let processed = arrowifyLine(line);
+      let processed = convertLine(line);
       processed = formatMovelistDatSection(processed);
       return processed;
     });
