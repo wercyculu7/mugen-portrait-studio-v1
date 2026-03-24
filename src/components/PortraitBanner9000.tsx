@@ -30,7 +30,8 @@ const NAME_1 = { x: 107, y: 252, w: 523, h: 143 };
 const NAME_2 = { x: 2027, y: 252, w: 523, h: 143 };
 
 // Default alignment for 206x206 portrait box
-const DEFAULT_CHAR_ALIGN = { scale: 1, offsetX: 0, offsetY: 0 };
+const DEFAULT_CHAR_ALIGN = { scale: 1.60, offsetX: 0, offsetY: -50 };
+const RESET_CHAR_ALIGN = { scale: 1, offsetX: 0, offsetY: 0 };
 
 interface LayerDef {
   id: string;
