@@ -391,11 +391,12 @@ export function StagingProvider({ children }: { children: ReactNode }) {
               author: char.parsedData.def?.author || '',
               localDescriptionPresent: movelistResultData.debug.descriptionSource === 'local',
               localDescriptionDetails: movelistResultData.debug.descriptionDetails,
-              reason: 'Descrição ausente ou precisa ser convertida para inglês',
+              reason: 'Busca web obrigatória: knownAs + descrição em inglês + merge de info',
             }, { status: 'searching...' });
 
             try {
-              const localDescriptionMatch = movelistResultData.movelistDat.match(/<#f0f000>:Descrição:<\/>([\s\S]*?)\n\n<#f0f000>:/);
+              // Extract local description from movelist (try both old and new header formats)
+              const localDescriptionMatch = movelistResultData.movelistDat.match(/<#f0f000>:(?:Descrição|Description \/ Story):<\/>([\s\S]*?)(?:\n\n<#f0f000>:|\n- End of Commands -)/);
               const localDescription = localDescriptionMatch?.[1]?.trim() || '';
 
               // Extract URLs from all documentation files for Perplexity to access
