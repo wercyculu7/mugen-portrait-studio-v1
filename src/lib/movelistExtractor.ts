@@ -356,7 +356,8 @@ function extractMovesFromDocs(docs: CharacterDocumentationFile[]): ExtractedMove
       if (!inMoveSection) continue;
 
       // ® Move Name or • Move Name or - Move Name
-      const moveNameMatch = trimmed.match(/^[®•*\-]\s*(.+)$/);
+      // Handle various encodings of ® (U+00AE, U+24C7, etc.) and other bullet chars
+      const moveNameMatch = trimmed.match(/^[\u00AE\u24C7\u00A9®•*\-►▸·→]\s*(.+)$/);
       if (moveNameMatch) {
         currentMoveName = moveNameMatch[1].trim();
         // Remove trailing parenthetical that's part of the name, keep it
