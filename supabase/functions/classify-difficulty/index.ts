@@ -136,7 +136,7 @@ ${(input.comments || []).slice(0, 8).join(" | ").slice(0, 2000) || "Nenhum comen
 Determine:
 1. ORDER final (1, 3, 4 ou 5)
 2. LEVEL (1-5)
-3. BADGE (Normal, Hard, Burst, God ou Unfightable)
+3. BADGE (Normal, Hard, Extreme ou Good)
 4. Explicação curta em português brasileiro
 5. Confiança de 0 a 100`;
 

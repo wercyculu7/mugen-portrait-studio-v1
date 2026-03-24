@@ -152,7 +152,7 @@ export function DifficultyPanel({ charData, originalFile, difficultyResult, onCl
             </div>
 
             <div className="flex flex-col gap-1">
-              <Badge variant="outline" className="w-fit">Lv{difficultyResult.level} — {difficultyResult.badge}</Badge>
+              <Badge variant="outline" className="w-fit">L{difficultyResult.level} — Tipo: {orderConfig.type}</Badge>
               <div className="flex items-center gap-2 text-sm">
                 <span className="text-muted-foreground">Confiança:</span>
                 <Badge variant={difficultyResult.confidence >= 80 ? 'default' : 'secondary'}>
