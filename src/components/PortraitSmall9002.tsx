@@ -19,7 +19,8 @@ export function PortraitSmall9002({ characterImage, charAlign }: Props) {
       const ctx = el.getContext('2d', { colorSpace: 'srgb' });
       if (!ctx) return;
       ctx.clearRect(0, 0, SIZE, SIZE);
-      ctx.imageSmoothingEnabled = false;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       const imgW = characterImage.naturalWidth;
       const imgH = characterImage.naturalHeight;
       const baseScale = SIZE / imgW;

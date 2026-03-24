@@ -505,7 +505,8 @@ export function PortraitBanner9000({ characterImage, characterName, className, o
                       const ctx = el.getContext('2d', { colorSpace: 'srgb' });
                       if (!ctx) return;
                       ctx.clearRect(0, 0, PORTRAIT_W, PORTRAIT_H);
-                      ctx.imageSmoothingEnabled = false;
+                      ctx.imageSmoothingEnabled = true;
+                      ctx.imageSmoothingQuality = 'high';
                       const imgW = characterImage.naturalWidth;
                       const imgH = characterImage.naturalHeight;
                       const baseScale = PORTRAIT_W / imgW;
