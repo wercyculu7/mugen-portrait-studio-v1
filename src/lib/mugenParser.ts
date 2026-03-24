@@ -354,6 +354,7 @@ export async function processCharacterZip(file: File): Promise<MugenCharacterDat
 
   const entries = Object.keys(zip.files);
   const fileList: MugenCharacterData['files'] = [];
+  const documentationFiles: MugenCharacterData['documentationFiles'] = [];
 
   // Detect folder structure
   let rootPrefix = '';
@@ -377,7 +378,6 @@ export async function processCharacterZip(file: File): Promise<MugenCharacterDat
 
     if (ext === 'def') {
       fileList.push({ name: path, type: 'def', size });
-      // Parse main .def (usually same name as folder or first found)
       if (!defData) {
         const content = await zipEntry.async('string');
         defData = parseDef(content);
@@ -396,6 +396,20 @@ export async function processCharacterZip(file: File): Promise<MugenCharacterDat
       }
     } else {
       fileList.push({ name: path, type: 'other', size });
+
+      if (isDocumentationFile(path) && size <= 250_000) {
+        try {
+          const content = normalizeDocumentationText(await zipEntry.async('string'));
+          if (content) {
+            documentationFiles.push({
+              name: path,
+              content: content.slice(0, 12000),
+            });
+          }
+        } catch (error) {
+          console.warn(`Não foi possível ler documento ${path}:`, error);
+        }
+      }
     }
   }
 
@@ -404,6 +418,7 @@ export async function processCharacterZip(file: File): Promise<MugenCharacterDat
     cns: cnsData,
     cmd: cmdData,
     files: fileList,
+    documentationFiles,
     folderName,
   };
 }
