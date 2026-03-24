@@ -100,42 +100,6 @@ function trimTransparency(img: HTMLImageElement): { canvas: HTMLCanvasElement; t
   return { canvas: trimmed, tx: left, ty: top };
 }
 
-/**
- * Trim only left and top transparency from a name image.
- * Keeps right and bottom space intact (relative to content bounds).
- * Returns the trimmed canvas at original pixel size.
- */
-function trimNameTransparency(img: HTMLImageElement): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = img.naturalWidth;
-  c.height = img.naturalHeight;
-  const ctx = c.getContext('2d')!;
-  ctx.drawImage(img, 0, 0);
-  const data = ctx.getImageData(0, 0, c.width, c.height).data;
-
-  let top = c.height, left = c.width;
-  for (let y = 0; y < c.height; y++) {
-    for (let x = 0; x < c.width; x++) {
-      if (data[(y * c.width + x) * 4 + 3] > 0) {
-        if (y < top) top = y;
-        if (x < left) left = x;
-      }
-    }
-  }
-
-  if (top >= c.height) return c; // fully transparent
-
-  // Keep from content start to original right/bottom edges
-  const tw = c.width - left;
-  const th = c.height - top;
-  const trimmed = document.createElement('canvas');
-  trimmed.width = tw;
-  trimmed.height = th;
-  const tctx = trimmed.getContext('2d')!;
-  tctx.drawImage(c, left, top, tw, th, 0, 0, tw, th);
-  return trimmed;
-}
-
 interface Props {
   characterImage: HTMLImageElement | null;
   characterName: string;
@@ -213,10 +177,10 @@ export function PortraitBanner9000({ characterImage, characterName, className, o
     return () => ro.disconnect();
   }, []);
 
-  // When nameImage changes, trim only left+top transparency (keep right/bottom)
+  // When nameImage changes, trim transparency
   useEffect(() => {
     if (!nameImage) { setNameTrimmed(null); return; }
-    const canvas = trimNameTransparency(nameImage);
+    const { canvas } = trimTransparency(nameImage);
     setNameTrimmed(canvas);
   }, [nameImage]);
 
