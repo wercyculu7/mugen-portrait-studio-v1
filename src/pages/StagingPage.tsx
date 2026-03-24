@@ -6,7 +6,7 @@ import {
   Upload, Search, Check, AlertTriangle, Clock, Filter, FileText, Trash2,
   ChevronUp, ChevronDown, Loader2, Shield, Heart, Zap, Swords, Flame,
   Snowflake, Wind, Droplets, Moon, Sun, Skull, Brain, Sparkles, Eye,
-  Wand2, Download, ScrollText
+  Wand2, Download, ScrollText, Terminal, X
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
