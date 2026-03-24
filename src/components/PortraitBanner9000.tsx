@@ -34,35 +34,33 @@ interface LayerDef {
   mirror?: boolean;
 }
 
-// PSD layer order (bottom to top in Photoshop = first drawn):
-// 1. molde rosa          (0, 0)  3840×285  — MISSING PNG (user needs to upload)
-// 2. molde preto         (0, 0)  3840×210  — MISSING PNG (user needs to upload)
-// 3. 000 MOLDE DO NOME   (107, 252)  523×143
-// 4. 000 MOLDE DO NOME   (2027, 252)  523×143
-// 5. Retângulo 3 imagem  (0, 0)  7×206
-// 6. Retângulo 3 imagem 2(0, 0)  7×206
-// 7. Retângulo 1 topo    (0, 0)  1920×2
-// 8. Retângulo 2 lateral (0, 0)  6×229
-// 9. Retângulo 2 lateral 2 (0, 0) 6×229
-
-// Portrait slots (206×206) — user-created guides for where portraits go
-// Positioned at (0, 0) for now — user will confirm exact positions
+// PSD layer order (bottom to top):
+// 1. molde rosa   (0, 0)  3840×285  — por cima de tudo (guia de recorte)
+// 2. molde preto   (0, 0)  3840×210
+// 3. MOLDE DO NOME (107, 252) and (2027, 252)  523×143
+// 4. Guide rectangles
 
 const ALL_LAYERS: LayerDef[] = [
-  // Name molds (from PSD with confirmed positions)
-  { id: 'nome-1',      src: moldeDoNomePng,  x: 107,  y: 252, w: 523, h: 143, order: 3 },
-  { id: 'nome-2',      src: moldeDoNomePng,  x: 2027, y: 252, w: 523, h: 143, order: 3 },
+  // Bottom: molde preto (drawn at 0,0, original size)
+  { id: 'molde-preto', src: moldePreto,       x: 0,    y: 0,   w: 3840, h: 210, order: 1 },
 
-  // Portrait slots (206×206) — guide squares
-  { id: 'portrait-1',  src: portraitSlotPng,  x: 0, y: 0, w: 206, h: 206, order: 2 },
-  { id: 'portrait-2',  src: portraitSlotPng,  x: 1920, y: 0, w: 206, h: 206, order: 2 },
+  // Portrait slots (206×206 guide squares)
+  { id: 'portrait-1',  src: portraitSlotPng,   x: 0,    y: 0,   w: 206,  h: 206, order: 2 },
+  { id: 'portrait-2',  src: portraitSlotPng,   x: 1920, y: 0,   w: 206,  h: 206, order: 2 },
 
-  // Guide rectangles (all at PSD position 0,0, drawn at original pixel size)
-  { id: 'ret3-img',    src: ret3ImagemPng,   x: 0, y: 0, w: 7, h: 206, order: 4 },
-  { id: 'ret3-img2',   src: ret3Imagem2Png,  x: 0, y: 0, w: 7, h: 206, order: 4 },
-  { id: 'ret1-topo',   src: ret1TopoPng,     x: 0, y: 0, w: 1920, h: 2, order: 5 },
-  { id: 'ret2-lat',    src: ret2LateralPng,  x: 0, y: 0, w: 6, h: 229, order: 5 },
-  { id: 'ret2-lat2',   src: ret2Lateral2Png, x: 0, y: 0, w: 6, h: 229, order: 5 },
+  // Name molds
+  { id: 'nome-1',      src: moldeDoNomePng,   x: 107,  y: 252, w: 523,  h: 143, order: 3 },
+  { id: 'nome-2',      src: moldeDoNomePng,   x: 2027, y: 252, w: 523,  h: 143, order: 3 },
+
+  // Guide rectangles
+  { id: 'ret3-img',    src: ret3ImagemPng,    x: 0,    y: 0,   w: 7,    h: 206, order: 4 },
+  { id: 'ret3-img2',   src: ret3Imagem2Png,   x: 0,    y: 0,   w: 7,    h: 206, order: 4 },
+  { id: 'ret1-topo',   src: ret1TopoPng,      x: 0,    y: 0,   w: 1920, h: 2,   order: 5 },
+  { id: 'ret2-lat',    src: ret2LateralPng,   x: 0,    y: 0,   w: 6,    h: 229, order: 5 },
+  { id: 'ret2-lat2',   src: ret2Lateral2Png,  x: 0,    y: 0,   w: 6,    h: 229, order: 5 },
+
+  // Top: molde rosa (overlay guide — on top of everything)
+  { id: 'molde-rosa',  src: moldeRosa,        x: 0,    y: 0,   w: 3840, h: 285, order: 10 },
 ];
 
 function loadImg(src: string): Promise<HTMLImageElement> {
