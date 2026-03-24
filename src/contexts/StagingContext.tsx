@@ -27,6 +27,13 @@ interface RenameResult {
   reasoning: string;
 }
 
+interface AILogEntry {
+  timestamp: number;
+  type: string;
+  request: any;
+  response: any;
+}
+
 interface AIResults {
   rename?: RenameResult;
   classify?: ClassifyResult;
@@ -34,6 +41,7 @@ interface AIResults {
   difficulty?: DifficultyResult;
   isRenaming?: boolean;
   isClassifying?: boolean;
+  logs?: AILogEntry[];
 }
 
 interface StagingContextType {
