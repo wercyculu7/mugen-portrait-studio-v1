@@ -83,7 +83,9 @@ function buildHeuristicResult(input: DifficultyInput) {
 
 function normalizeResult(raw: any, fallback: ReturnType<typeof buildHeuristicResult>) {
   const allowedOrders = [1, 3, 4, 5];
-  const order = allowedOrders.includes(raw?.order) ? raw.order : fallback.order;
+  let order = allowedOrders.includes(raw?.order) ? raw.order : fallback.order;
+  // AI cannot downgrade below heuristic floor
+  if (fallback.order > order) order = fallback.order;
   const level = Number.isFinite(raw?.level) ? clamp(Math.round(raw.level), 1, 5) : fallback.level;
   const badge = typeof raw?.badge === "string" && raw.badge.trim() ? raw.badge.trim() : fallback.badge;
   const reasoning = typeof raw?.reasoning === "string" && raw.reasoning.trim() ? raw.reasoning.trim() : fallback.reasoning;
