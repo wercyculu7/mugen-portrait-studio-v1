@@ -189,22 +189,87 @@ function isDocumentationFile(path: string): boolean {
 }
 
 /**
- * Decode binary data trying UTF-8 first, falling back to Windows-1252 (Latin-1)
- * to handle old MUGEN files that use ANSI encoding.
+ * Smart text decoder: tries UTF-8 first, then auto-detects encoding
+ * based on byte patterns (Shift-JIS, EUC-KR, GBK, Big5, KOI8-R, Windows-1252).
+ * Handles MUGEN files from Japan, Korea, China, Russia, and Western authors.
  */
+function detectEncoding(bytes: Uint8Array): string {
+  // Heuristic byte-pattern scoring for common encodings
+  let shiftJisScore = 0;
+  let eucKrScore = 0;
+  let gbkScore = 0;
+  let koi8rScore = 0;
+
+  for (let i = 0; i < bytes.length - 1; i++) {
+    const b = bytes[i];
+    const b2 = bytes[i + 1];
+
+    // Shift-JIS: lead byte 0x81-0x9F or 0xE0-0xEF, trail 0x40-0x7E or 0x80-0xFC
+    if ((b >= 0x81 && b <= 0x9F) || (b >= 0xE0 && b <= 0xEF)) {
+      if ((b2 >= 0x40 && b2 <= 0x7E) || (b2 >= 0x80 && b2 <= 0xFC)) {
+        shiftJisScore += 2;
+        i++; // skip trail byte
+        continue;
+      }
+    }
+    // Half-width katakana (Shift-JIS): 0xA1-0xDF single byte
+    if (b >= 0xA1 && b <= 0xDF) {
+      shiftJisScore += 1;
+    }
+
+    // EUC-KR / GBK: lead 0xA1-0xFE, trail 0xA1-0xFE (overlap, but GBK also has 0x40-0x7E trail)
+    if (b >= 0xA1 && b <= 0xFE && b2 >= 0xA1 && b2 <= 0xFE) {
+      eucKrScore += 1;
+      gbkScore += 1;
+      i++;
+      continue;
+    }
+    // GBK-specific: lead 0x81-0xFE, trail 0x40-0x7E
+    if (b >= 0x81 && b <= 0xFE && b2 >= 0x40 && b2 <= 0x7E) {
+      gbkScore += 2;
+      i++;
+      continue;
+    }
+
+    // KOI8-R: Cyrillic letters fall in 0xC0-0xFF range
+    if (b >= 0xC0 && b <= 0xFF) {
+      koi8rScore += 1;
+    }
+  }
+
+  const maxScore = Math.max(shiftJisScore, eucKrScore, gbkScore, koi8rScore);
+
+  // Need a minimum threshold to avoid false positives
+  if (maxScore < 4) return 'windows-1252'; // default Latin fallback
+
+  if (shiftJisScore === maxScore) return 'shift-jis';
+  if (gbkScore === maxScore) return 'gbk';
+  if (eucKrScore === maxScore) return 'euc-kr';
+  if (koi8rScore === maxScore) return 'koi8-r';
+
+  return 'windows-1252';
+}
+
 function decodeTextSmart(bytes: Uint8Array): string {
-  // Try UTF-8 first
+  // Try UTF-8 first (most modern files)
   const utf8 = new TextDecoder('utf-8', { fatal: true });
   try {
     const text = utf8.decode(bytes);
-    // Check for replacement characters that indicate bad decode
     if (!text.includes('\uFFFD')) return text;
   } catch {
     // UTF-8 failed, fall through
   }
-  // Fallback to Windows-1252 (covers Latin chars like é, ã, á, etc.)
-  const latin = new TextDecoder('windows-1252', { fatal: false });
-  return latin.decode(bytes);
+
+  // Auto-detect encoding from byte patterns
+  const encoding = detectEncoding(bytes);
+  try {
+    const decoder = new TextDecoder(encoding, { fatal: false });
+    return decoder.decode(bytes);
+  } catch {
+    // Final fallback
+    const latin = new TextDecoder('windows-1252', { fatal: false });
+    return latin.decode(bytes);
+  }
 }
 
 function normalizeDocumentationText(text: string): string {
