@@ -88,6 +88,11 @@ export function MovelistPanel({ charData, movelistResult, onGenerated, displayNa
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="default">{movelistResult.confidence}% confiança</Badge>
+            {movelistResult.debug && (
+              <Badge variant={movelistResult.debug.fallbackUsed === 'none' ? 'default' : 'secondary'}>
+                {movelistResult.debug.fallbackUsed === 'none' ? 'Lido dos TXT' : movelistResult.debug.fallbackUsed === 'cmd' ? 'Fallback CMD' : 'Sem golpes'}
+              </Badge>
+            )}
             <Button onClick={handleDownloadDat} size="sm" variant="outline">
               <Download className="mr-1.5 h-4 w-4" /> movelist.dat
             </Button>
@@ -95,6 +100,39 @@ export function MovelistPanel({ charData, movelistResult, onGenerated, displayNa
               {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Refazer'}
             </Button>
           </div>
+
+          {movelistResult.debug && (
+            <Card className="space-y-3 border-border bg-muted/20 p-4">
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-foreground">Debug da leitura dos TXT</p>
+                <p className="text-xs text-muted-foreground">
+                  TXT lidos: {movelistResult.debug.txtFilesRead.length} · golpes extraídos: {movelistResult.debug.extractedMovesCount}
+                </p>
+                {movelistResult.debug.extractedSections.length > 0 && (
+                  <p className="text-xs text-muted-foreground">Seções: {movelistResult.debug.extractedSections.join(', ')}</p>
+                )}
+                {movelistResult.debug.fallbackReason && (
+                  <p className="text-xs text-muted-foreground">Motivo do fallback: {movelistResult.debug.fallbackReason}</p>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                {movelistResult.debug.txtFilesRead.length === 0 && (
+                  <p className="text-xs text-muted-foreground">Nenhum arquivo .txt foi encontrado para análise.</p>
+                )}
+                {movelistResult.debug.txtFilesRead.map((file) => (
+                  <details key={file.name} className="rounded-md border border-border bg-card p-3">
+                    <summary className="cursor-pointer text-xs font-medium text-foreground">
+                      {file.name} <span className="text-muted-foreground">({file.length} chars)</span>
+                    </summary>
+                    <pre className="mt-2 whitespace-pre-wrap break-words text-[10px] leading-relaxed text-muted-foreground">
+                      {file.preview || 'Arquivo sem preview disponível.'}
+                    </pre>
+                  </details>
+                ))}
+              </div>
+            </Card>
+          )}
 
           <Card className="overflow-hidden border-border bg-card p-0">
             <div className="max-h-[62vh] overflow-auto">

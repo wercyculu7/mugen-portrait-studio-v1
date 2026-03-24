@@ -296,21 +296,45 @@ function buildMovelistFromDocs(moves: DocumentedMove[], displayName: string, kno
  * MAIN: Extract movelist deterministically from local files
  */
 export function extractMovelist(charData: MugenCharacterData, displayName: string, knownAs: string = ''): MovelistResult {
-  // STEP 1: Try to extract from documentation files (README, TXT, NFO, etc.)
-  const documentedMoves = extractMovesFromDocumentation(charData.documentationFiles || []);
+  const txtDocs = (charData.documentationFiles || []).filter((doc) => doc.name.toLowerCase().endsWith('.txt'));
+  const txtFilesRead = txtDocs.map((doc) => ({
+    name: doc.name,
+    length: doc.content.length,
+    preview: doc.content.slice(0, 400),
+  }));
+
+  // STEP 1: ONLY .txt files are used for real movelist extraction
+  const documentedMoves = extractMovesFromDocumentation(txtDocs);
+  const extractedSections = [...new Set(documentedMoves.map((move) => move.section).filter(Boolean))];
 
   if (documentedMoves.length > 0) {
     return {
       movelistDat: buildMovelistFromDocs(documentedMoves, displayName, knownAs),
       confidence: 90,
+      debug: {
+        txtFilesRead,
+        extractedMovesCount: documentedMoves.length,
+        extractedSections,
+        fallbackReason: '',
+        fallbackUsed: 'none',
+      },
     };
   }
 
-  // STEP 2: Fallback to .cmd technical names
+  // STEP 2: CMD is the last resort only if no TXT produced moves
   if (charData.cmd?.commands && charData.cmd.commands.length > 0) {
     return {
       movelistDat: buildMovelistFromCmd(charData.cmd.commands, displayName),
       confidence: 50,
+      debug: {
+        txtFilesRead,
+        extractedMovesCount: 0,
+        extractedSections: [],
+        fallbackReason: txtDocs.length === 0
+          ? 'Nenhum arquivo .txt foi encontrado no ZIP.'
+          : 'Arquivos .txt foram lidos, mas nenhum padrão de golpe foi reconhecido neles.',
+        fallbackUsed: 'cmd',
+      },
     };
   }
 
@@ -318,5 +342,14 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
   return {
     movelistDat: `<#f0f000>:${displayName}:</>\n\nNenhum golpe encontrado nos arquivos.\n\n- End of Commands -\n`,
     confidence: 0,
+    debug: {
+      txtFilesRead,
+      extractedMovesCount: 0,
+      extractedSections: [],
+      fallbackReason: txtDocs.length === 0
+        ? 'Nenhum arquivo .txt foi encontrado e também não há CMD disponível.'
+        : 'Os .txt foram lidos, mas não geraram golpes e não existe CMD para fallback.',
+      fallbackUsed: 'empty',
+    },
   };
 }
