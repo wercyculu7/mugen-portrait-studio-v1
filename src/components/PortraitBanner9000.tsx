@@ -104,7 +104,7 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
         );
         if (!cancelled) {
           setLoadedLayers(results.sort((a, b) => a.def.order - b.def.order));
-          setStatus(`Pronto · ${CANVAS_W}×${CANVAS_H}px · Faltam: molde_preto.png e molde_rosa.png`);
+          setStatus(`Pronto · ${CANVAS_W}×${CANVAS_H}px · ${results.length} camadas`);
         }
       } catch {
         if (!cancelled) setStatus('Erro ao carregar assets');
