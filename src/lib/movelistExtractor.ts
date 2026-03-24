@@ -140,17 +140,18 @@ const BUTTON_ALIASES: Array<[RegExp, string]> = [
   [/\^3K\b/g, '^A+^B+^C'],
   [/\^2P\b/g, '^Z'],
   [/\^2K\b/g, '^C'],
-  [/\^LP\b/g, '^X'],
-  [/\^HP\b/g, '^Y'],
-  [/\^LK\b/g, '^A'],
-  [/\^HK\b/g, '^B'],
-  [/\^MP\b/g, '^Y'],
-  [/\^MK\b/g, '^B'],
-  [/\^PP\b/g, '^X+^Y'],
-  [/\^KK\b/g, '^A+^B'],
-  [/\^P\b/g, '^X/^Y'],
-  [/\^K\b/g, '^A/^B'],
-  [/\^S\b/g, 'Start'],
+  // LP/HP/LK/HK — use \b OR _ or + or / or end-of-string as boundary
+  [/\^LP(?=[\b_+/\s,)]|$)/g, '^X'],
+  [/\^HP(?=[\b_+/\s,)]|$)/g, '^Y'],
+  [/\^LK(?=[\b_+/\s,)]|$)/g, '^A'],
+  [/\^HK(?=[\b_+/\s,)]|$)/g, '^B'],
+  [/\^MP(?=[\b_+/\s,)]|$)/g, '^Y'],
+  [/\^MK(?=[\b_+/\s,)]|$)/g, '^B'],
+  [/\^PP(?=[\b_+/\s,)]|$)/g, '^X+^Y'],
+  [/\^KK(?=[\b_+/\s,)]|$)/g, '^A+^B'],
+  [/\^P(?=[\b_+/\s,)]|$)/g, '^X/^Y'],
+  [/\^K(?=[\b_+/\s,)]|$)/g, '^A/^B'],
+  [/\^S(?=[\b_+/\s,)]|$)/g, 'Start'],
 ];
 
 /** Convert button aliases like ^LP → ^X, ^HP → ^Y etc */
@@ -159,10 +160,13 @@ function convertButtonAliases(line: string): string {
   for (const [pattern, replacement] of BUTTON_ALIASES) {
     result = result.replace(pattern, replacement);
   }
-  // Deduplicate: "^X ^X" → "^X", "^A ^A" → "^A" (happens in legend lines)
-  result = result.replace(/(\^[A-Z](?:\+\^[A-Z])*(?:\/\^[A-Z](?:\+\^[A-Z])*)*)\s+\1/g, '$1');
   // Clean up _+ between buttons: "^X_+^Z" → "^X+^Z"
   result = result.replace(/(\^[A-Z])_\+/g, '$1+');
+  // Clean up double spaces around +
+  result = result.replace(/\s*\+\s*/g, '+');
+  // Fix "+^" that lost the space after direction: "→+^Y" is correct
+  // Deduplicate: "^X ^X" → "^X", "^A ^A" → "^A" (happens in legend lines)
+  result = result.replace(/(\^[A-Z](?:\+\^[A-Z])*(?:\/\^[A-Z](?:\+\^[A-Z])*)*)\s+\1/g, '$1');
   return result;
 }
 
