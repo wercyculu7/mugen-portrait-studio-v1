@@ -383,16 +383,40 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
     };
   }
 
-  // Fallback to .cmd
+  // Fallback to .cmd — only real moves (with directional inputs), exclude AI and basic commands
   if (charData.cmd?.commands && charData.cmd.commands.length > 0) {
-    let output = `<#f0f000>:${header}:</>\n\n`;
-    output += `<#f0f000>:COMANDOS (do .cmd):</>\n`;
-    for (const cmd of charData.cmd.commands) {
-      if (cmd.command && cmd.command.includes(',')) {
+    // Filter: exclude AI commands, basic single-button commands, and system commands
+    const EXCLUDED_NAMES = new Set([
+      'a','b','c','x','y','z','s','start',
+      'holdfwd','holdback','holdup','holddown',
+      'holdb','hold_x','hold_y','hold_c',
+      'up','down','fwd','back','rup','lup',
+      'recovery',
+    ]);
+    const AI_NAME_RE = /^AI_?\d+$/i;
+    const DIRECTIONAL_RE = /[UDFB]/; // Must contain at least one directional
+
+    const realMoves = charData.cmd.commands.filter(cmd => {
+      if (!cmd.command || !cmd.name) return false;
+      const nameLower = cmd.name.toLowerCase().trim();
+      // Exclude AI commands
+      if (AI_NAME_RE.test(cmd.name.trim())) return false;
+      // Exclude basic/system commands
+      if (EXCLUDED_NAMES.has(nameLower)) return false;
+      // Exclude commands like "FF", "BB" (just dashes)
+      if (/^(FF|BB)$/i.test(cmd.name.trim())) return false;
+      // Must have a directional input (D, DF, F, B, etc.) in the command string
+      const parts = cmd.command.replace(/[~$\/]/g, '').split(/[,+]/);
+      return parts.some(p => DIRECTIONAL_RE.test(p.trim().toUpperCase()) && p.trim().length <= 2);
+    });
+
+    if (realMoves.length > 0) {
+      let output = `<#f0f000>:${header}:</>\n\n`;
+      output += `<#f0f000>:COMANDOS (do .cmd):</>\n`;
+      for (const cmd of realMoves) {
         output += ` ${convertCommand(cmd.command)}    ${cmd.name}\n`;
       }
-    }
-    output += '\n- End of Commands -\n';
+      output += '\n- End of Commands -\n';
 
     return {
       movelistDat: output,
