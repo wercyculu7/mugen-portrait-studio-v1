@@ -200,10 +200,26 @@ function detectEncoding(bytes: Uint8Array): string {
   let eucKrScore = 0;
   let gbkScore = 0;
   let koi8rScore = 0;
+  let latinScore = 0;
 
   for (let i = 0; i < bytes.length - 1; i++) {
     const b = bytes[i];
     const b2 = bytes[i + 1];
+
+    // Windows-1252 / Latin: accented chars (0xC0-0xFF) followed by normal ASCII
+    // e.g. "é" (0xE9) + "d" (0x64) in "médio", "ã" (0xE3) + "o" (0x6F) in "não"
+    if (b >= 0xC0 && b <= 0xFF) {
+      // If next byte is a regular ASCII letter, space, or punctuation → Latin accent
+      if ((b2 >= 0x20 && b2 <= 0x7E)) {
+        latinScore += 3;
+        continue;
+      }
+    }
+    // Also: common Latin-1 pairs where the accented char follows ASCII
+    // e.g. "m" (0x6D) + "é" (0xE9) in "médio"  
+    if ((b >= 0x20 && b <= 0x7E) && (b2 >= 0xC0 && b2 <= 0xFF)) {
+      latinScore += 2;
+    }
 
     // Shift-JIS: lead byte 0x81-0x9F or 0xE0-0xEF, trail 0x40-0x7E or 0x80-0xFC
     if ((b >= 0x81 && b <= 0x9F) || (b >= 0xE0 && b <= 0xEF)) {
@@ -238,11 +254,12 @@ function detectEncoding(bytes: Uint8Array): string {
     }
   }
 
-  const maxScore = Math.max(shiftJisScore, eucKrScore, gbkScore, koi8rScore);
+  const maxScore = Math.max(shiftJisScore, eucKrScore, gbkScore, koi8rScore, latinScore);
 
   // Need a minimum threshold to avoid false positives
   if (maxScore < 4) return 'windows-1252'; // default Latin fallback
 
+  if (latinScore === maxScore) return 'windows-1252';
   if (shiftJisScore === maxScore) return 'shift-jis';
   if (gbkScore === maxScore) return 'gbk';
   if (eucKrScore === maxScore) return 'euc-kr';
