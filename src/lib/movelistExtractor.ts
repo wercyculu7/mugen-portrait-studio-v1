@@ -11,9 +11,18 @@
 
 import type { MugenCharacterData, MugenCommand, CharacterDocumentationFile } from '@/lib/mugenParser';
 
+export interface MovelistDebugInfo {
+  txtFilesRead: Array<{ name: string; length: number; preview: string }>;
+  extractedMovesCount: number;
+  extractedSections: string[];
+  fallbackReason: string;
+  fallbackUsed: 'none' | 'cmd' | 'empty';
+}
+
 export interface MovelistResult {
   movelistDat: string;
   confidence: number;
+  debug: MovelistDebugInfo;
 }
 
 // Notation → arrow/button symbols

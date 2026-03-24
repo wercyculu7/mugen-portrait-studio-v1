@@ -10,6 +10,13 @@ import { extractMovelist } from '@/lib/movelistExtractor';
 export interface MovelistResult {
   movelistDat: string;
   confidence: number;
+  debug?: {
+    txtFilesRead: Array<{ name: string; length: number; preview: string }>;
+    extractedMovesCount: number;
+    extractedSections: string[];
+    fallbackReason: string;
+    fallbackUsed: 'none' | 'cmd' | 'empty';
+  };
 }
 
 interface MovelistPanelProps {
