@@ -58,7 +58,7 @@ export function MovelistPanel({ charData, movelistResult, onGenerated, displayNa
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <ScrollText className="h-5 w-5 text-primary" />
-          <h3 className="font-semibold text-foreground">Movelist (IA)</h3>
+          <h3 className="font-semibold text-foreground">Movelist (Local)</h3>
         </div>
         {!movelistResult && (
           <Button onClick={handleGenerate} disabled={isGenerating || !charData?.cmd} size="sm">

@@ -164,10 +164,17 @@ export function StagingProvider({ children }: { children: ReactNode }) {
         c.id === charId ? {
           ...c,
           displayName: renameResult.displayName,
-          finalName: renameResult.folderName,
           knownAs: renameResult.knownAs || c.knownAs,
         } : c
       ));
+
+      // Also re-extract movelist with updated name
+      try {
+        const movelistResultData = extractMovelist(char.parsedData, renameResult.displayName, renameResult.knownAs || '');
+        setAIResult(charId, 'movelist', movelistResultData);
+      } catch (moveErr) {
+        console.error('Movelist re-extraction failed:', moveErr);
+      }
     } catch (err: any) {
       console.error(err);
       toast.error(err.message || 'Erro ao extrair identidade');
@@ -304,15 +311,25 @@ export function StagingProvider({ children }: { children: ReactNode }) {
         }, renameResult);
 
         setAIResult(char.id, 'rename', renameResult);
+        // Keep the original finalName (parentFolder-charFolder) — don't overwrite with plain slug
         setCharacters(prev => prev.map(c =>
           c.id === char.id ? {
             ...c,
             displayName: renameResult.displayName,
-            finalName: renameResult.folderName,
             knownAs: renameResult.knownAs || c.knownAs,
           } : c
         ));
         setAIResult(char.id, 'isRenaming', false);
+
+        // AUTO-RUN movelist extraction (100% local)
+        try {
+          const movelistName = renameResult.displayName || char.parsedData.def?.displayname || char.parsedData.def?.name || char.originalFolderName;
+          const movelistResultData = extractMovelist(char.parsedData, movelistName, renameResult.knownAs || '');
+          setAIResult(char.id, 'movelist', movelistResultData);
+          addAILog(char.id, 'movelist-auto-local', { displayName: movelistName, method: 'LOCAL deterministic' }, movelistResultData);
+        } catch (moveErr) {
+          console.error(`Movelist falhou para ${char.originalFolderName}:`, moveErr);
+        }
 
         setAIResult(char.id, 'isClassifying', true);
         const cmdMoveNames = char.parsedData.cmd?.commands.map(c => c.name) || [];
