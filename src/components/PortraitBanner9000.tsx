@@ -368,13 +368,11 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
   }, [applyZoom, zoom]);
 
   const handleExport = useCallback(() => {
-    const SUPERSAMPLE = 2;
     const out = document.createElement('canvas');
-    out.width = CANVAS_W * SUPERSAMPLE;
-    out.height = CANVAS_H * SUPERSAMPLE;
+    out.width = CANVAS_W;
+    out.height = CANVAS_H;
     const ctx = out.getContext('2d', { colorSpace: 'srgb' });
     if (!ctx) return;
-    ctx.scale(SUPERSAMPLE, SUPERSAMPLE);
     drawScene(ctx, true);
     out.toBlob((blob) => {
       if (!blob) return;
