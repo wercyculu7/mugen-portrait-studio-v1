@@ -718,7 +718,7 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
     return {
       movelistDat: output,
       confidence: 90,
-      needsInternetDescription: !descResult.text || descriptionNeedsEnglish,
+      needsInternetDescription: true, // ALWAYS search web for knownAs + merge info
       debug: {
         txtFilesRead,
         extractedMovesCount: totalMoves,
