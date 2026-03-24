@@ -531,7 +531,11 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
 
   if (movelistDatFile) {
     const rawContent = movelistDatFile.content.replace(/\r/g, '');
-    const convertedLines = rawContent.split('\n').map(arrowifyLine);
+    const convertedLines = rawContent.split('\n').map(line => {
+      let processed = arrowifyLine(line);
+      processed = formatMovelistDatSection(processed);
+      return processed;
+    });
     const convertedContent = convertedLines.join('\n').trim();
 
     let output = `<#f0f000>:${header}:</>\n\n`;
