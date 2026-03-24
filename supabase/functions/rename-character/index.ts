@@ -114,7 +114,7 @@ async function runWebResearch(apiKey: string, candidates: string, context: { nam
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model: "gpt-4o-mini",
+      model: "gpt-4.1",
       input: `Pesquise na web informações sobre este personagem MUGEN. Preciso saber:
 1. Qual é o NOME REAL do personagem (não o alias/título/projeto)?
 2. É um personagem original ou de alguma franquia existente?
