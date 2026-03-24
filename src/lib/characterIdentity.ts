@@ -106,11 +106,12 @@ function extractNameCandidates(charData: MugenCharacterData): NameCandidate[] {
     }
   }
 
-  // 3. Folder name (score: 6)
+  // 3. Folder name — STRIPPED of parent prefix (score: 6)
   if (charData.folderName) {
-    const cleaned = cleanName(charData.folderName);
+    const strippedFolder = stripFolderPrefix(charData.folderName);
+    const cleaned = cleanName(strippedFolder);
     if (!isJunkName(cleaned)) {
-      candidates.push({ value: cleaned, score: 6, source: 'folder' });
+      candidates.push({ value: cleaned, score: 6, source: 'folder (stripped)' });
     }
   }
 
