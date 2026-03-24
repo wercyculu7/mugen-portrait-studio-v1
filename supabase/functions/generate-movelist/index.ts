@@ -1,235 +1,125 @@
-// v5.1 - 2026-03-24 - REDEPLOY after deno.lock removal - Golpes SÓ da documentação
+// v6.0 - 2026-03-24 - ALL CODE INLINED - no _shared imports
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { extractCharacterIdentityLocally, sanitizeText } from "../_shared/mugenExtraction.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-type CommandEntry = {
-  name: string;
-  command: string;
-  commandReadable?: string;
-};
-
-type DocumentationFile = {
-  name: string;
-  content: string;
-};
-
-type SectionName = "special" | "hyper" | "extra" | "other";
-
-type MoveEntry = {
-  name: string;
-  section: Exclude<SectionName, "other">;
-  details: string[];
-  source: string;
-};
-
-const LABEL_ONLY_LINES = new Set([
-  "fraco", "medio", "médio", "forte", "perto", "moderado", "longe", "curto alcance", "médio alcance", "medio alcance",
-]);
-
-function dedupe(items: string[]) {
-  const seen = new Set<string>();
-  return items.filter((item) => {
-    const key = item.toLowerCase();
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+function sanitizeText(v: string | undefined) {
+  return (v || "").replace(/\u0000/g, "").replace(/\r/g, "").replace(/\t/g, " ").replace(/ +/g, " ").trim();
 }
 
-function normalizeLine(value: string) {
-  return sanitizeText(value)
-    .replace(/[\u0006®•]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
+type CmdEntry = { name: string; command: string; commandReadable?: string };
+type DocFile = { name: string; content: string };
+type Section = "special" | "hyper" | "extra" | "other";
+type Move = { name: string; section: Exclude<Section, "other">; details: string[]; source: string };
 
-function detectSection(line: string): SectionName {
-  const normalized = line.toLowerCase();
-  if (/golpes especiais|special moves|special attacks|specials/.test(normalized)) return "special";
-  if (/hypers|super moves|super attacks|desperation|hyper moves/.test(normalized)) return "hyper";
-  if (/ex motions|extras|extra techniques|misc|outras tecnicas/.test(normalized)) return "extra";
+const LABELS = new Set(["fraco", "medio", "médio", "forte", "perto", "moderado", "longe", "curto alcance", "médio alcance", "medio alcance", "longo alcance"]);
+
+function normLine(v: string) { return sanitizeText(v).replace(/[\u0006®•]/g, "").replace(/\s+/g, " ").trim(); }
+
+function detectSec(line: string): Section {
+  const n = line.toLowerCase();
+  if (/golpes especiais|special moves|special attacks|specials/.test(n)) return "special";
+  if (/hypers|super moves|super attacks|desperation|hyper moves/.test(n)) return "hyper";
+  if (/ex motions|extras|extra techniques|misc|outras tecnicas/.test(n)) return "extra";
   return "other";
 }
 
-function isCommandLike(line: string) {
-  const normalized = line.toLowerCase();
-  return /(d|df|db|f|b|u|qcf|qcb|hcf|hcb|dp|360|start)/i.test(line) && /[+,]/.test(line)
-    || /(quando defender|quando atacado|pressione|hold|vale no ar)/i.test(normalized)
+function isCmd(line: string) {
+  const n = line.toLowerCase();
+  return (/(d|df|db|f|b|u|qcf|qcb|hcf|hcb|dp|360|start)/i.test(line) && /[+,]/.test(line))
+    || /(quando defender|quando atacado|pressione|hold|vale no ar)/i.test(n)
     || /^[fbudxyzabc+\/,\s]+$/i.test(line);
 }
 
-function isLikelyMoveName(line: string) {
-  if (!line || line.length < 3 || line.length > 70) return false;
-  if (line.includes("=")) return false;
-  if (isCommandLike(line)) return false;
-  if (LABEL_ONLY_LINES.has(line.toLowerCase())) return false;
-  if (/^(cores|instala[cç][aã]o|obrigado por jogar|enredo|data de lan|character version|mugenversion|author)/i.test(line)) return false;
+function isMoveName(line: string) {
+  if (!line || line.length < 3 || line.length > 70 || line.includes("=") || isCmd(line)) return false;
+  if (LABELS.has(line.toLowerCase())) return false;
+  if (/^(cores|instala[cç][aã]o|obrigado por jogar|enredo|data de lan|character version|mugenversion|author|obs|para usa)/i.test(line)) return false;
+  if (/^\.+$/.test(line)) return false;
   return /[A-Za-zÀ-ÿ]/.test(line);
 }
 
-function formatCommandText(line: string) {
-  return normalizeLine(line)
-    .replace(/\bD\b/g, "↓")
-    .replace(/\bDF\b/g, "↘")
-    .replace(/\bDB\b/g, "↙")
-    .replace(/\bF\b/g, "→")
-    .replace(/\bB\b/g, "←")
-    .replace(/\bU\b/g, "↑")
-    .replace(/\s*\+\s*/g, " + ")
-    .replace(/\s*,\s*/g, ", ")
-    .replace(/\ba\b/g, "A")
-    .replace(/\bb\b/g, "B")
-    .replace(/\bc\b/g, "C")
-    .replace(/\bx\b/g, "X")
-    .replace(/\by\b/g, "Y")
-    .replace(/\bz\b/g, "Z")
-    .replace(/\bs\b/g, "Start")
-    .trim();
+function fmtCmd(line: string) {
+  return normLine(line).replace(/\bD\b/g, "↓").replace(/\bDF\b/g, "↘").replace(/\bDB\b/g, "↙").replace(/\bF\b/g, "→").replace(/\bB\b/g, "←").replace(/\bU\b/g, "↑")
+    .replace(/\s*\+\s*/g, " + ").replace(/\s*,\s*/g, ", ")
+    .replace(/\ba\b/g, "A").replace(/\bb\b/g, "B").replace(/\bc\b/g, "C").replace(/\bx\b/g, "X").replace(/\by\b/g, "Y").replace(/\bz\b/g, "Z").replace(/\bs\b/g, "Start").trim();
 }
 
 function renderDetails(details: string[]) {
-  const rendered: string[] = [];
-  for (let index = 0; index < details.length; index += 1) {
-    const current = details[index];
-    const next = details[index + 1];
-
-    if (next && !isCommandLike(current) && isCommandLike(next)) {
-      rendered.push(`  ${current} — ${formatCommandText(next)}`);
-      index += 1;
-      continue;
-    }
-
-    rendered.push(`  ${isCommandLike(current) ? formatCommandText(current) : current}`);
+  const r: string[] = [];
+  for (let i = 0; i < details.length; i++) {
+    const cur = details[i], nxt = details[i + 1];
+    if (nxt && !isCmd(cur) && isCmd(nxt)) { r.push(`  ${cur} — ${fmtCmd(nxt)}`); i++; continue; }
+    r.push(`  ${isCmd(cur) ? fmtCmd(cur) : cur}`);
   }
-  return rendered;
+  return r;
 }
 
-function mergeMoves(moves: MoveEntry[]) {
-  const grouped = new Map<string, MoveEntry>();
+function dedupe(items: string[]) { const s = new Set<string>(); return items.filter(i => { const k = i.toLowerCase(); if (s.has(k)) return false; s.add(k); return true; }); }
 
-  for (const move of moves) {
-    const key = `${move.section}:${move.name.toLowerCase()}`;
-    const existing = grouped.get(key);
-    if (existing) {
-      existing.details = dedupe([...existing.details, ...move.details]);
-      continue;
-    }
-
-    grouped.set(key, { ...move, details: dedupe(move.details) });
+function mergeMoves(moves: Move[]) {
+  const g = new Map<string, Move>();
+  for (const m of moves) {
+    const k = `${m.section}:${m.name.toLowerCase()}`;
+    const ex = g.get(k);
+    if (ex) { ex.details = dedupe([...ex.details, ...m.details]); continue; }
+    g.set(k, { ...m, details: dedupe(m.details) });
   }
-
-  return [...grouped.values()];
+  return [...g.values()];
 }
 
-function extractMovesFromDocs(documentationFiles: DocumentationFile[]) {
-  const results: MoveEntry[] = [];
-
-  for (const doc of documentationFiles) {
-    const lines = doc.content.split(/\n/);
-    let currentSection: SectionName = "other";
-    let currentMove: MoveEntry | null = null;
-
-    for (const rawLine of lines) {
-      const line = normalizeLine(rawLine);
-      if (!line) continue;
-
-      const detectedSection = detectSection(line);
-      if (detectedSection !== "other") {
-        currentSection = detectedSection;
-        currentMove = null;
-        continue;
-      }
-
-      if (currentSection === "other") continue;
-
-      if (isLikelyMoveName(line)) {
-        currentMove = {
-          name: line,
-          section: currentSection,
-          details: [],
-          source: doc.name,
-        };
-        results.push(currentMove);
-        continue;
-      }
-
-      if (!currentMove) continue;
-      if (isCommandLike(line) || line.length <= 40) {
-        currentMove.details.push(line);
-      }
+function extractFromDocs(docs: DocFile[]) {
+  const results: Move[] = [];
+  for (const doc of docs) {
+    let sec: Section = "other", cur: Move | null = null;
+    for (const raw of doc.content.split(/\n/)) {
+      const line = normLine(raw); if (!line) continue;
+      const ds = detectSec(line);
+      if (ds !== "other") { sec = ds; cur = null; continue; }
+      if (sec === "other") continue;
+      if (isMoveName(line)) { cur = { name: line, section: sec, details: [], source: doc.name }; results.push(cur); continue; }
+      if (!cur) continue;
+      if (isCmd(line) || line.length <= 40) cur.details.push(line);
     }
   }
-
-  return mergeMoves(results).filter((move) => move.details.length > 0 || move.name.length > 0);
+  return mergeMoves(results).filter(m => m.details.length > 0 || m.name.length > 0);
 }
 
-function inferFallbackMoves(commands: CommandEntry[]) {
-  return commands
-    .filter((entry) => /qcf2|qcf|qcb|dp|pile|bqcd|holdfwd2|holdback2|holdup2|roll|counter|recover/i.test(entry.name))
-    .map<MoveEntry>((entry) => ({
-      name: entry.name,
-      section: /qcf2/i.test(entry.name) ? "hyper" : /roll|counter|recover|hold/i.test(entry.name) ? "extra" : "special",
-      details: [entry.commandReadable || entry.command],
-      source: ".cmd",
-    }));
+function fallbackFromCmd(cmds: CmdEntry[]) {
+  return cmds.filter(e => /qcf2|qcf|qcb|dp|pile|bqcd|holdfwd2|holdback2|holdup2|roll|counter|recover/i.test(e.name))
+    .map<Move>(e => ({ name: e.name, section: /qcf2/i.test(e.name) ? "hyper" : /roll|counter|recover|hold/i.test(e.name) ? "extra" : "special", details: [e.commandReadable || e.command], source: ".cmd" }));
 }
 
-function renderSection(title: string, moves: MoveEntry[]) {
+function renderSection(title: string, moves: Move[]) {
   if (!moves.length) return "";
-  return [
-    `<#f0f000>:${title}:</>`,
-    ...moves.flatMap((move) => [
-      `<#00ff00>${move.name}</>`,
-      ...(move.details.length ? renderDetails(move.details) : ["  (sem detalhe textual; extraído do .cmd)"]),
-    ]),
-    "",
-  ].join("\n");
+  return [`<#f0f000>:${title}:</>`, ...moves.flatMap(m => [`<#00ff00>${m.name}</>`, ...(m.details.length ? renderDetails(m.details) : ["  (extraído do .cmd)"])]), ""].join("\n");
 }
 
 serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
-
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   try {
-    const {
-      name, displayname, author, folderName, comments,
-      commands, documentationFiles,
-    } = await req.json();
+    const { name, displayname, author, commands, documentationFiles } = await req.json();
+    const cmds = (commands || []) as CmdEntry[];
+    const docs = ((documentationFiles || []) as DocFile[]).slice(0, 20);
 
-    const normalizedCommands = (commands || []) as CommandEntry[];
-    const normalizedDocs = ((documentationFiles || []) as DocumentationFile[]).slice(0, 20);
+    console.log("[generate-movelist v6.0] docs:", docs.map(d => d.name));
 
-    console.log("[generate-movelist v5.0] docs:", normalizedDocs.map(d => d.name));
+    const docMoves = extractFromDocs(docs);
+    console.log("[generate-movelist v6.0] documented moves:", docMoves.map(m => `${m.section}:${m.name}`));
 
-    const identity = extractCharacterIdentityLocally({
-      name,
-      displayname,
-      author,
-      folderName,
-      comments,
-      moveNames: normalizedCommands.map((entry) => entry.name),
-      documentationFiles: normalizedDocs,
-    });
+    const fb = docMoves.length ? [] : fallbackFromCmd(cmds);
+    const all = mergeMoves([...docMoves, ...fb]);
 
-    const documentedMoves = extractMovesFromDocs(normalizedDocs);
-    console.log("[generate-movelist v5.0] documented moves:", documentedMoves.map(m => `${m.section}:${m.name}`));
+    const specials = all.filter(m => m.section === "special");
+    const hypers = all.filter(m => m.section === "hyper");
+    const extras = all.filter(m => m.section === "extra");
 
-    const fallbackMoves = documentedMoves.length ? [] : inferFallbackMoves(normalizedCommands);
-    const allMoves = mergeMoves([...documentedMoves, ...fallbackMoves]);
-
-    const specialMoves = allMoves.filter((move) => move.section === "special");
-    const hyperMoves = allMoves.filter((move) => move.section === "hyper");
-    const extraMoves = allMoves.filter((move) => move.section === "extra");
-
-    const headerName = identity.knownAs ? `${identity.displayName} (${identity.knownAs})` : identity.displayName;
+    const charName = sanitizeText(displayname || name || "Personagem");
     const movelistDat = [
-      `<#f0f000>:${headerName}:</>`,
+      `<#f0f000>:${charName}:</>`,
       `Author: ${sanitizeText(author || "Não informado")}`,
       "",
       `<#f0f000>:COMMANDS:</>`,
@@ -238,27 +128,19 @@ serve(async (req) => {
       ` → →              Dash`,
       ` ← ←              Back Dash`,
       ` ↓, ↑             Pulo alto / salto`,
-      ` A B C / X Y Z    Botões do personagem`,
+      ` A B C / X Y Z    Botões`,
       ` Start            Taunt`,
       "",
-      renderSection("SPECIAL ATTACKS", specialMoves),
-      renderSection("SUPER MOVES", hyperMoves),
-      renderSection("EXTRAS", extraMoves),
+      renderSection("SPECIAL ATTACKS", specials),
+      renderSection("SUPER MOVES", hypers),
+      renderSection("EXTRAS", extras),
       "- End of Commands -",
     ].filter(Boolean).join("\n");
 
-    const documentedCount = documentedMoves.length;
-    const totalCount = allMoves.length || 1;
-    const confidence = Math.max(60, Math.min(99, Math.round((documentedCount / totalCount) * 100) || 70));
-
-    return new Response(JSON.stringify({ movelistDat, confidence }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    const conf = Math.max(60, Math.min(99, Math.round((docMoves.length / (all.length || 1)) * 100) || 70));
+    return new Response(JSON.stringify({ movelistDat, confidence: conf }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (e) {
     console.error("generate-movelist error:", e);
-    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Erro desconhecido" }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Erro desconhecido" }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
 });
