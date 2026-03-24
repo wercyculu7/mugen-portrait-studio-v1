@@ -188,6 +188,25 @@ function isDocumentationFile(path: string): boolean {
   return docExtensions.has(ext) || docKeywords.some((keyword) => fileName.includes(keyword));
 }
 
+/**
+ * Decode binary data trying UTF-8 first, falling back to Windows-1252 (Latin-1)
+ * to handle old MUGEN files that use ANSI encoding.
+ */
+function decodeTextSmart(bytes: Uint8Array): string {
+  // Try UTF-8 first
+  const utf8 = new TextDecoder('utf-8', { fatal: true });
+  try {
+    const text = utf8.decode(bytes);
+    // Check for replacement characters that indicate bad decode
+    if (!text.includes('\uFFFD')) return text;
+  } catch {
+    // UTF-8 failed, fall through
+  }
+  // Fallback to Windows-1252 (covers Latin chars like é, ã, á, etc.)
+  const latin = new TextDecoder('windows-1252', { fatal: false });
+  return latin.decode(bytes);
+}
+
 function normalizeDocumentationText(text: string): string {
   return text
     .replace(/\r/g, '')
