@@ -84,69 +84,104 @@ function convertCommand(raw: string): string {
   const commentNote = commentMatch ? ` (${commentMatch[1]})` : '';
   cleaned = cleaned.replace(/;.*$/, '').trim();
 
-  // Split direction+button by last +
+  // Strip MUGEN modifiers: ~ (release), / (hold), $ (charge)
+  cleaned = cleaned.replace(/[~$/]/g, '');
+
+  const BUTTONS = new Set(['a','b','c','x','y','z','s']);
+  const DIRS = new Set(['U','D','F','B','UF','UB','DF','DB']);
+
+  // If there's a + sign, split on the last one (direction+button or button+button)
   const plusIndex = cleaned.lastIndexOf('+');
-  if (plusIndex <= 0) {
-    // No + or starts with + — just return cleaned
-    const btn = BUTTON_MAP[cleaned.toLowerCase()];
-    return (btn || cleaned) + commentNote;
+  if (plusIndex > 0) {
+    const left = cleaned.substring(0, plusIndex).trim();
+    const right = cleaned.substring(plusIndex + 1).trim();
+
+    // If left has commas → direction sequence + button combo
+    if (left.includes(',')) {
+      const tokens = left.split(',').map(d => d.trim().toUpperCase()).filter(Boolean);
+      const dirStr = convertDirTokens(tokens);
+      const buttons = right.split('/').map(b => BUTTON_MAP[b.trim().toLowerCase()] || `^${b.trim().toUpperCase()}`);
+      return `${dirStr} ${buttons.join('/')}${commentNote}`;
+    }
+
+    // button+button (b+c) or direction+button (F+c)
+    const leftBtn = BUTTON_MAP[left.toLowerCase()];
+    const rightBtn = BUTTON_MAP[right.toLowerCase()];
+    if (leftBtn && rightBtn && BUTTONS.has(left.toLowerCase())) {
+      return `${leftBtn}+${rightBtn}${commentNote}`;
+    }
+    // direction+button
+    const dirStr = convertDirTokens([left.toUpperCase()]);
+    const buttons = right.split('/').map(b => BUTTON_MAP[b.trim().toLowerCase()] || `^${b.trim().toUpperCase()}`);
+    return `${dirStr} ${buttons.join('/')}${commentNote}`;
   }
 
-  const left = cleaned.substring(0, plusIndex).trim();
-  const right = cleaned.substring(plusIndex + 1).trim();
+  // No + sign — all comma-separated (CMD format like "D,DF,F,z")
+  if (cleaned.includes(',')) {
+    const allTokens = cleaned.split(',').map(t => t.trim()).filter(Boolean);
 
-  // If left has commas → direction sequence + button
-  if (left.includes(',')) {
-    const dirTokens = left.split(',').map(d => d.trim().toUpperCase()).filter(Boolean);
-    let mugenDir = '';
-    let remaining = [...dirTokens];
+    // Separate trailing buttons from directional tokens
+    const dirTokens: string[] = [];
+    const btnTokens: string[] = [];
+    for (const token of allTokens) {
+      if (BUTTONS.has(token.toLowerCase())) {
+        btnTokens.push(token);
+      } else if (DIRS.has(token.toUpperCase())) {
+        dirTokens.push(token.toUpperCase());
+      } else {
+        // Unknown — could be direction abbreviation
+        dirTokens.push(token.toUpperCase());
+      }
+    }
 
-    while (remaining.length > 0) {
-      let matched = false;
-      for (const seq of SEQUENCE_MAP) {
-        if (remaining.length >= seq.pattern.length) {
-          const slice = remaining.slice(0, seq.pattern.length);
-          if (slice.every((d, i) => d === seq.pattern[i])) {
-            mugenDir += seq.notation;
-            remaining = remaining.slice(seq.pattern.length);
-            matched = true;
-            break;
-          }
+    if (dirTokens.length > 0 && btnTokens.length > 0) {
+      const dirStr = convertDirTokens(dirTokens);
+      const buttons = btnTokens.map(b => BUTTON_MAP[b.toLowerCase()] || `^${b.toUpperCase()}`);
+      return `${dirStr} ${buttons.join('+')}${commentNote}`;
+    }
+
+    // All directions, no buttons (like F,F)
+    if (dirTokens.length > 0) {
+      return `${convertDirTokens(dirTokens)}${commentNote}`;
+    }
+
+    // All buttons (like a,a,a — AI stuff, but just in case)
+    const buttons = btnTokens.map(b => BUTTON_MAP[b.toLowerCase()] || `^${b.toUpperCase()}`);
+    return `${buttons.join('+')}${commentNote}`;
+  }
+
+  // Single token
+  const btn = BUTTON_MAP[cleaned.toLowerCase()];
+  return (btn || cleaned) + commentNote;
+}
+
+/** Convert array of directional tokens to arrow notation */
+function convertDirTokens(tokens: string[]): string {
+  let result = '';
+  let remaining = [...tokens];
+
+  while (remaining.length > 0) {
+    let matched = false;
+    for (const seq of SEQUENCE_MAP) {
+      if (remaining.length >= seq.pattern.length) {
+        const slice = remaining.slice(0, seq.pattern.length);
+        if (slice.every((d, i) => d === seq.pattern[i])) {
+          result += seq.notation;
+          remaining = remaining.slice(seq.pattern.length);
+          matched = true;
+          break;
         }
       }
-      if (!matched) {
-        mugenDir += `_${remaining.shift()}`;
-      }
     }
-
-    // Handle multiple buttons like "X/Y"
-    const buttons = right.split('/').map(b => BUTTON_MAP[b.trim().toLowerCase()] || `^${b.trim().toUpperCase()}`);
-    return `${mugenDir} ${buttons.join('/')}${commentNote}`;
-  }
-
-  // No commas in left — could be single direction + button ("B+b", "F+c")
-  // or button+button ("b+c")
-  const leftBtn = BUTTON_MAP[left.toLowerCase()];
-  const rightBtn = BUTTON_MAP[right.toLowerCase()];
-  
-  // Both are buttons → button combo
-  if (leftBtn && rightBtn && /^[abcxyz]$/i.test(left)) {
-    return `${leftBtn}+${rightBtn}${commentNote}`;
-  }
-
-  // Left is a direction
-  const dirTokens = [left.toUpperCase()];
-  let mugenDir = '';
-  for (const seq of SEQUENCE_MAP) {
-    if (seq.pattern.length === 1 && seq.pattern[0] === dirTokens[0]) {
-      mugenDir = seq.notation;
-      break;
+    if (!matched) {
+      const token = remaining.shift()!;
+      // Try single-token match
+      const singleMatch = SEQUENCE_MAP.find(s => s.pattern.length === 1 && s.pattern[0] === token);
+      result += singleMatch ? singleMatch.notation : `_${token}`;
     }
   }
-  if (!mugenDir) mugenDir = `_${left.toUpperCase()}`;
-  
-  const buttons = right.split('/').map(b => BUTTON_MAP[b.trim().toLowerCase()] || `^${b.trim().toUpperCase()}`);
-  return `${mugenDir} ${buttons.join('/')}${commentNote}`;
+
+  return result;
 }
 
 /**
@@ -394,20 +429,21 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
       'recovery',
     ]);
     const AI_NAME_RE = /^AI_?\d+$/i;
-    const DIRECTIONAL_RE = /[UDFB]/; // Must contain at least one directional
+    const SYSTEM_NAME_RE = /^(FF|BB|GC_\w+)$/i;
+    const BUTTONS = new Set(['a','b','c','x','y','z','s']);
 
     const realMoves = charData.cmd.commands.filter(cmd => {
       if (!cmd.command || !cmd.name) return false;
       const nameLower = cmd.name.toLowerCase().trim();
-      // Exclude AI commands
       if (AI_NAME_RE.test(cmd.name.trim())) return false;
-      // Exclude basic/system commands
       if (EXCLUDED_NAMES.has(nameLower)) return false;
-      // Exclude commands like "FF", "BB" (just dashes)
-      if (/^(FF|BB)$/i.test(cmd.name.trim())) return false;
-      // Must have a directional input (D, DF, F, B, etc.) in the command string
-      const parts = cmd.command.replace(/[~$\/]/g, '').split(/[,+]/);
-      return parts.some(p => DIRECTIONAL_RE.test(p.trim().toUpperCase()) && p.trim().length <= 2);
+      if (SYSTEM_NAME_RE.test(cmd.name.trim())) return false;
+      // Parse command tokens — must have at least one button (a-z) paired with a directional
+      const cleaned = cmd.command.replace(/[~$/]/g, '');
+      const parts = cleaned.split(/[,+]/).map(p => p.trim().toLowerCase()).filter(Boolean);
+      const hasButton = parts.some(p => BUTTONS.has(p));
+      const hasDir = parts.some(p => ['u','d','f','b','uf','ub','df','db'].includes(p));
+      return hasButton && hasDir;
     });
 
     if (realMoves.length > 0) {
