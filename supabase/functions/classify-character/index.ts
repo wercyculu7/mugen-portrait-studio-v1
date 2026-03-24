@@ -1,3 +1,4 @@
+// v3.0 - 2026-03-24 - Lê todos os arquivos, reasoning em PT-BR, tipos em inglês
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
 const corsHeaders = {
