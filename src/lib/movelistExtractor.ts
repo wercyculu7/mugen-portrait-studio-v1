@@ -42,30 +42,30 @@ export interface MovelistResult {
 // ==================== COMMAND CONVERSION ====================
 
 const SEQUENCE_MAP: Array<{ pattern: string[]; notation: string }> = [
-  { pattern: ['D','DF','F','D','DF','F'], notation: '↓↘→↓↘→' },
-  { pattern: ['D','DB','B','D','DB','B'], notation: '↓↙←↓↙←' },
-  { pattern: ['D','DF','F'], notation: '↓↘→' },
-  { pattern: ['D','DB','B'], notation: '↓↙←' },
-  { pattern: ['F','D','DF'], notation: '→↓↘' },
-  { pattern: ['B','D','DB'], notation: '←↓↙' },
-  { pattern: ['B','DB','D','DF','F'], notation: '←↙↓↘→' },
-  { pattern: ['F','DF','D','DB','B'], notation: '→↘↓↙←' },
-  { pattern: ['F','D','DB','B'], notation: '→↓↙←' },
-  { pattern: ['B','D','DB','F'], notation: '←↓↙→' },
-  { pattern: ['F','F'], notation: '→→' },
-  { pattern: ['B','B'], notation: '←←' },
-  { pattern: ['D','D','D'], notation: '↓↓↓' },
-  { pattern: ['D','D'], notation: '↓↓' },
-  { pattern: ['U','U'], notation: '↑↑' },
-  { pattern: ['D','U'], notation: '↓↑' },
-  { pattern: ['D'], notation: '↓' },
-  { pattern: ['U'], notation: '↑' },
-  { pattern: ['F'], notation: '→' },
-  { pattern: ['B'], notation: '←' },
-  { pattern: ['DF'], notation: '↘' },
-  { pattern: ['DB'], notation: '↙' },
-  { pattern: ['UF'], notation: '↗' },
-  { pattern: ['UB'], notation: '↖' },
+  { pattern: ['D','DF','F','D','DF','F'], notation: '_QCF_QCF' },
+  { pattern: ['D','DB','B','D','DB','B'], notation: '_QCB_QCB' },
+  { pattern: ['D','DF','F'], notation: '_QCF' },
+  { pattern: ['D','DB','B'], notation: '_QCB' },
+  { pattern: ['F','D','DF'], notation: '_DSF' },
+  { pattern: ['B','D','DB'], notation: '_RDSF' },
+  { pattern: ['B','DB','D','DF','F'], notation: '_HCF' },
+  { pattern: ['F','DF','D','DB','B'], notation: '_HCB' },
+  { pattern: ['F','D','DB','B'], notation: '_HCB' },
+  { pattern: ['B','D','DB','F'], notation: '_HCF' },
+  { pattern: ['F','F'], notation: '_F_F' },
+  { pattern: ['B','B'], notation: '_B_B' },
+  { pattern: ['D','D','D'], notation: '_D_D_D' },
+  { pattern: ['D','D'], notation: '_D_D' },
+  { pattern: ['U','U'], notation: '_U_U' },
+  { pattern: ['D','U'], notation: '_D_U' },
+  { pattern: ['D'], notation: '_D' },
+  { pattern: ['U'], notation: '_U' },
+  { pattern: ['F'], notation: '_F' },
+  { pattern: ['B'], notation: '_B' },
+  { pattern: ['DF'], notation: '_DF' },
+  { pattern: ['DB'], notation: '_DB' },
+  { pattern: ['UF'], notation: '_UF' },
+  { pattern: ['UB'], notation: '_UB' },
 ];
 
 const BUTTON_MAP: Record<string, string> = {
@@ -74,16 +74,16 @@ const BUTTON_MAP: Record<string, string> = {
   's': 'Start',
 };
 
-// ==================== ARROW CONVERSION (universal) ====================
+// ==================== DIRECTION CONVERSION (QCF/QCB notation) ====================
 
-const DIR_ARROW: Record<string, string> = {
-  'F': '→', 'B': '←', 'D': '↓', 'U': '↑',
-  'DF': '↘', 'DB': '↙', 'UF': '↗', 'UB': '↖',
+const DIR_NOTATION: Record<string, string> = {
+  'F': '_F', 'B': '_B', 'D': '_D', 'U': '_U',
+  'DF': '_DF', 'DB': '_DB', 'UF': '_UF', 'UB': '_UB',
 };
 
-const NUMPAD_ARROW: Record<string, string> = {
-  '1': '↙', '2': '↓', '3': '↘', '4': '←',
-  '6': '→', '7': '↖', '8': '↑', '9': '↗',
+const NUMPAD_DIR: Record<string, string> = {
+  '1': '_DB', '2': '_D', '3': '_DF', '4': '_B',
+  '6': '_F', '7': '_UB', '8': '_U', '9': '_UF',
 };
 
 /** Split compound direction token greedily: FDF → [F, DF] */
@@ -106,22 +106,40 @@ function splitDirToken(token: string): string[] | null {
   return result.length > 0 ? result : null;
 }
 
-/** Convert _F_DF_D_DB_B_ underscore notation to arrows →↘↓↙← */
+/** Convert _F_DF_D_DB_B_ underscore notation to QCF/QCB shorthand */
 function convertUnderscoreDirs(text: string): string {
   return text.replace(/_([A-Z]+(?:_[A-Z]+)*)_/g, (match) => {
     const tokens = match.split('_').filter(Boolean);
+    // Try to match the full sequence against SEQUENCE_MAP
+    for (const seq of SEQUENCE_MAP) {
+      if (seq.pattern.length === tokens.length && seq.pattern.every((p, i) => p === tokens[i])) {
+        return seq.notation;
+      }
+    }
+    // Fallback: convert each token individually
     let result = '';
     for (const token of tokens) {
-      if (DIR_ARROW[token]) {
-        result += DIR_ARROW[token];
+      if (DIR_NOTATION[token]) {
+        result += DIR_NOTATION[token];
       } else if (token === 'AIR') {
-        result += '(ar)';
+        result += ' (ar)';
       } else {
         const split = splitDirToken(token);
         if (split) {
-          result += split.map(d => DIR_ARROW[d]!).join('');
+          // Try matching split tokens against sequences
+          let seqMatched = false;
+          for (const seq of SEQUENCE_MAP) {
+            if (seq.pattern.length === split.length && seq.pattern.every((p, i) => p === split[i])) {
+              result += seq.notation;
+              seqMatched = true;
+              break;
+            }
+          }
+          if (!seqMatched) {
+            result += split.map(d => DIR_NOTATION[d] || `_${d}`).join('');
+          }
         } else {
-          return match;
+          return match; // can't parse, keep original
         }
       }
     }
@@ -129,14 +147,24 @@ function convertUnderscoreDirs(text: string): string {
   });
 }
 
-/** Convert numpad notation: 236 A → ↓↘→ A */
+/** Convert numpad notation: 236 A → _QCF A */
 function convertNumpadDirs(text: string): string {
   let result = text.replace(/\b([1-46-9]{2,})\s+([ABCXYZabcxyz])\b/g, (_, nums, btn) => {
-    const arrows = (nums as string).split('').map((d: string) => NUMPAD_ARROW[d] || d).join('');
-    return `${arrows} ${btn}`;
+    const tokens = (nums as string).split('').map((d: string) => {
+      const dir = { '1': 'DB', '2': 'D', '3': 'DF', '4': 'B', '6': 'F', '7': 'UB', '8': 'U', '9': 'UF' }[d];
+      return dir || d;
+    });
+    // Try sequence match
+    for (const seq of SEQUENCE_MAP) {
+      if (seq.pattern.length === tokens.length && seq.pattern.every((p, i) => p === tokens[i])) {
+        return `${seq.notation} ${btn}`;
+      }
+    }
+    const notation = tokens.map((d: string) => NUMPAD_DIR[d] || `_${d}`).join('');
+    return `${notation} ${btn}`;
   });
   result = result.replace(/…\s*([1-46-9])\s+([ABCXYZabcxyz])/g, (_, num, btn) => {
-    return `…${NUMPAD_ARROW[num as string] || num} ${btn}`;
+    return `…${NUMPAD_DIR[num as string] || num} ${btn}`;
   });
   return result;
 }
@@ -201,8 +229,8 @@ function formatMovelistDatSection(line: string): string {
   return line;
 }
 
-/** Apply all direction-to-arrow conversions to a line */
-function arrowifyLine(line: string): string {
+/** Apply all direction and button conversions to a line */
+function convertLine(line: string): string {
   let result = convertUnderscoreDirs(line);
   result = convertNumpadDirs(result);
   result = convertButtonAliases(result);
@@ -510,7 +538,7 @@ function processDocFile(doc: CharacterDocumentationFile): { lines: string[]; sec
     let processed = trimmed.replace(/^[\u00AE\u24C7®•*►▸·→]+\s*/, '');
 
     // Apply arrow conversion to all lines
-    const arrowified = arrowifyLine(processed);
+    const arrowified = convertLine(processed);
     if (isCommandLine(processed) || /\b[1-46-9]{2,}\s+[ABCXYZabcxyz]\b/.test(processed)) {
       outputLines.push(` ${isCommandLine(processed) ? convertCommand(processed) : arrowified}`);
       moveCount++;
@@ -586,7 +614,7 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
   if (movelistDatFile) {
     const rawContent = movelistDatFile.content.replace(/\r/g, '');
     const convertedLines = rawContent.split('\n').map(line => {
-      let processed = arrowifyLine(line);
+      let processed = convertLine(line);
       processed = formatMovelistDatSection(processed);
       return processed;
     });

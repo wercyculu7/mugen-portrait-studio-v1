@@ -43,7 +43,7 @@ function isMoveName(line: string) {
 }
 
 function fmtCmd(line: string) {
-  return normLine(line).replace(/\bD\b/g, "↓").replace(/\bDF\b/g, "↘").replace(/\bDB\b/g, "↙").replace(/\bF\b/g, "→").replace(/\bB\b/g, "←").replace(/\bU\b/g, "↑")
+  return normLine(line)
     .replace(/\s*\+\s*/g, " + ").replace(/\s*,\s*/g, ", ")
     .replace(/\ba\b/g, "A").replace(/\bb\b/g, "B").replace(/\bc\b/g, "C").replace(/\bx\b/g, "X").replace(/\by\b/g, "Y").replace(/\bz\b/g, "Z").replace(/\bs\b/g, "Start").trim();
 }
@@ -123,13 +123,13 @@ serve(async (req) => {
       `Author: ${sanitizeText(author || "Não informado")}`,
       "",
       `<#f0f000>:COMMANDS:</>`,
-      ` → / ←            Movimento`,
-      ` ↓                Agachar`,
-      ` → →              Dash`,
-      ` ← ←              Back Dash`,
-      ` ↓, ↑             Pulo alto / salto`,
-      ` A B C / X Y Z    Botões`,
-      ` Start            Taunt`,
+      ` _F / _B            Movimento`,
+      ` _D                 Agachar`,
+      ` _F_F               Dash`,
+      ` _B_B               Back Dash`,
+      ` _D_U               Pulo alto / salto`,
+      ` A B C / X Y Z      Botões`,
+      ` Start              Taunt`,
       "",
       renderSection("SPECIAL ATTACKS", specials),
       renderSection("SUPER MOVES", hypers),
