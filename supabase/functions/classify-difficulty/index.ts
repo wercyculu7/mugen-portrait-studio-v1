@@ -126,6 +126,7 @@ serve(async (req) => {
 
     const stats = input.stats || {};
     const analysis = input.hitdefAnalysis || {};
+    const ai = input.aiAnalysis || {};
     const prompt = `Você é um analista de dificuldade de personagens MUGEN. Com base nos dados abaixo, refine a classificação de dificuldade.
 
 PERSONAGEM: ${input.displayname || input.name || "não informado"}
@@ -148,6 +149,13 @@ ANÁLISE DE HITDEF:
 - Total de Golpes: ${input.moveCount || 0}
 - Score total do parser: ${analysis.totalScore || 0}/100
 
+ANÁLISE DE IA/AGRESSIVIDADE:
+- Comandos de IA no .cmd: ${ai.aiCommandCount || 0}
+- Arquivo de IA dedicado: ${ai.hasAIFile ? "SIM" : "NÃO"}
+- ChangeStates na IA: ${ai.aiChangeStateCount || 0}
+- Triggers inteligentes (p2dist, p2movetype, enemynear): ${ai.aiTriggerComplexity || 0}
+${ai.hasAIFile ? "⚠️ ATENÇÃO: Este personagem possui IA dedicada, o que indica comportamento agressivo e calculado. Personagens com IA dedicada geralmente são mais difíceis." : ""}
+
 COMENTÁRIOS DOS ARQUIVOS:
 ${(input.comments || []).slice(0, 8).join(" | ").slice(0, 2000) || "Nenhum comentário relevante"}
 
@@ -155,7 +163,7 @@ Determine:
 1. ORDER final (1, 3, 4 ou 5)
 2. LEVEL (1-5)
 3. BADGE (Normal, Hard, Extreme ou Good)
-4. Explicação curta em português brasileiro
+4. Explicação curta em português brasileiro (mencione a agressividade da IA se relevante)
 5. Confiança de 0 a 100`;
 
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
