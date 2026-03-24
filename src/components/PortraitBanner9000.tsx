@@ -30,7 +30,8 @@ const NAME_1 = { x: 107, y: 252, w: 523, h: 143 };
 const NAME_2 = { x: 2027, y: 252, w: 523, h: 143 };
 
 // Default alignment for 206x206 portrait box
-const DEFAULT_CHAR_ALIGN = { scale: 1, offsetX: 0, offsetY: 0 };
+const DEFAULT_CHAR_ALIGN = { scale: 1.60, offsetX: 0, offsetY: -50 };
+const RESET_CHAR_ALIGN = { scale: 1, offsetX: 0, offsetY: 0 };
 
 interface LayerDef {
   id: string;
@@ -410,10 +411,11 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
             <p className="text-[11px] text-muted-foreground">Puxa automaticamente o PNG do compositor 9001</p>
           </div>
           <div className="p-4 space-y-4">
-            {/* Character preview */}
-            <div className="flex justify-center">
+            {/* Character preview + info side by side */}
+            <div className="flex gap-4">
+              {/* Square preview on the left */}
               <div
-                className="relative rounded-lg border border-border overflow-hidden"
+                className="relative shrink-0 rounded-lg border border-border overflow-hidden"
                 style={{
                   width: CHAR_PREVIEW_SIZE,
                   height: CHAR_PREVIEW_SIZE,
@@ -454,21 +456,21 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
                   </div>
                 )}
               </div>
-            </div>
 
-            {/* Alignment info */}
-            <div className="grid gap-2 grid-cols-3">
-              <div className="rounded-lg border border-border bg-muted/20 px-3 py-2">
-                <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Zoom</div>
-                <div className="text-sm font-medium text-foreground">{charAlign.scale.toFixed(2)}x</div>
-              </div>
-              <div className="rounded-lg border border-border bg-muted/20 px-3 py-2">
-                <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Offset X</div>
-                <div className="text-sm font-medium text-foreground">{Math.round(charAlign.offsetX)} px</div>
-              </div>
-              <div className="rounded-lg border border-border bg-muted/20 px-3 py-2">
-                <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Offset Y</div>
-                <div className="text-sm font-medium text-foreground">{Math.round(charAlign.offsetY)} px</div>
+              {/* Info boxes stacked vertically on the right */}
+              <div className="flex flex-col gap-2 flex-1 justify-center">
+                <div className="rounded-lg border border-border bg-muted/20 px-3 py-2">
+                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Zoom</div>
+                  <div className="text-sm font-medium text-foreground">{charAlign.scale.toFixed(2)}x</div>
+                </div>
+                <div className="rounded-lg border border-border bg-muted/20 px-3 py-2">
+                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Offset X</div>
+                  <div className="text-sm font-medium text-foreground">{Math.round(charAlign.offsetX)} px</div>
+                </div>
+                <div className="rounded-lg border border-border bg-muted/20 px-3 py-2">
+                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Offset Y</div>
+                  <div className="text-sm font-medium text-foreground">{Math.round(charAlign.offsetY)} px</div>
+                </div>
               </div>
             </div>
 
@@ -527,7 +529,7 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setCharAlign({ scale: 1, offsetX: 0, offsetY: 0 })}
+                onClick={() => setCharAlign({ ...RESET_CHAR_ALIGN })}
               >
                 Resetar posição
               </Button>
