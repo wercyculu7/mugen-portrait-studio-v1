@@ -123,6 +123,11 @@ export function PortraitBanner9000({ characterImage, characterName, className, o
   const [charAlign, setCharAlign] = useState({ ...DEFAULT_CHAR_ALIGN });
   const [showMoldeRosa, setShowMoldeRosa] = useState(true);
 
+  // Notify parent of charAlign changes
+  useEffect(() => {
+    onCharAlignChange?.(charAlign);
+  }, [charAlign, onCharAlignChange]);
+
   // Name offset per side
   const [nameOffsetL, setNameOffsetL] = useState({ x: 0, y: 0 });
   const [nameOffsetR, setNameOffsetR] = useState({ x: 0, y: 0 });
