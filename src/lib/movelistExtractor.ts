@@ -74,16 +74,16 @@ const BUTTON_MAP: Record<string, string> = {
   's': 'Start',
 };
 
-// ==================== ARROW CONVERSION (universal) ====================
+// ==================== DIRECTION CONVERSION (QCF/QCB notation) ====================
 
-const DIR_ARROW: Record<string, string> = {
-  'F': '→', 'B': '←', 'D': '↓', 'U': '↑',
-  'DF': '↘', 'DB': '↙', 'UF': '↗', 'UB': '↖',
+const DIR_NOTATION: Record<string, string> = {
+  'F': '_F', 'B': '_B', 'D': '_D', 'U': '_U',
+  'DF': '_DF', 'DB': '_DB', 'UF': '_UF', 'UB': '_UB',
 };
 
-const NUMPAD_ARROW: Record<string, string> = {
-  '1': '↙', '2': '↓', '3': '↘', '4': '←',
-  '6': '→', '7': '↖', '8': '↑', '9': '↗',
+const NUMPAD_DIR: Record<string, string> = {
+  '1': '_DB', '2': '_D', '3': '_DF', '4': '_B',
+  '6': '_F', '7': '_UB', '8': '_U', '9': '_UF',
 };
 
 /** Split compound direction token greedily: FDF → [F, DF] */
