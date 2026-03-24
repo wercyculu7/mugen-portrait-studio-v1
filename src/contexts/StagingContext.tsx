@@ -15,6 +15,7 @@ import { supabase } from '@/integrations/supabase/client';
 import type { ClassifyResult } from '@/components/CharacterTypePanel';
 import type { MovelistResult } from '@/components/MovelistPanel';
 import type { DifficultyResult } from '@/components/DifficultyPanel';
+import { normalizeClassifyResult, normalizeRenameResult } from '@/lib/aiReasoning';
 
 interface RenameResult {
   displayName: string;
@@ -134,11 +135,20 @@ export function StagingProvider({ children }: { children: ReactNode }) {
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
 
-      setAIResult(charId, 'rename', data as RenameResult);
+      const normalizedRename = normalizeRenameResult(data as RenameResult, {
+        name: char.parsedData.def.name,
+        displayname: char.parsedData.def.displayname,
+        folderName: char.originalFolderName,
+        comments: char.parsedData.def.comments,
+        moveNames,
+        documentationFiles: char.parsedData.documentationFiles,
+      });
+
+      setAIResult(charId, 'rename', normalizedRename);
       setCharacters(prev => prev.map(c =>
-        c.id === charId ? { ...c, displayName: data.displayName, finalName: data.folderName } : c
+        c.id === charId ? { ...c, displayName: normalizedRename.displayName, finalName: normalizedRename.folderName } : c
       ));
-      toast.success(`IA identificou: ${data.displayName}`);
+      toast.success(`IA identificou: ${normalizedRename.displayName}`);
     } catch (err: any) {
       console.error(err);
       toast.error(err.message || 'Erro ao renomear com IA');
@@ -169,7 +179,16 @@ export function StagingProvider({ children }: { children: ReactNode }) {
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
 
-      setAIResult(charId, 'classify', data as ClassifyResult);
+      const normalizedClassify = normalizeClassifyResult(data as ClassifyResult, {
+        name: char.parsedData.def.name,
+        displayname: char.parsedData.def.displayname,
+        folderName: char.originalFolderName,
+        comments: char.parsedData.def.comments,
+        moveNames,
+        documentationFiles: char.parsedData.documentationFiles,
+      });
+
+      setAIResult(charId, 'classify', normalizedClassify);
       toast.success(`Tipo classificado com sucesso`);
     } catch (err: any) {
       console.error(err);
@@ -256,9 +275,18 @@ export function StagingProvider({ children }: { children: ReactNode }) {
           },
         });
         if (!renameError && renameData && !renameData.error) {
-          setAIResult(char.id, 'rename', renameData as RenameResult);
+          const normalizedRename = normalizeRenameResult(renameData as RenameResult, {
+            name: char.parsedData.def?.name,
+            displayname: char.parsedData.def?.displayname,
+            folderName: char.originalFolderName,
+            comments: char.parsedData.def?.comments,
+            moveNames,
+            documentationFiles: char.parsedData.documentationFiles,
+          });
+
+          setAIResult(char.id, 'rename', normalizedRename);
           setCharacters(prev => prev.map(c =>
-            c.id === char.id ? { ...c, displayName: renameData.displayName, finalName: renameData.folderName } : c
+            c.id === char.id ? { ...c, displayName: normalizedRename.displayName, finalName: normalizedRename.folderName } : c
           ));
         }
         setAIResult(char.id, 'isRenaming', false);
@@ -276,7 +304,16 @@ export function StagingProvider({ children }: { children: ReactNode }) {
           },
         });
         if (!classifyError && classifyData && !classifyData.error) {
-          setAIResult(char.id, 'classify', classifyData as ClassifyResult);
+          const normalizedClassify = normalizeClassifyResult(classifyData as ClassifyResult, {
+            name: char.parsedData.def?.name,
+            displayname: char.parsedData.def?.displayname,
+            folderName: char.originalFolderName,
+            comments: char.parsedData.def?.comments,
+            moveNames,
+            documentationFiles: char.parsedData.documentationFiles,
+          });
+
+          setAIResult(char.id, 'classify', normalizedClassify);
         }
         setAIResult(char.id, 'isClassifying', false);
       } catch (err) {
