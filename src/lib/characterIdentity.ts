@@ -1,0 +1,291 @@
+/**
+ * CHARACTER IDENTITY — Deterministic client-side name extraction
+ * 
+ * REGRA ABSOLUTA DE PRIORIDADE:
+ * 1. Arquivos locais (.def, documentação) — OBRIGATÓRIO
+ * 2. Internet — só se faltar knownAs
+ * 3. Fallback — nome da pasta
+ * 
+ * NUNCA inventa nome. knownAs pode ser inventado como último recurso.
+ */
+
+import type { MugenCharacterData, CharacterDocumentationFile } from '@/lib/mugenParser';
+
+export interface IdentityResult {
+  displayName: string;
+  knownAs: string;
+  slug: string;
+  folderName: string;
+  franchise: string;
+  confidence: number;
+  reasoning: string;
+}
+
+interface NameCandidate {
+  value: string;
+  score: number;
+  source: string;
+}
+
+// Tools, engines, and generic terms that should NEVER be used as character names
+const JUNK_NAMES = new Set([
+  'fighter factory', 'mugen', 'ikemen', 'elecbyte', 'winmugen',
+  'personagem original', 'character', 'chars', 'stages', 'data',
+  'readme', 'read me', 'leia-me', 'leiame', 'about', 'info',
+  'update', 'version', 'release', 'changelog', 'history',
+  'new character', 'novo personagem', 'test', 'teste',
+  'screenpack', 'lifebar', 'system', 'common', 'fight',
+]);
+
+function isJunkName(name: string): boolean {
+  const lower = name.toLowerCase().trim();
+  if (lower.length < 2) return true;
+  if (JUNK_NAMES.has(lower)) return true;
+  // Pure numbers or version strings
+  if (/^[v\d._\-]+$/.test(lower)) return true;
+  return false;
+}
+
+function cleanName(raw: string): string {
+  return raw
+    .replace(/"/g, '')
+    .replace(/©/g, '')
+    .replace(/\(.*?\)/g, '')  // remove parenthetical
+    .replace(/\[.*?\]/g, '')  // remove brackets
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function toSlug(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '')
+    .trim();
+}
+
+/**
+ * Extract ALL name candidates from local files with scoring
+ */
+function extractNameCandidates(charData: MugenCharacterData): NameCandidate[] {
+  const candidates: NameCandidate[] = [];
+
+  // 1. DEF displayname field (score: 8)
+  if (charData.def?.displayname) {
+    const cleaned = cleanName(charData.def.displayname);
+    if (!isJunkName(cleaned)) {
+      candidates.push({ value: cleaned, score: 8, source: 'def.displayname' });
+    }
+  }
+
+  // 2. DEF name field (score: 7)
+  if (charData.def?.name) {
+    const cleaned = cleanName(charData.def.name);
+    if (!isJunkName(cleaned)) {
+      candidates.push({ value: cleaned, score: 7, source: 'def.name' });
+    }
+  }
+
+  // 3. Folder name (score: 6)
+  if (charData.folderName) {
+    const cleaned = cleanName(charData.folderName);
+    if (!isJunkName(cleaned)) {
+      candidates.push({ value: cleaned, score: 6, source: 'folder' });
+    }
+  }
+
+  // 4. Scan ALL documentation files for evidence
+  for (const doc of charData.documentationFiles || []) {
+    const content = doc.content;
+
+    // 4a. Copyright markers ©©Name©© (score: 10)
+    const copyrightMatches = content.match(/©©([^©]+)©©/g);
+    if (copyrightMatches) {
+      for (const match of copyrightMatches) {
+        const name = match.replace(/©/g, '').trim();
+        if (name && !isJunkName(name)) {
+          candidates.push({ value: name, score: 10, source: `copyright in ${doc.name}` });
+        }
+      }
+    }
+
+    // 4b. "chars/Name" installation paths (score: 9)
+    const charPathMatches = content.match(/chars[/\\]([a-zA-Z0-9_\-]+)/gi);
+    if (charPathMatches) {
+      for (const match of charPathMatches) {
+        const name = match.replace(/chars[/\\]/i, '').trim();
+        if (name && !isJunkName(name) && name.length > 2) {
+          candidates.push({ value: name, score: 9, source: `chars/ path in ${doc.name}` });
+        }
+      }
+    }
+
+    // 4c. Lines like "Character: Name" or "Personagem: Name" (score: 8)
+    const charLineMatch = content.match(/(?:character|personagem|char)\s*[:=]\s*(.+)/i);
+    if (charLineMatch) {
+      const name = cleanName(charLineMatch[1]);
+      if (name && !isJunkName(name)) {
+        candidates.push({ value: name, score: 8, source: `char label in ${doc.name}` });
+      }
+    }
+
+    // 4d. ".exe" filename references like "Scanner.exe" (score: 7)
+    const exeMatches = content.match(/([a-zA-Z0-9_\-]+)\.exe/gi);
+    if (exeMatches) {
+      for (const match of exeMatches) {
+        const name = match.replace(/\.exe/i, '').trim();
+        // Exclude common executables
+        if (name && !isJunkName(name) && !['winmugen', 'mugen', 'setup', 'install', 'unins000'].includes(name.toLowerCase())) {
+          candidates.push({ value: name, score: 7, source: `exe ref in ${doc.name}` });
+        }
+      }
+    }
+  }
+
+  return candidates;
+}
+
+/**
+ * Extract "known as" / alias from documentation files
+ */
+function extractKnownAs(charData: MugenCharacterData, displayName: string): string {
+  for (const doc of charData.documentationFiles || []) {
+    const content = doc.content;
+
+    // Look for explicit "known as", "conhecido como", "aka", "alias"
+    const patterns = [
+      /(?:known\s*as|conhecido\s*como|aka|alias|apelido|título|title)\s*[:=]\s*(.+)/i,
+      /(?:the|o|a)\s+['"]?([^'",.]+)['"]?\s+(?:is|é)\s+(?:known|conhecido)/i,
+    ];
+
+    for (const pattern of patterns) {
+      const match = content.match(pattern);
+      if (match) {
+        const value = cleanName(match[1]);
+        if (value && value.toLowerCase() !== displayName.toLowerCase() && !isJunkName(value)) {
+          return value;
+        }
+      }
+    }
+
+    // Look for subtitles in format "Name - Subtitle" or "Name: Subtitle" in headers/titles
+    const headerPatterns = [
+      new RegExp(`${escapeRegex(displayName)}\\s*[-–:]\\s*(.+)`, 'i'),
+      new RegExp(`${escapeRegex(displayName)}\\s*\\(([^)]+)\\)`, 'i'),
+    ];
+    for (const pattern of headerPatterns) {
+      const match = content.match(pattern);
+      if (match) {
+        const subtitle = cleanName(match[1]);
+        if (subtitle && subtitle.length > 2 && subtitle.length < 60 && !isJunkName(subtitle)) {
+          return subtitle;
+        }
+      }
+    }
+  }
+
+  // Check DEF comments for aliases
+  if (charData.def?.comments) {
+    for (const comment of charData.def.comments) {
+      const aliasMatch = comment.match(/(?:known\s*as|conhecido\s*como|aka|alias)\s*[:=]?\s*(.+)/i);
+      if (aliasMatch) {
+        const value = cleanName(aliasMatch[1]);
+        if (value && value.toLowerCase() !== displayName.toLowerCase() && !isJunkName(value)) {
+          return value;
+        }
+      }
+    }
+  }
+
+  return '';
+}
+
+function escapeRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Detect franchise from documentation
+ */
+function detectFranchise(charData: MugenCharacterData): string {
+  const allText = [
+    ...(charData.documentationFiles || []).map(d => d.content),
+    ...(charData.def?.comments || []),
+  ].join(' ').toLowerCase();
+
+  const franchises: [string, string[]][] = [
+    ['Street Fighter', ['street fighter', 'capcom', 'hadouken', 'shoryuken', 'sf2', 'sf3', 'sf4', 'sf5', 'sf6']],
+    ['King of Fighters', ['king of fighters', 'kof', 'snk', 'fatal fury', 'garou']],
+    ['Mortal Kombat', ['mortal kombat', 'fatality', 'mk2', 'mk3', 'mk4', 'midway']],
+    ['Dragon Ball', ['dragon ball', 'dbz', 'goku', 'vegeta', 'kamehame']],
+    ['Marvel', ['marvel', 'avengers', 'x-men', 'xmen']],
+    ['Guilty Gear', ['guilty gear', 'arc system', 'arcsys']],
+    ['BlazBlue', ['blazblue', 'arc system']],
+    ['Tekken', ['tekken', 'namco']],
+    ['Samurai Shodown', ['samurai shodown', 'samurai spirits']],
+    ['Darkstalkers', ['darkstalkers', 'vampire savior', 'vampire hunter']],
+    ['JoJo', ['jojo', 'stand', 'dio', 'jotaro']],
+    ['Naruto', ['naruto', 'sasuke', 'konoha', 'ninja']],
+    ['One Piece', ['one piece', 'luffy', 'pirate']],
+  ];
+
+  for (const [name, keywords] of franchises) {
+    if (keywords.some(k => allText.includes(k))) {
+      return name;
+    }
+  }
+
+  return 'Original';
+}
+
+/**
+ * MAIN: Extract character identity deterministically from local files
+ */
+export function extractCharacterIdentity(charData: MugenCharacterData): IdentityResult {
+  const candidates = extractNameCandidates(charData);
+
+  // Sort by score descending
+  candidates.sort((a, b) => b.score - a.score);
+
+  // Pick best candidate
+  let displayName = charData.folderName; // absolute fallback
+  let bestSource = 'fallback (folder name)';
+  let confidence = 30;
+
+  if (candidates.length > 0) {
+    const best = candidates[0];
+    displayName = best.value;
+    bestSource = best.source;
+    confidence = Math.min(100, best.score * 10);
+
+    // Boost confidence if multiple sources agree
+    const slug = toSlug(best.value);
+    const agreeing = candidates.filter(c => toSlug(c.value) === slug);
+    if (agreeing.length >= 2) {
+      confidence = Math.min(100, confidence + 10);
+    }
+    if (agreeing.length >= 3) {
+      confidence = Math.min(100, confidence + 10);
+    }
+  }
+
+  const knownAs = extractKnownAs(charData, displayName);
+  const franchise = detectFranchise(charData);
+  const slug = toSlug(displayName);
+
+  // Build reasoning in Portuguese
+  const sourcesUsed = candidates.slice(0, 5).map(c => `"${c.value}" (${c.source}, ${c.score}pts)`).join(', ');
+  const reasoning = `Nome extraído dos arquivos locais. Candidatos encontrados: ${sourcesUsed || 'nenhum'}. ` +
+    `Melhor candidato: "${displayName}" via ${bestSource}. ` +
+    (knownAs ? `Conhecido como: "${knownAs}". ` : 'Nenhum apelido encontrado nos arquivos. ') +
+    `Franquia detectada: ${franchise}.`;
+
+  return {
+    displayName,
+    knownAs,
+    slug,
+    folderName: slug,
+    franchise,
+    confidence,
+    reasoning,
+  };
+}
