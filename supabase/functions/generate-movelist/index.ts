@@ -1,4 +1,4 @@
-// v5.0 - 2026-03-24 - FORCE REDEPLOY - Extração determinística, golpes SÓ da documentação
+// v5.1 - 2026-03-24 - REDEPLOY after deno.lock removal - Golpes SÓ da documentação
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { extractCharacterIdentityLocally, sanitizeText } from "../_shared/mugenExtraction.ts";
 

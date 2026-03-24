@@ -1,4 +1,4 @@
-// v5.0 - 2026-03-24 - FORCE REDEPLOY - Lê todos os arquivos, reasoning em PT-BR
+// v5.1 - 2026-03-24 - REDEPLOY after deno.lock removal
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
 const corsHeaders = {
