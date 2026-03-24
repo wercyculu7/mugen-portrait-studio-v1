@@ -10,7 +10,7 @@ import { SffProcessor } from '@/components/SffProcessor';
 import { getManifest } from '@/lib/portraitManifest';
 import { Button } from '@/components/ui/button';
 
-const BUCKET = 'layer-pngs';
+
 
 export default function PortraitGeneratorPage() {
   const [searchParams] = useSearchParams();
