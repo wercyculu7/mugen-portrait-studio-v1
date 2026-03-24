@@ -636,6 +636,40 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
               </div>
             </div>
 
+            {/* Name offset sliders */}
+            {nameTrimmed && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {/* Left side */}
+                <div className="space-y-2 rounded-lg border border-border bg-muted/10 p-3">
+                  <h4 className="text-xs font-semibold text-foreground">Lado Esquerdo</h4>
+                  <div>
+                    <label className="text-[11px] text-muted-foreground">Horizontal</label>
+                    <Slider min={-200} max={200} step={1} value={[nameOffsetL.x]}
+                      onValueChange={([v]) => setNameOffsetL(p => ({ ...p, x: v ?? 0 }))} />
+                  </div>
+                  <div>
+                    <label className="text-[11px] text-muted-foreground">Vertical</label>
+                    <Slider min={-200} max={200} step={1} value={[nameOffsetL.y]}
+                      onValueChange={([v]) => setNameOffsetL(p => ({ ...p, y: v ?? 0 }))} />
+                  </div>
+                </div>
+                {/* Right side */}
+                <div className="space-y-2 rounded-lg border border-border bg-muted/10 p-3">
+                  <h4 className="text-xs font-semibold text-foreground">Lado Direito</h4>
+                  <div>
+                    <label className="text-[11px] text-muted-foreground">Horizontal</label>
+                    <Slider min={-200} max={200} step={1} value={[nameOffsetR.x]}
+                      onValueChange={([v]) => setNameOffsetR(p => ({ ...p, x: v ?? 0 }))} />
+                  </div>
+                  <div>
+                    <label className="text-[11px] text-muted-foreground">Vertical</label>
+                    <Slider min={-200} max={200} step={1} value={[nameOffsetR.y]}
+                      onValueChange={([v]) => setNameOffsetR(p => ({ ...p, y: v ?? 0 }))} />
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div className="rounded-lg border border-border bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
               O PNG do nome é posicionado encostado nos retângulos guia (ret2-lateral + ret1-topo). No lado direito o nome é invertido horizontalmente.
             </div>
