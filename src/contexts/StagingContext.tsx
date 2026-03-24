@@ -315,6 +315,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
         setAIResult(char.id, 'isRenaming', false);
 
         setAIResult(char.id, 'isClassifying', true);
+        const cmdMoveNames = char.parsedData.cmd?.commands.map(c => c.name) || [];
         const { data: classifyData, error: classifyError } = await supabase.functions.invoke('classify-character', {
           body: {
             name: char.parsedData.def?.name,
@@ -322,7 +323,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
             author: char.parsedData.def?.author,
             folderName: char.originalFolderName,
             comments: char.parsedData.def?.comments,
-            moveNames,
+            moveNames: cmdMoveNames,
             documentationFiles: char.parsedData.documentationFiles,
           },
         });
@@ -333,7 +334,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
             displayname: char.parsedData.def?.displayname,
             folderName: char.originalFolderName,
             comments: char.parsedData.def?.comments,
-            moveNames,
+            moveNames: cmdMoveNames,
             documentationFiles: char.parsedData.documentationFiles,
           });
 
@@ -346,7 +347,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
         setAIResult(char.id, 'isClassifying', false);
       }
     }
-  }, [characters.length, setAIResult]);
+  }, [characters.length, setAIResult, addAILog]);
 
   const updateCharacter = useCallback((id: string, updates: Partial<StagingCharacter>) => {
     setCharacters(prev => prev.map(c => c.id === id ? { ...c, ...updates } : c));
