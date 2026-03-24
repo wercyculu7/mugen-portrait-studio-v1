@@ -149,6 +149,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
           documentationFiles: char.parsedData.documentationFiles,
         },
       });
+      addAILog(charId, 'rename', { name: char.parsedData.def.name, displayname: char.parsedData.def.displayname, author: char.parsedData.def.author, folderName: char.originalFolderName }, data);
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
 
