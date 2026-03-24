@@ -814,8 +814,27 @@ export function injectInternetDescription(result: MovelistResult, description: s
     if (lines[i].trim() === '- End of Commands -') { insertIdx = i; break; }
   }
 
-  const descBlock = `\n<#f0f000>:Description / Story:</>\n\n${description}\n`;
-  lines.splice(insertIdx, 0, descBlock);
+  const wrappedDesc = wordWrap(description);
+  // Remove existing local description section if present (web version replaces it)
+  let cleanedLines = [...lines];
+  const existingDescIdx = cleanedLines.findIndex(l => l.includes('<#f0f000>:Description / Story:</>'));
+  if (existingDescIdx !== -1) {
+    // Find how far the existing description goes (until next section or end-of-commands)
+    let endIdx = existingDescIdx + 1;
+    while (endIdx < cleanedLines.length && !cleanedLines[endIdx].includes('<#f0f000>') && cleanedLines[endIdx].trim() !== '- End of Commands -') {
+      endIdx++;
+    }
+    cleanedLines.splice(existingDescIdx, endIdx - existingDescIdx);
+  }
+
+  // Find insert point (before "- End of Commands -")
+  let insertIdx = cleanedLines.length;
+  for (let i = cleanedLines.length - 1; i >= 0; i--) {
+    if (cleanedLines[i].trim() === '- End of Commands -') { insertIdx = i; break; }
+  }
+
+  const descBlock = `\n<#f0f000>:Description / Story:</>\n\n${wrappedDesc}\n`;
+  cleanedLines.splice(insertIdx, 0, descBlock);
 
   return {
     ...result,
