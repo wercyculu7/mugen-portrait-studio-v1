@@ -61,15 +61,15 @@ function buildHeuristicResult(input: DifficultyInput) {
   const badgeMap: Record<number, string> = {
     1: "Normal",
     3: "Hard",
-    4: "Burst",
-    5: "Unfightable",
+    4: "Extreme",
+    5: "Good",
   };
 
   const reasoningMap: Record<number, string> = {
     1: `Classificação heurística: os dados indicam um personagem dentro do padrão normal, com power ${power}, life ${life} e pressão ofensiva controlada.`,
     3: `Classificação heurística: o personagem já mostra sinais de ameaça acima da média, com power ${power}, dano máximo ${maxDamage} e recursos suficientes para funcionar como desafio forte.`,
-    4: `Classificação heurística: os números apontam perfil de chefe, com muita pressão ofensiva ou ferramentas injustas, exigindo order elevada para o select.def.`,
-    5: `Classificação heurística: os dados sugerem um personagem extremo/injogável, com atributos ou mecânicas muito acima do padrão competitivo.`,
+    4: `Classificação heurística: os números apontam perfil extremo, com muita pressão ofensiva ou ferramentas injustas, exigindo order elevada para o select.def.`,
+    5: `Classificação heurística: os dados sugerem um personagem não-enfrentável (good), com atributos ou mecânicas muito acima do padrão competitivo.`,
   };
 
   return {
