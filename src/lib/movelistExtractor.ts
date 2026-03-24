@@ -238,6 +238,28 @@ function convertLine(line: string): string {
 }
 
 /** Standard controls block added to movelists without movelist.dat */
+
+/** Word-wrap text to fit MUGEN's movelist.dat display (max ~58 chars per line) */
+function wordWrap(text: string, maxWidth = 58): string {
+  const paragraphs = text.split('\n');
+  const result: string[] = [];
+  for (const paragraph of paragraphs) {
+    if (!paragraph.trim()) { result.push(''); continue; }
+    const words = paragraph.split(/\s+/);
+    let currentLine = '';
+    for (const word of words) {
+      if (currentLine.length + word.length + 1 > maxWidth && currentLine.length > 0) {
+        result.push(currentLine);
+        currentLine = word;
+      } else {
+        currentLine = currentLine ? `${currentLine} ${word}` : word;
+      }
+    }
+    if (currentLine) result.push(currentLine);
+  }
+  return result.join('\n');
+}
+
 const STANDARD_CONTROLS = `<#f0f000>:Controles:</>
 
 Soco Fraco          ^X
@@ -629,7 +651,7 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
     output += convertedContent + '\n\n';
     if (descResult.text && !descriptionNeedsEnglish) {
       output += `<#f0f000>:Description / Story:</>\n\n`;
-      output += `${descResult.text}\n\n`;
+      output += `${wordWrap(descResult.text)}\n\n`;
     }
     if (!output.includes('- End of Commands -')) {
       output += '- End of Commands -\n';
@@ -639,7 +661,7 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
     return {
       movelistDat: output,
       confidence: 95,
-      needsInternetDescription: !descResult.text || descriptionNeedsEnglish,
+      needsInternetDescription: true, // ALWAYS search web for knownAs + merge info
       debug: {
         txtFilesRead,
         extractedMovesCount: moveCount,
@@ -689,14 +711,14 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
     output += cleaned.join('\n') + '\n\n';
     if (descResult.text && !descriptionNeedsEnglish) {
       output += `<#f0f000>:Description / Story:</>\n\n`;
-      output += `${descResult.text}\n\n`;
+      output += `${wordWrap(descResult.text)}\n\n`;
     }
     output += '- End of Commands -\n';
 
     return {
       movelistDat: output,
       confidence: 90,
-      needsInternetDescription: !descResult.text || descriptionNeedsEnglish,
+      needsInternetDescription: true, // ALWAYS search web for knownAs + merge info
       debug: {
         txtFilesRead,
         extractedMovesCount: totalMoves,
@@ -785,19 +807,31 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
  * Inject an internet-sourced description into an existing movelist result.
  */
 export function injectInternetDescription(result: MovelistResult, description: string, source: string): MovelistResult {
-  const lines = result.movelistDat.split('\n');
-  // Insert description BEFORE "- End of Commands -" so commands come first
-  let insertIdx = lines.length;
-  for (let i = lines.length - 1; i >= 0; i--) {
-    if (lines[i].trim() === '- End of Commands -') { insertIdx = i; break; }
+  const wrappedDesc = wordWrap(description);
+  let cleanedLines = result.movelistDat.split('\n');
+
+  // Remove existing local description section if present (web version replaces it)
+  const existingDescIdx = cleanedLines.findIndex(l => l.includes('<#f0f000>:Description / Story:</>'));
+  if (existingDescIdx !== -1) {
+    let endIdx = existingDescIdx + 1;
+    while (endIdx < cleanedLines.length && !cleanedLines[endIdx].includes('<#f0f000>') && cleanedLines[endIdx].trim() !== '- End of Commands -') {
+      endIdx++;
+    }
+    cleanedLines.splice(existingDescIdx, endIdx - existingDescIdx);
   }
 
-  const descBlock = `\n<#f0f000>:Description / Story:</>\n\n${description}\n`;
-  lines.splice(insertIdx, 0, descBlock);
+  // Find insert point (before "- End of Commands -")
+  let insertPoint = cleanedLines.length;
+  for (let i = cleanedLines.length - 1; i >= 0; i--) {
+    if (cleanedLines[i].trim() === '- End of Commands -') { insertPoint = i; break; }
+  }
+
+  const descBlock = `\n<#f0f000>:Description / Story:</>\n\n${wrappedDesc}\n`;
+  cleanedLines.splice(insertPoint, 0, descBlock);
 
   return {
     ...result,
-    movelistDat: lines.join('\n'),
+    movelistDat: cleanedLines.join('\n'),
     needsInternetDescription: false,
     debug: {
       ...result.debug,
