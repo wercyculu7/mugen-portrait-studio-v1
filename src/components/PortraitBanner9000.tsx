@@ -121,7 +121,11 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
   const [status, setStatus] = useState('Carregando assets...');
 
   const [charAlign, setCharAlign] = useState({ ...DEFAULT_CHAR_ALIGN });
-  const [showMoldeRosa, setShowMoldeRosa] = useState(false);
+  const [showMoldeRosa, setShowMoldeRosa] = useState(true);
+
+  // Name offset per side
+  const [nameOffsetL, setNameOffsetL] = useState({ x: 0, y: 0 });
+  const [nameOffsetR, setNameOffsetR] = useState({ x: 0, y: 0 });
 
   // Name PNG image
   const [nameImage, setNameImage] = useState<HTMLImageElement | null>(null);
