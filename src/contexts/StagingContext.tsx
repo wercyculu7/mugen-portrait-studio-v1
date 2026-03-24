@@ -114,16 +114,16 @@ function parseFolderToName(folderName: string): CharacterName {
 
 function buildCharacterFolderName(parentFolderName: string, displayName: string, fallbackFolderName: string): string {
   const parent = parentFolderName.trim();
-  const visibleName = (displayName || fallbackFolderName)
+  // Convert display name to slug: remove spaces, lowercase, no special chars
+  const slug = (displayName || fallbackFolderName)
     .trim()
-    .replace(/[\\/]+/g, '-')
-    .replace(/\s+/g, ' ')
-    .replace(/\.+/g, ' ')
+    .replace(/\s+/g, '')      // "Shadow Blade" → "ShadowBlade"
+    .replace(/[\\/.:]+/g, '')  // remove path chars
     .trim();
 
-  if (!parent) return visibleName || fallbackFolderName;
-  if (!visibleName) return parent;
-  return `${parent}-${visibleName}`;
+  if (!parent) return slug || fallbackFolderName;
+  if (!slug) return parent;
+  return `${parent}-${slug}`;
 }
 
 export function StagingProvider({ children }: { children: ReactNode }) {
