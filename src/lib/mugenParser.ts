@@ -188,6 +188,25 @@ function isDocumentationFile(path: string): boolean {
   return docExtensions.has(ext) || docKeywords.some((keyword) => fileName.includes(keyword));
 }
 
+/**
+ * Decode binary data trying UTF-8 first, falling back to Windows-1252 (Latin-1)
+ * to handle old MUGEN files that use ANSI encoding.
+ */
+function decodeTextSmart(bytes: Uint8Array): string {
+  // Try UTF-8 first
+  const utf8 = new TextDecoder('utf-8', { fatal: true });
+  try {
+    const text = utf8.decode(bytes);
+    // Check for replacement characters that indicate bad decode
+    if (!text.includes('\uFFFD')) return text;
+  } catch {
+    // UTF-8 failed, fall through
+  }
+  // Fallback to Windows-1252 (covers Latin chars like é, ã, á, etc.)
+  const latin = new TextDecoder('windows-1252', { fatal: false });
+  return latin.decode(bytes);
+}
+
 function normalizeDocumentationText(text: string): string {
   return text
     .replace(/\r/g, '')
@@ -381,20 +400,20 @@ export async function processCharacterZip(file: File): Promise<MugenCharacterDat
     if (ext === 'def') {
       fileList.push({ name: path, type: 'def', size });
       if (!defData) {
-        const content = await zipEntry.async('string');
-        defData = parseDef(content);
+        const bytes = await zipEntry.async('uint8array');
+        defData = parseDef(decodeTextSmart(bytes));
       }
     } else if (ext === 'cns') {
       fileList.push({ name: path, type: 'cns', size });
       if (!cnsData) {
-        const content = await zipEntry.async('string');
-        cnsData = parseCns(content);
+        const bytes = await zipEntry.async('uint8array');
+        cnsData = parseCns(decodeTextSmart(bytes));
       }
     } else if (ext === 'cmd') {
       fileList.push({ name: path, type: 'cmd', size });
       if (!cmdData) {
-        const content = await zipEntry.async('string');
-        cmdData = parseCmd(content);
+        const bytes = await zipEntry.async('uint8array');
+        cmdData = parseCmd(decodeTextSmart(bytes));
       }
     } else {
       fileList.push({ name: path, type: 'other', size });
@@ -404,7 +423,8 @@ export async function processCharacterZip(file: File): Promise<MugenCharacterDat
     // CMD is intentionally excluded here and used only as technical fallback later.
     if (isDocumentationFile(path) && size <= 500_000) {
       try {
-        const content = normalizeDocumentationText(await zipEntry.async('string'));
+        const bytes = await zipEntry.async('uint8array');
+        const content = normalizeDocumentationText(decodeTextSmart(bytes));
         if (content && content.length > 10) {
           documentationFiles.push({
             name: path,
