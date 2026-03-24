@@ -567,9 +567,6 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
               <Button variant="secondary" size="sm" onClick={() => setCharAlign({ ...DEFAULT_CHAR_ALIGN })}>
                 Centralizar
               </Button>
-              <Button variant="outline" size="sm" onClick={() => setCharAlign({ ...RESET_CHAR_ALIGN })}>
-                Resetar posição
-              </Button>
               <Button
                 variant={showMoldeRosa ? 'default' : 'outline'}
                 size="sm"
