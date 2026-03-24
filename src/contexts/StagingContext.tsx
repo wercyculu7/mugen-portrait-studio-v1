@@ -154,9 +154,6 @@ export function StagingProvider({ children }: { children: ReactNode }) {
           knownAs: normalizedRename.knownAs || c.knownAs,
         } : c
       ));
-      toast.success(`IA identificou: ${normalizedRename.displayName}`);
-      ));
-      toast.success(`IA identificou: ${normalizedRename.displayName}`);
     } catch (err: any) {
       console.error(err);
       toast.error(err.message || 'Erro ao renomear com IA');
