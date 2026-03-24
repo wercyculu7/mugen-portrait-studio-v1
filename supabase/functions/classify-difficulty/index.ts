@@ -1,4 +1,4 @@
-// v3.0 - 2026-03-24 - Classificação de dificuldade com GPT-4.1
+// v5.0 - 2026-03-24 - FORCE REDEPLOY - Heurística local + IA complementar
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
 const corsHeaders = {
@@ -180,7 +180,8 @@ Determine:
     if (!response.ok) {
       const errorText = await response.text();
       console.error("classify-difficulty AI error:", response.status, errorText);
-      return new Response(JSON.stringify(fallback), {
+      console.log("[classify-difficulty v5.0] AI falhou, usando heurística local");
+      return new Response(JSON.stringify({ ...fallback, reasoning: fallback.reasoning + " (IA indisponível, usado cálculo local)" }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
