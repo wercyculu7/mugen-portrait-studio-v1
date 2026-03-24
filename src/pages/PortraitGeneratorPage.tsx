@@ -108,6 +108,7 @@ export default function PortraitGeneratorPage() {
               initialGameId={gameId}
               onCharacterImageChange={handleCharChange}
               onTextsChange={handleTextsChange}
+              bulkLocalFiles={bulkLocalFiles}
             />
           </div>
         )}
