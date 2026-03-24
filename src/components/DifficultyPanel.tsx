@@ -46,14 +46,41 @@ export function DifficultyPanel({ charData, originalFile, difficultyResult, onCl
       const zip = await JSZip.loadAsync(originalFile);
 
       let allHitDefs: ReturnType<typeof parseHitDefs> = [];
+      let aiCommandCount = 0;
+      let hasAIFile = false;
+      let aiChangeStateCount = 0;
+      let aiTriggerComplexity = 0;
 
       for (const [path, entry] of Object.entries(zip.files)) {
         if (entry.dir) continue;
         const ext = path.split('.').pop()?.toLowerCase();
-        if (ext === 'st' || ext === 'cns') {
-          const content = await entry.async('string');
-          const hitdefs = parseHitDefs(content);
-          allHitDefs = allHitDefs.concat(hitdefs);
+        if (ext === 'st' || ext === 'cns' || ext === 'cmd') {
+          // Use uint8array + smart decode to handle Shift-JIS and other encodings
+          const bytes = await entry.async('uint8array');
+          const { decodeTextSmart } = await import('@/lib/mugenParser');
+          const content = decodeTextSmart(bytes);
+
+          if (ext === 'st' || ext === 'cns') {
+            const hitdefs = parseHitDefs(content);
+            allHitDefs = allHitDefs.concat(hitdefs);
+
+            // Check for dedicated AI behavior file
+            const lowerPath = path.toLowerCase();
+            const aiChangeStates = (content.match(/changestate/gi) || []).length;
+            const aiTriggers = (content.match(/p2dist\s|p2movetype\s|p2statetype\s|enemynear|random\s*</gi) || []).length;
+            if (aiChangeStates > 15 || aiTriggers > 20 || lowerPath.includes('ai')) {
+              hasAIFile = true;
+              aiChangeStateCount += aiChangeStates;
+              aiTriggerComplexity += aiTriggers;
+            }
+          }
+
+          if (ext === 'cmd') {
+            // Count AI-specific command entries
+            const aiCmds = (content.match(/\[state\s+-?\d+.*ai/gi) || []).length;
+            const aiVars = (content.match(/var\(\d+\)\s*:?=?\s*[1-9]|ai[_.]?(act|guard|level|on)/gi) || []).length;
+            aiCommandCount += aiCmds + aiVars;
+          }
         }
       }
 
