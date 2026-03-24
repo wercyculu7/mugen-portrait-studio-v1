@@ -927,6 +927,7 @@ interface PortraitCompositorProps {
   onCharacterImageChange?: (img: HTMLImageElement | null) => void;
   /** Called when any text field changes */
   onTextsChange?: (texts: Record<string, string>) => void;
+  bulkLocalFiles?: File[];
 }
 
 export function PortraitCompositor({ manifest, className, initialGameId, onCharacterImageChange, onTextsChange }: PortraitCompositorProps) {
