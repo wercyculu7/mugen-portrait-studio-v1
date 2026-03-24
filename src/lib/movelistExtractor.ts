@@ -18,7 +18,7 @@ export interface MovelistDebugInfo {
   fallbackReason: string;
   fallbackUsed: 'none' | 'cmd' | 'empty';
   descriptionSource: 'local' | 'internet' | 'none';
-  descriptionDetails: string; // e.g. "Encontrado em readme.txt, seção 'Enredo'" or "Buscado via IA: Street Fighter"
+  descriptionDetails: string;
 }
 
 export interface MovelistResult {
