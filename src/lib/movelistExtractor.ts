@@ -207,20 +207,26 @@ function extractDescription(docs: CharacterDocumentationFile[]): string {
     const descLines: string[] = [];
     for (const line of lines) {
       const t = line.trim();
-      if (/^enredo\s*:/i.test(t) || /^description\s*:/i.test(t) || /^história\s*:/i.test(t)) {
+      if (/^enredo\s*:/i.test(t) || /^description\s*:/i.test(t) || /^história\s*:/i.test(t) || /^story\s*:/i.test(t)) {
         inEnredo = true;
         const after = t.replace(/^.+?:\s*/, '').trim();
         if (after) descLines.push(after);
         continue;
       }
       if (inEnredo) {
-        if (!t || /^\.{3,}$/.test(t) || /^-{3,}$/.test(t)) break;
+        if (/^\.{3,}$/.test(t) || /^-{3,}$/.test(t) || /^={3,}$/.test(t)) break;
+        if (/^já\s*concluído/i.test(t) || /^obrigado/i.test(t) || /^©/i.test(t)) break;
+        // Allow empty lines within description (paragraph breaks)
+        if (!t) {
+          descLines.push('');
+          continue;
+        }
         descLines.push(t);
       }
     }
     if (descLines.length > 0) {
-      const full = descLines.join(' ');
-      return full.length > 300 ? full.slice(0, 297) + '...' : full;
+      // Return FULL description, no truncation
+      return descLines.join('\n').trim();
     }
   }
   return '';
