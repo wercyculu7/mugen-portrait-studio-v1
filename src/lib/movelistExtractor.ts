@@ -37,7 +37,6 @@ export interface MovelistResult {
     documentUrlsSent?: string[];
     queriesSent?: string[];
   };
-  needsInternetDescription?: boolean;
 }
 
 // ==================== COMMAND CONVERSION ====================
