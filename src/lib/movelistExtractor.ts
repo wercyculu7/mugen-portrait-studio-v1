@@ -131,10 +131,63 @@ function convertNumpadDirs(text: string): string {
   return result;
 }
 
+// ==================== BUTTON ALIAS CONVERSION ====================
+
+/** Map common MUGEN button aliases to standard buttons */
+const BUTTON_ALIASES: Array<[RegExp, string]> = [
+  // Order matters: longer aliases first to avoid partial matches
+  [/\^3P\b/g, '^X+^Y+^Z'],
+  [/\^3K\b/g, '^A+^B+^C'],
+  [/\^2P\b/g, '^Z'],
+  [/\^2K\b/g, '^C'],
+  [/\^LP\b/g, '^X'],
+  [/\^HP\b/g, '^Y'],
+  [/\^LK\b/g, '^A'],
+  [/\^HK\b/g, '^B'],
+  [/\^MP\b/g, '^Y'],
+  [/\^MK\b/g, '^B'],
+  [/\^PP\b/g, '^X+^Y'],
+  [/\^KK\b/g, '^A+^B'],
+  [/\^P\b/g, '^X/^Y'],
+  [/\^K\b/g, '^A/^B'],
+  [/\^S\b/g, 'Start'],
+];
+
+/** Convert button aliases like ^LP → ^X, ^HP → ^Y etc */
+function convertButtonAliases(line: string): string {
+  let result = line;
+  for (const [pattern, replacement] of BUTTON_ALIASES) {
+    result = result.replace(pattern, replacement);
+  }
+  return result;
+}
+
+// ==================== MOVELIST.DAT SECTION FORMATTING ====================
+
+/** Detect section headers in movelist.dat files like "* Universals *" */
+function formatMovelistDatSection(line: string): string {
+  const trimmed = line.trim();
+  // Match patterns like "* Section Name *" or "<#color>* Section *</>"
+  const sectionMatch = trimmed.match(/^(?:<#[a-f0-9]+>)?\s*\*\s*(.+?)\s*\*\s*(?:<\/>)?(.*)$/i);
+  if (sectionMatch) {
+    const sectionName = sectionMatch[1].trim();
+    const trailing = sectionMatch[2]?.trim() || '';
+    // Determine color based on content
+    let color = '#f0f000'; // default yellow
+    if (/super|hyper|level\s*\d/i.test(sectionName)) color = '#ff5b5b';
+    if (/special|especial/i.test(sectionName)) color = '#3bb6f6';
+    if (/defensive|guard/i.test(sectionName)) color = '#e97c07';
+    const suffix = trailing ? `\t${trailing}` : '';
+    return `<#${color.slice(1)}>:${sectionName}:</>` + suffix;
+  }
+  return line;
+}
+
 /** Apply all direction-to-arrow conversions to a line */
 function arrowifyLine(line: string): string {
   let result = convertUnderscoreDirs(line);
   result = convertNumpadDirs(result);
+  result = convertButtonAliases(result);
   return result;
 }
 
@@ -478,7 +531,11 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
 
   if (movelistDatFile) {
     const rawContent = movelistDatFile.content.replace(/\r/g, '');
-    const convertedLines = rawContent.split('\n').map(arrowifyLine);
+    const convertedLines = rawContent.split('\n').map(line => {
+      let processed = arrowifyLine(line);
+      processed = formatMovelistDatSection(processed);
+      return processed;
+    });
     const convertedContent = convertedLines.join('\n').trim();
 
     let output = `<#f0f000>:${header}:</>\n\n`;
