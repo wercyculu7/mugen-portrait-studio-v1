@@ -421,6 +421,10 @@ export function StagingProvider({ children }: { children: ReactNode }) {
               });
 
               if (!descError && descData?.found && descData?.description) {
+                // Store web search debug info
+                if (descData._debug) {
+                  movelistResultData = { ...movelistResultData, webSearchDebug: descData._debug };
+                }
                 movelistResultData = injectInternetDescription(movelistResultData, descData.description, descData.source || 'internet');
                 setAIResult(char.id, 'movelist', movelistResultData);
                 if (descData?.author && !char.knownAs) {
