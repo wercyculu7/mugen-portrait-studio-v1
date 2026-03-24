@@ -231,8 +231,17 @@ export function PortraitBanner9000({ characterImage, characterName, className, o
   const drawNamePng = useCallback((ctx: CanvasRenderingContext2D) => {
     if (!nameTrimmed) return;
 
+    const MAX_NAME_W = 525;
+    const MAX_NAME_H = 115;
     const nw = nameTrimmed.width;
     const nh = nameTrimmed.height;
+
+    // Fit inside max bounds without stretching
+    const scaleW = nw > MAX_NAME_W ? MAX_NAME_W / nw : 1;
+    const scaleH = nh > MAX_NAME_H ? MAX_NAME_H / nh : 1;
+    const nameScale = Math.min(scaleW, scaleH);
+    const drawW = nw * nameScale;
+    const drawH = nh * nameScale;
 
     ctx.imageSmoothingEnabled = false;
 
@@ -241,7 +250,7 @@ export function PortraitBanner9000({ characterImage, characterName, className, o
       const drawX = NAME_1.x + nameOffsetL.x;
       const drawY = NAME_1.y + nameOffsetL.y;
       ctx.save();
-      ctx.drawImage(nameTrimmed, drawX, drawY, nw, nh);
+      ctx.drawImage(nameTrimmed, drawX, drawY, drawW, drawH);
       ctx.restore();
     }
 
@@ -250,9 +259,9 @@ export function PortraitBanner9000({ characterImage, characterName, className, o
       const drawX = NAME_2.x + nameOffsetR.x;
       const drawY = NAME_2.y + nameOffsetR.y;
       ctx.save();
-      ctx.translate(drawX + nw, drawY);
+      ctx.translate(drawX + drawW, drawY);
       ctx.scale(-1, 1);
-      ctx.drawImage(nameTrimmed, 0, 0, nw, nh);
+      ctx.drawImage(nameTrimmed, 0, 0, drawW, drawH);
       ctx.restore();
     }
   }, [nameTrimmed, nameOffsetL, nameOffsetR]);
