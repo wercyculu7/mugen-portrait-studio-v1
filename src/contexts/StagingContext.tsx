@@ -17,7 +17,7 @@ import type { MovelistResult } from '@/components/MovelistPanel';
 import type { DifficultyResult } from '@/components/DifficultyPanel';
 import { normalizeClassifyResult, normalizeRenameResult } from '@/lib/aiReasoning';
 import { extractCharacterIdentity } from '@/lib/characterIdentity';
-import { extractMovelist } from '@/lib/movelistExtractor';
+import { extractMovelist, injectInternetDescription } from '@/lib/movelistExtractor';
 
 interface RenameResult {
   displayName: string;
