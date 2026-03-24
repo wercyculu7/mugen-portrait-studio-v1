@@ -1,15 +1,19 @@
 /**
  * MOVELIST EXTRACTOR — Deterministic client-side movelist parser
  * 
- * REGRA ABSOLUTA:
+ * Outputs in native MUGEN movelist.dat format:
+ *   _QCF ^X                  Nome do Golpe (variação)
+ * 
+ * REGRAS:
  * 1. Lê TODOS os arquivos de documentação procurando seções de golpes
  * 2. Se não achar → usa nomes técnicos do .cmd
  * 3. NUNCA inventa nomes de golpes
- * 
- * Formata com setas: ↓ ↘ → etc.
+ * 4. Extrai autor, descrição, e todas as seções do TXT
  */
 
 import type { MugenCharacterData, MugenCommand, CharacterDocumentationFile } from '@/lib/mugenParser';
+
+// ==================== TYPES ====================
 
 export interface MovelistDebugInfo {
   txtFilesRead: Array<{ name: string; length: number; preview: string }>;
@@ -25,42 +29,72 @@ export interface MovelistResult {
   debug: MovelistDebugInfo;
 }
 
-// Notation → arrow/button symbols
-const NOTATION_MAP: Record<string, string> = {
-  'D': '↓', 'U': '↑', 'F': '→', 'B': '←',
-  'DF': '↘', 'DB': '↙', 'UF': '↗', 'UB': '↖',
-  'QCF': '↓↘→', 'QCB': '↓↙←', 'HCF': '←↙↓↘→', 'HCB': '→↘↓↙←',
-  'DSF': '→↓↘', 'DSB': '←↓↙',
-  'DU': '↓↑', 'DD': '↓↓', 'FF': '→→', 'BB': '←←',
-};
+// ==================== COMMAND SEQUENCE RECOGNITION ====================
 
+/**
+ * Multi-direction sequences → MUGEN notation
+ * Order matters: longer sequences MUST come first
+ */
+const SEQUENCE_MAP: Array<{ pattern: string[]; notation: string }> = [
+  // Double motions (supers)
+  { pattern: ['D','DF','F','D','DF','F'], notation: '_QCF_QCF' },
+  { pattern: ['D','DB','B','D','DB','B'], notation: '_QCB_QCB' },
+  // Single motions
+  { pattern: ['D','DF','F'], notation: '_QCF' },
+  { pattern: ['D','DB','B'], notation: '_QCB' },
+  { pattern: ['F','D','DF'], notation: '_DSF' },  // Dragon Punch / DP
+  { pattern: ['B','D','DB'], notation: '_DSB' },  // Reverse DP
+  { pattern: ['B','DB','D','DF','F'], notation: '_HCF' },
+  { pattern: ['F','DF','D','DB','B'], notation: '_HCB' },
+  { pattern: ['F','D','DB','B'], notation: '_FQCB' },
+  // Doubles
+  { pattern: ['F','F'], notation: '_F_F' },
+  { pattern: ['B','B'], notation: '_B_B' },
+  { pattern: ['D','D'], notation: '_D_D' },
+  { pattern: ['U','U'], notation: '_U_U' },
+  { pattern: ['D','U'], notation: '_D_U' },
+  // Singles
+  { pattern: ['D'], notation: '_D' },
+  { pattern: ['U'], notation: '_U' },
+  { pattern: ['F'], notation: '_F' },
+  { pattern: ['B'], notation: '_B' },
+  { pattern: ['DF'], notation: '_DF' },
+  { pattern: ['DB'], notation: '_DB' },
+  { pattern: ['UF'], notation: '_UF' },
+  { pattern: ['UB'], notation: '_UB' },
+];
+
+/** Button → MUGEN caret notation */
 const BUTTON_MAP: Record<string, string> = {
-  'a': 'LP', 'b': 'LK', 'c': 'HP',
-  'x': 'MP', 'y': 'MK', 'z': 'HK',
+  'x': '^X', 'y': '^Y', 'z': '^Z',
+  'a': '^A', 'b': '^B', 'c': '^C',
   's': 'Start',
 };
 
-// Section headers that indicate move lists in documentation
-const MOVE_SECTION_PATTERNS = [
-  /golpes?\s*especiais?/i,
-  /special\s*(?:attacks?|moves?)/i,
-  /super\s*(?:attacks?|moves?|specials?)/i,
-  /hypers?/i,
-  /hyper\s*(?:attacks?|moves?|specials?)/i,
-  /ataques?\s*(?:especiais?|super|hiper)/i,
-  /command\s*(?:list|moves?)/i,
-  /move\s*list/i,
-  /movimentos?\s*especiais?/i,
-  /controls?/i,
-  /controles?/i,
-  /commands?/i,
-  /comandos?/i,
-  /basic\s*attacks?/i,
-  /ex\s*motions?/i,
-  /extras?/i,
+// ==================== SECTION DETECTION ====================
+
+const MOVE_SECTION_PATTERNS: Array<{ regex: RegExp; label: string }> = [
+  { regex: /golpes?\s*especiais?/i, label: 'GOLPES ESPECIAIS' },
+  { regex: /special\s*(?:attacks?|moves?)/i, label: 'GOLPES ESPECIAIS' },
+  { regex: /hypers?/i, label: 'HYPERS' },
+  { regex: /hyper\s*(?:attacks?|moves?|specials?)/i, label: 'HYPERS' },
+  { regex: /super\s*(?:attacks?|moves?|specials?)/i, label: 'SUPER MOVES' },
+  { regex: /ex\s*motions?/i, label: 'EX MOTIONS' },
+  { regex: /extras?/i, label: 'EXTRAS' },
+  { regex: /command\s*(?:list|moves?)/i, label: 'MOVIMENTOS' },
+  { regex: /move\s*list/i, label: 'MOVIMENTOS' },
+  { regex: /movimentos?\s*(?:especiais?|básicos?)/i, label: 'MOVIMENTOS' },
+  { regex: /golpes?\s*básicos?/i, label: 'GOLPES BÁSICOS' },
+  { regex: /basic\s*attacks?/i, label: 'GOLPES BÁSICOS' },
+  { regex: /controls?/i, label: 'CONTROLES' },
+  { regex: /controles?/i, label: 'CONTROLES' },
+  { regex: /commands?/i, label: 'COMANDOS' },
+  { regex: /comandos?/i, label: 'COMANDOS' },
+  { regex: /ataques?\s*(?:especiais?|super|hiper)/i, label: 'GOLPES ESPECIAIS' },
+  { regex: /técnicas?\s*extras?/i, label: 'TÉCNICAS EXTRAS' },
 ];
 
-// Patterns that end a move section (like "Cores:", "Enredo:", "Instalação:")
+/** Lines that END a move section */
 const SECTION_END_PATTERNS = [
   /^cores?\s*:/i,
   /^enredo/i,
@@ -73,98 +107,246 @@ const SECTION_END_PATTERNS = [
   /^já\s*concluído/i,
   /^changelog/i,
   /^history/i,
-  /^\.{3,}/,  // line of dots like ......
+  /^\.{3,}$/,      // line of dots ......
+  /^-{3,}$/,       // line of dashes ------
+  /^={3,}$/,        // line of equals ======
 ];
 
-interface DocumentedMove {
+// ==================== COMMAND PARSING ====================
+
+/**
+ * Normalize raw text: replace tabs with spaces, remove \r
+ */
+function normalizeText(txt: string): string {
+  return txt.replace(/\t/g, ' ').replace(/\r/g, '');
+}
+
+/**
+ * Check if a line contains a MUGEN command pattern
+ * e.g. "D, DF, F+X" or "b+c" or "pressione" or "quando"
+ */
+function isCommandLine(line: string): boolean {
+  // Direction sequences with commas: D, DF, F
+  if (/[DBFU]\s*,\s*[DBFU]/i.test(line)) return true;
+  // Direction+button: F+X, DF+A
+  if (/[DBFU]+\s*\+\s*[ABCXYZabcxyz]/i.test(line)) return true;
+  // Button combos: b+c, X+Y
+  if (/^[abcxyz]\s*\+\s*[abcxyz]$/i.test(line)) return true;
+  // Standalone button: just "b" or "^X"
+  if (/^\^?[ABCXYZabcxyz]$/.test(line.trim())) return true;
+  // Portuguese special: "pressione", "quando defender/atacado"
+  if (/pressione/i.test(line)) return true;
+  if (/quando\s*(defender|atacado)/i.test(line)) return true;
+  // Direction+button without comma: B+b, F+c
+  if (/^[BFUD]+\+[abcxyz]$/i.test(line.trim())) return true;
+  return false;
+}
+
+/**
+ * Convert a raw command string like "D, DF, F+X" to MUGEN notation "_QCF ^X"
+ * Also handles "F, D, DF+Y" → "_DSF ^Y", "b+c" → "^B+^C", etc.
+ */
+function convertToMugenNotation(raw: string): string {
+  let cleaned = raw.trim();
+  
+  // Remove comments like ;(vale no ar) but keep note
+  const commentMatch = cleaned.match(/;\s*\((.+?)\)/);
+  const commentNote = commentMatch ? ` (${commentMatch[1]})` : '';
+  cleaned = cleaned.replace(/;.*$/, '').trim();
+
+  // Handle special text commands
+  if (/pressione/i.test(cleaned)) return cleaned;
+  if (/quando/i.test(cleaned)) return cleaned;
+
+  // Split by + to separate direction part from button part
+  // Handle cases like "D, DF, F+X" and "B+b" and "b+c"
+  let directionPart = '';
+  let buttonPart = '';
+
+  // Find the last + that separates directions from button
+  // "D, DF, F+X" → dirs="D, DF, F", btn="X"
+  // "B+b" → dir="B", btn="b"  
+  // "b+c" → no direction, just buttons
+  
+  const plusIndex = cleaned.lastIndexOf('+');
+  if (plusIndex > 0) {
+    const left = cleaned.substring(0, plusIndex).trim();
+    const right = cleaned.substring(plusIndex + 1).trim();
+    
+    // Check if left side has direction components (contains comma or is a direction letter)
+    if (left.includes(',') || /^[DBFU]{1,2}$/i.test(left)) {
+      directionPart = left;
+      buttonPart = right;
+    } else {
+      // Could be button+button like b+c or x+y
+      const leftBtn = BUTTON_MAP[left.toLowerCase()];
+      const rightBtn = BUTTON_MAP[right.toLowerCase()];
+      if (leftBtn && rightBtn) {
+        return `${leftBtn}+${rightBtn}${commentNote}`;
+      }
+      // Fallback: treat as direction+button
+      directionPart = left;
+      buttonPart = right;
+    }
+  } else {
+    // No + sign — could be standalone direction or button
+    const btn = BUTTON_MAP[cleaned.toLowerCase()];
+    if (btn) return btn + commentNote;
+    directionPart = cleaned;
+  }
+
+  // Parse directions from comma-separated list
+  const dirTokens = directionPart
+    .split(',')
+    .map(d => d.trim().toUpperCase())
+    .filter(d => d.length > 0);
+
+  // Match direction sequence against known patterns
+  let mugenDir = '';
+  let remaining = [...dirTokens];
+
+  while (remaining.length > 0) {
+    let matched = false;
+    for (const seq of SEQUENCE_MAP) {
+      if (remaining.length >= seq.pattern.length) {
+        const slice = remaining.slice(0, seq.pattern.length);
+        if (slice.every((d, i) => d === seq.pattern[i])) {
+          mugenDir += seq.notation;
+          remaining = remaining.slice(seq.pattern.length);
+          matched = true;
+          break;
+        }
+      }
+    }
+    if (!matched) {
+      // Unknown direction token — emit as-is with underscore
+      mugenDir += `_${remaining.shift()}`;
+    }
+  }
+
+  // Convert button
+  const mugenBtn = buttonPart ? (BUTTON_MAP[buttonPart.toLowerCase()] || `^${buttonPart.toUpperCase()}`) : '';
+
+  // Combine
+  const parts = [mugenDir, mugenBtn].filter(Boolean);
+  return parts.join(' ') + commentNote;
+}
+
+// ==================== METADATA EXTRACTION ====================
+
+/**
+ * Extract author from documentation files or .def
+ */
+function extractAuthor(docs: CharacterDocumentationFile[], defAuthor: string): string {
+  // Try docs first
+  for (const doc of docs) {
+    const match = doc.content.match(/(?:author|autor)\s*[=:]\s*(.+)/i);
+    if (match) {
+      const author = match[1].trim().replace(/[.;,]+$/, '').trim();
+      if (author.length > 1 && author.length < 80) return author;
+    }
+  }
+  return defAuthor || '';
+}
+
+/**
+ * Extract description/enredo from documentation files
+ */
+function extractDescription(docs: CharacterDocumentationFile[]): string {
+  for (const doc of docs) {
+    const lines = normalizeText(doc.content).split('\n');
+    let inEnredo = false;
+    const descLines: string[] = [];
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (/^enredo\s*:/i.test(trimmed) || /^description\s*:/i.test(trimmed) || /^história\s*:/i.test(trimmed)) {
+        inEnredo = true;
+        // Grab text after the colon on same line
+        const after = trimmed.replace(/^.+?:\s*/, '').trim();
+        if (after) descLines.push(after);
+        continue;
+      }
+      if (inEnredo) {
+        if (!trimmed || /^\.{3,}$/.test(trimmed) || /^-{3,}$/.test(trimmed)) break;
+        descLines.push(trimmed);
+      }
+    }
+    if (descLines.length > 0) {
+      // Limit to ~200 chars
+      const full = descLines.join(' ');
+      return full.length > 200 ? full.slice(0, 197) + '...' : full;
+    }
+  }
+  return '';
+}
+
+// ==================== MOVE EXTRACTION ====================
+
+interface ExtractedMove {
   name: string;
-  command: string;
+  variation: string;
+  rawCommand: string;
+  mugenCommand: string;
   section: string;
 }
 
 /**
- * Check if a line looks like a MUGEN command: D, DF, F+X or similar
- */
-function looksLikeCommand(line: string): boolean {
-  // Must contain direction letters separated by commas: D, DF, F etc.
-  // Or button combos like b+c, X+Y
-  return /[DBFU]\s*,\s*[DBFU]/i.test(line) ||
-         /[DBFU]\s*\+\s*[ABCXYZ]/i.test(line) ||
-         /[abcxyz]\s*\+\s*[abcxyz]/i.test(line) ||
-         /pressione/i.test(line) ||
-         /quando\s*(defender|atacado)/i.test(line);
-}
-
-/**
- * Convert comma-separated MUGEN command to arrow notation
- * e.g. "D, DF, F+X" → "↓↘→+MP"
- */
-function convertCommandToArrows(raw: string): string {
-  let result = raw.trim();
-  
-  // Remove comments like ;(vale no ar)
-  result = result.replace(/;.*$/, '').trim();
-  
-  // Split by comma, process each part
-  const parts = result.split(',').map(p => p.trim());
-  const converted: string[] = [];
-  
-  for (const part of parts) {
-    // Check if part has a + (direction+button combo)
-    if (part.includes('+')) {
-      const [dirPart, btnPart] = part.split('+').map(s => s.trim());
-      const dir = NOTATION_MAP[dirPart.toUpperCase()] || dirPart;
-      const btn = BUTTON_MAP[btnPart.toLowerCase()] || btnPart.toUpperCase();
-      converted.push(`${dir}+${btn}`);
-    } else {
-      // Pure direction
-      const upper = part.toUpperCase();
-      converted.push(NOTATION_MAP[upper] || part);
-    }
-  }
-  
-  return converted.join(' ');
-}
-
-/**
- * Parse documentation files using BLOCK format:
- * ® Move Name (optional subtitle)
- *    variação (curto/médio/forte/fraco)
- *    D, DF, F+X
+ * Main extraction: reads ALL txt docs, finds move sections, parses blocks
  * 
- * Also handles single-line formats.
+ * Block format:
+ *   ® Move Name
+ *     variation (curto/médio/forte)
+ *     D, DF, F+X
+ * 
+ * Also handles single-line: "Move Name    B+b"
+ * And: "Move Name = D, DF, F+X"
  */
-function extractMovesFromDocumentation(docs: CharacterDocumentationFile[]): DocumentedMove[] {
-  const moves: DocumentedMove[] = [];
+function extractMovesFromDocs(docs: CharacterDocumentationFile[]): ExtractedMove[] {
+  const moves: ExtractedMove[] = [];
 
   for (const doc of docs) {
-    const lines = doc.content.split('\n');
+    const text = normalizeText(doc.content);
+    const lines = text.split('\n');
+    
     let currentSection = '';
     let inMoveSection = false;
     let currentMoveName = '';
     let currentVariation = '';
 
     for (let i = 0; i < lines.length; i++) {
-      const line = lines[i].trim();
-      if (!line) continue;
+      const raw = lines[i];
+      const trimmed = raw.trim();
+      
+      if (!trimmed) {
+        // Empty line — don't reset move name, blocks can have gaps
+        continue;
+      }
 
-      // Check for section end
-      if (SECTION_END_PATTERNS.some(p => p.test(line))) {
+      // Skip decorative lines (dots, dashes, equals, ASCII art)
+      if (/^[.\-=*_~]{3,}$/.test(trimmed)) continue;
+      if (/^[/\\|<>]{2,}/.test(trimmed)) continue;
+
+      // Check for section END
+      if (SECTION_END_PATTERNS.some(p => p.test(trimmed))) {
         inMoveSection = false;
         currentMoveName = '';
         currentVariation = '';
         continue;
       }
 
-      // Line of dots/dashes = divider, skip
-      if (/^[.\-=*_]{3,}$/.test(line)) continue;
+      // Check for section HEADER
+      const strippedLine = trimmed.replace(/[<>#\[\]=\-*/:{}()®©]/g, '').trim();
+      let matchedSection = '';
+      for (const sp of MOVE_SECTION_PATTERNS) {
+        if (sp.regex.test(strippedLine)) {
+          matchedSection = sp.label;
+          break;
+        }
+      }
 
-      // Check if this line is a section header
-      const strippedLine = line.replace(/[<>#\[\]=\-*/:{}()®©]/g, '').trim();
-      const isHeader = MOVE_SECTION_PATTERNS.some(p => p.test(strippedLine));
-      
-      if (isHeader) {
-        currentSection = strippedLine;
+      if (matchedSection) {
+        currentSection = matchedSection;
         inMoveSection = true;
         currentMoveName = '';
         currentVariation = '';
@@ -173,93 +355,96 @@ function extractMovesFromDocumentation(docs: CharacterDocumentationFile[]): Docu
 
       if (!inMoveSection) continue;
 
-      // ® Move Name or "Move Name" at start of block
-      const moveNameMatch = line.match(/^[®•*-]\s*(.+)$/);
+      // ® Move Name or • Move Name or - Move Name
+      const moveNameMatch = trimmed.match(/^[®•*\-]\s*(.+)$/);
       if (moveNameMatch) {
         currentMoveName = moveNameMatch[1].trim();
+        // Remove trailing parenthetical that's part of the name, keep it
         currentVariation = '';
         continue;
       }
 
-      // If we have a current move name, look for command or variation
+      // If we have a current move name, look for variation or command
       if (currentMoveName) {
-        if (looksLikeCommand(line)) {
-          const cmd = convertCommandToArrows(line);
+        // Is this a command line?
+        if (isCommandLine(trimmed)) {
+          const mugen = convertToMugenNotation(trimmed);
           const fullName = currentVariation
             ? `${currentMoveName} (${currentVariation})`
             : currentMoveName;
           moves.push({
             name: fullName,
-            command: cmd,
-            section: currentSection || 'Moves',
+            variation: currentVariation,
+            rawCommand: trimmed,
+            mugenCommand: mugen,
+            section: currentSection || 'MOVIMENTOS',
           });
           currentVariation = '';
           continue;
         }
-        
-        // Check if it's a variation label (curto, médio, forte, fraco, perto, etc.)
-        const variationMatch = line.match(/^(curto|médio|medio|longo|forte|fraco|moderado|perto|longe)\s*(?:alcance)?$/i);
-        if (variationMatch) {
-          currentVariation = variationMatch[0].trim();
+
+        // Is this a variation label? (curto, médio, forte, fraco, perto, longe, etc.)
+        const varMatch = trimmed.match(/^(curto|médio|medio|longo|forte|fraco|moderado|perto|longe)\s*(?:alcance)?$/i);
+        if (varMatch) {
+          currentVariation = varMatch[0].trim();
           continue;
         }
 
-        // Check for "description then command on same line" like "pressione X quando defender"
-        if (/pressione|quando/i.test(line)) {
+        // Special text commands: "pressione X quando defender"
+        if (/pressione|quando/i.test(trimmed)) {
           moves.push({
-            name: `${currentMoveName}`,
-            command: line,
-            section: currentSection || 'Moves',
+            name: currentMoveName,
+            variation: '',
+            rawCommand: trimmed,
+            mugenCommand: trimmed,
+            section: currentSection || 'MOVIMENTOS',
           });
           continue;
         }
       }
 
-      // No current move name — check for standalone patterns
-      // "Agarramento com b (estilo Ryu)" or "Chute duplo   B+b"
-      if (inMoveSection) {
-        // Try single-line: "Move Name    command" 
-        const singleLineMatch = line.match(/^(.+?)\s{2,}(.+)$/);
-        if (singleLineMatch) {
-          const name = singleLineMatch[1].trim();
-          const cmd = singleLineMatch[2].trim();
-          if (name.length > 1 && name.length < 60 && looksLikeCommand(cmd)) {
-            moves.push({
-              name,
-              command: convertCommandToArrows(cmd),
-              section: currentSection || 'Moves',
-            });
-            continue;
-          }
+      // No current move name — try to detect patterns without ® prefix
+      // Pattern: "Move Name    B+b" (name followed by spaces then command)
+      const singleLineMatch = trimmed.match(/^(.+?)\s{2,}(.+)$/);
+      if (singleLineMatch) {
+        const name = singleLineMatch[1].trim().replace(/^[-*•·▸►→]+\s*/, '');
+        const cmd = singleLineMatch[2].trim();
+        if (name.length > 1 && name.length < 60 && isCommandLine(cmd)) {
+          moves.push({
+            name,
+            variation: '',
+            rawCommand: cmd,
+            mugenCommand: convertToMugenNotation(cmd),
+            section: currentSection || 'MOVIMENTOS',
+          });
+          continue;
         }
+      }
 
-        // "Name = command" or "Name: command"  
-        const eqMatch = line.match(/^(.+?)\s*[=:]\s*(.+)$/);
-        if (eqMatch) {
-          const name = eqMatch[1].trim();
-          const cmd = eqMatch[2].trim();
-          if (name.length > 1 && name.length < 60 && looksLikeCommand(cmd)) {
-            moves.push({
-              name,
-              command: convertCommandToArrows(cmd),
-              section: currentSection || 'Moves',
-            });
-            continue;
-          }
+      // Pattern: "Name = command" or "Name: command"
+      const eqMatch = trimmed.match(/^(.+?)\s*[=:]\s*(.+)$/);
+      if (eqMatch) {
+        const name = eqMatch[1].trim();
+        const cmd = eqMatch[2].trim();
+        if (name.length > 1 && name.length < 60 && isCommandLine(cmd)) {
+          moves.push({
+            name,
+            variation: '',
+            rawCommand: cmd,
+            mugenCommand: convertToMugenNotation(cmd),
+            section: currentSection || 'MOVIMENTOS',
+          });
+          continue;
         }
+      }
 
-        // Standalone line with description like "Agarramento com b"
-        const standaloneMatch = line.match(/^([A-ZÀ-Ú].{2,50}?)\s+([ABCXYZ])\s*$/i);
-        if (!standaloneMatch) {
-          // Could be a new move name without ® prefix (capitalized line without command)
-          if (/^[A-ZÀ-Ú]/.test(line) && line.length > 3 && line.length < 60 && !looksLikeCommand(line)) {
-            // Check if next line is a command or variation
-            const nextLine = (lines[i + 1] || '').trim();
-            if (looksLikeCommand(nextLine) || /^(curto|médio|medio|longo|forte|fraco|moderado|perto|longe)/i.test(nextLine)) {
-              currentMoveName = line.replace(/^[-*•·▸►→]+\s*/, '').trim();
-              currentVariation = '';
-            }
-          }
+      // Capitalized line that could be a new move name (without ® prefix)
+      // Only if next line is a command or variation
+      if (/^[A-ZÀ-Ú]/.test(trimmed) && trimmed.length > 2 && trimmed.length < 60 && !isCommandLine(trimmed)) {
+        const nextLine = (lines[i + 1] || '').trim();
+        if (isCommandLine(nextLine) || /^(curto|médio|medio|longo|forte|fraco|moderado|perto|longe)/i.test(nextLine)) {
+          currentMoveName = trimmed.replace(/^[-*•·▸►→]+\s*/, '').trim();
+          currentVariation = '';
         }
       }
     }
@@ -268,131 +453,55 @@ function extractMovesFromDocumentation(docs: CharacterDocumentationFile[]): Docu
   return moves;
 }
 
-// Legacy single-line parser kept for reference but block parser above handles everything now
-
-function cleanMoveName(name: string): string {
-  return name
-    .replace(/^[-*•·▸►→®]+\s*/, '')
-    .replace(/\s*[-*•·▸►→]+\s*$/, '')
-    .trim();
-}
-
-/**
- * Convert MUGEN notation to arrow symbols
- */
-function formatCommand(raw: string): string {
-  let result = raw;
-
-  // Remove MUGEN prefixes _ and ^ but preserve meaning
-  // _ = direction, ^ = button
-  result = result.replace(/_([A-Z]+)/g, (_, dir) => {
-    // Check compound notations first
-    if (NOTATION_MAP[dir]) return NOTATION_MAP[dir];
-    // Try individual characters
-    return dir.split('').map(c => NOTATION_MAP[c] || c).join('');
-  });
-
-  result = result.replace(/\^([A-Za-z])/g, (_, btn) => {
-    return BUTTON_MAP[btn.toLowerCase()] || btn;
-  });
-
-  // Replace remaining text notations
-  for (const [key, symbol] of Object.entries(NOTATION_MAP)) {
-    const regex = new RegExp(`\\b${key}\\b`, 'g');
-    result = result.replace(regex, symbol);
-  }
-
-  // Clean up
-  result = result.replace(/\s*\+\s*/g, '+');
-  result = result.replace(/\s*\/\s*/g, ' / ');
-
-  return result.trim();
-}
-
-/**
- * Build movelist.dat from .cmd commands as technical fallback
- */
-function buildMovelistFromCmd(commands: MugenCommand[], displayName: string): string {
-  // Group by potential categories based on command complexity
-  const basics: MugenCommand[] = [];
-  const specials: MugenCommand[] = [];
-  const supers: MugenCommand[] = [];
-
-  for (const cmd of commands) {
-    const notation = cmd.command.toLowerCase();
-    if (notation.includes('qcf') && notation.includes('qcf') || 
-        notation.includes('hcf') && notation.includes('hcf') ||
-        cmd.command.split(',').length >= 6) {
-      supers.push(cmd);
-    } else if (notation.includes('qcf') || notation.includes('qcb') || 
-               notation.includes('hcf') || notation.includes('hcb') ||
-               notation.includes('dsf') || cmd.command.split(',').length >= 3) {
-      specials.push(cmd);
-    } else {
-      basics.push(cmd);
-    }
-  }
-
-  let output = '';
-  output += `<#f0f000>:${displayName}:</>\n\n`;
-
-  if (basics.length > 0) {
-    output += `<#f0f000>:BASIC ATTACKS:</>\n`;
-    for (const cmd of basics) {
-      output += ` ${padRight(cmd.commandReadable, 25)} ${cmd.name}\n`;
-    }
-    output += '\n';
-  }
-
-  if (specials.length > 0) {
-    output += `<#f0f000>:SPECIAL ATTACKS:</>\n`;
-    for (const cmd of specials) {
-      output += ` ${padRight(cmd.commandReadable, 25)} ${cmd.name}\n`;
-    }
-    output += '\n';
-  }
-
-  if (supers.length > 0) {
-    output += `<#f0f000>:SUPER MOVES:</>\n`;
-    for (const cmd of supers) {
-      output += ` ${padRight(cmd.commandReadable, 25)} ${cmd.name}\n`;
-    }
-    output += '\n';
-  }
-
-  output += '- End of Commands -\n';
-  return output;
-}
+// ==================== OUTPUT BUILDING ====================
 
 function padRight(str: string, len: number): string {
   return str + ' '.repeat(Math.max(0, len - str.length));
 }
 
 /**
- * Build movelist.dat from documented moves (from README/TXT files)
+ * Build movelist.dat from documented moves (TXT files)
  */
-function buildMovelistFromDocs(moves: DocumentedMove[], displayName: string, knownAs: string): string {
+function buildMovelistFromDocs(
+  moves: ExtractedMove[],
+  displayName: string,
+  author: string,
+  description: string,
+): string {
   let output = '';
 
   // Header
-  if (knownAs) {
-    output += `<#f0f000>:${displayName} (${knownAs}):</>\n\n`;
-  } else {
-    output += `<#f0f000>:${displayName}:</>\n\n`;
+  output += `<#f0f000>:${displayName}:</>\n\n`;
+
+  // Author
+  if (author) {
+    output += `Autor: ${author}\n\n`;
   }
 
-  // Group by section
-  const sections = new Map<string, DocumentedMove[]>();
+  // Description
+  if (description) {
+    output += `<#f0f000>:Descrição:</>\n\n`;
+    output += `${description}\n\n`;
+  }
+
+  // Group moves by section, preserving order
+  const sectionOrder: string[] = [];
+  const sections = new Map<string, ExtractedMove[]>();
+  
   for (const move of moves) {
-    const key = move.section || 'Moves';
-    if (!sections.has(key)) sections.set(key, []);
+    const key = move.section || 'MOVIMENTOS';
+    if (!sections.has(key)) {
+      sectionOrder.push(key);
+      sections.set(key, []);
+    }
     sections.get(key)!.push(move);
   }
 
-  for (const [section, sectionMoves] of sections) {
-    output += `<#f0f000>:${section.toUpperCase()}:</>\n`;
+  for (const section of sectionOrder) {
+    const sectionMoves = sections.get(section)!;
+    output += `<#f0f000>:${section}:</>\n`;
     for (const move of sectionMoves) {
-      output += ` ${padRight(move.command, 25)} ${move.name}\n`;
+      output += ` ${padRight(move.mugenCommand, 25)} ${move.name}\n`;
     }
     output += '\n';
   }
@@ -402,27 +511,95 @@ function buildMovelistFromDocs(moves: DocumentedMove[], displayName: string, kno
 }
 
 /**
+ * Build movelist.dat from .cmd commands as technical fallback
+ */
+function buildMovelistFromCmd(commands: MugenCommand[], displayName: string): string {
+  // Group by complexity
+  const basics: MugenCommand[] = [];
+  const specials: MugenCommand[] = [];
+  const supers: MugenCommand[] = [];
+
+  for (const cmd of commands) {
+    const notation = cmd.command.toLowerCase();
+    const partCount = cmd.command.split(',').length;
+    if (partCount >= 6) {
+      supers.push(cmd);
+    } else if (notation.includes('qcf') || notation.includes('qcb') || 
+               notation.includes('hcf') || notation.includes('hcb') || partCount >= 3) {
+      specials.push(cmd);
+    } else {
+      basics.push(cmd);
+    }
+  }
+
+  let output = `<#f0f000>:${displayName}:</>\n\n`;
+
+  if (basics.length > 0) {
+    output += `<#f0f000>:GOLPES BÁSICOS:</>\n`;
+    for (const cmd of basics) {
+      const mugen = convertToMugenNotation(cmd.command);
+      output += ` ${padRight(mugen, 25)} ${cmd.name}\n`;
+    }
+    output += '\n';
+  }
+
+  if (specials.length > 0) {
+    output += `<#f0f000>:GOLPES ESPECIAIS:</>\n`;
+    for (const cmd of specials) {
+      const mugen = convertToMugenNotation(cmd.command);
+      output += ` ${padRight(mugen, 25)} ${cmd.name}\n`;
+    }
+    output += '\n';
+  }
+
+  if (supers.length > 0) {
+    output += `<#f0f000>:HYPERS:</>\n`;
+    for (const cmd of supers) {
+      const mugen = convertToMugenNotation(cmd.command);
+      output += ` ${padRight(mugen, 25)} ${cmd.name}\n`;
+    }
+    output += '\n';
+  }
+
+  output += '- End of Commands -\n';
+  return output;
+}
+
+// ==================== MAIN EXPORT ====================
+
+/**
  * MAIN: Extract movelist deterministically from local files
  */
 export function extractMovelist(charData: MugenCharacterData, displayName: string, knownAs: string = ''): MovelistResult {
-  const txtDocs = (charData.documentationFiles || []).filter((doc) => doc.name.toLowerCase().endsWith('.txt'));
+  const txtDocs = (charData.documentationFiles || []).filter(
+    (doc) => doc.name.toLowerCase().endsWith('.txt')
+  );
+
   const txtFilesRead = txtDocs.map((doc) => ({
     name: doc.name,
     length: doc.content.length,
     preview: doc.content.slice(0, 400),
   }));
 
-  // STEP 1: ONLY .txt files are used for real movelist extraction
-  const documentedMoves = extractMovesFromDocumentation(txtDocs);
-  const extractedSections = [...new Set(documentedMoves.map((move) => move.section).filter(Boolean))];
+  // Extract metadata
+  const author = extractAuthor(
+    charData.documentationFiles || [],
+    charData.def?.author || ''
+  );
+  const description = extractDescription(txtDocs);
 
-  if (documentedMoves.length > 0) {
+  // STEP 1: Extract from documentation TXT files
+  const extractedMoves = extractMovesFromDocs(txtDocs);
+  const extractedSections = [...new Set(extractedMoves.map((m) => m.section).filter(Boolean))];
+
+  if (extractedMoves.length > 0) {
+    const header = knownAs ? `${displayName} (${knownAs})` : displayName;
     return {
-      movelistDat: buildMovelistFromDocs(documentedMoves, displayName, knownAs),
+      movelistDat: buildMovelistFromDocs(extractedMoves, header, author, description),
       confidence: 90,
       debug: {
         txtFilesRead,
-        extractedMovesCount: documentedMoves.length,
+        extractedMovesCount: extractedMoves.length,
         extractedSections,
         fallbackReason: '',
         fallbackUsed: 'none',
@@ -430,7 +607,7 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
     };
   }
 
-  // STEP 2: CMD is the last resort only if no TXT produced moves
+  // STEP 2: Fallback to .cmd
   if (charData.cmd?.commands && charData.cmd.commands.length > 0) {
     return {
       movelistDat: buildMovelistFromCmd(charData.cmd.commands, displayName),
@@ -447,7 +624,7 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
     };
   }
 
-  // STEP 3: No data at all
+  // STEP 3: Nothing found
   return {
     movelistDat: `<#f0f000>:${displayName}:</>\n\nNenhum golpe encontrado nos arquivos.\n\n- End of Commands -\n`,
     confidence: 0,
@@ -456,8 +633,8 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
       extractedMovesCount: 0,
       extractedSections: [],
       fallbackReason: txtDocs.length === 0
-        ? 'Nenhum arquivo .txt foi encontrado e também não há CMD disponível.'
-        : 'Os .txt foram lidos, mas não geraram golpes e não existe CMD para fallback.',
+        ? 'Nenhum arquivo .txt e nenhum CMD disponível.'
+        : 'Os .txt foram lidos mas não geraram golpes e não existe CMD para fallback.',
       fallbackUsed: 'empty',
     },
   };
