@@ -8,6 +8,7 @@ import { ThemeProvider } from "@/contexts/ThemeContext";
 import MugenHomePage from "./pages/MugenHomePage";
 import PortraitGeneratorPage from "./pages/PortraitGeneratorPage";
 import CharacterProcessorPage from "./pages/CharacterProcessorPage";
+import StagingPage from "./pages/StagingPage";
 import PsdExtractorPage from "./pages/PsdExtractorPage";
 import NotFound from "./pages/NotFound";
 
