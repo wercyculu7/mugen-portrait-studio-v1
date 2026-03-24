@@ -196,9 +196,7 @@ function StagingPageContent() {
                   {ctx.characters.filter(c => c.status === 'ajustar').length}
                 </Badge>
 
-                <Button variant="destructive" size="sm" onClick={ctx.clearAll}>
-                  <Trash2 className="w-3.5 h-3.5 mr-1" /> Limpar
-                </Button>
+                <ClearButton onClear={ctx.clearAll} />
               </div>
             </div>
 
