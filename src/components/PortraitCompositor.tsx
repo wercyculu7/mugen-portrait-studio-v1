@@ -1879,7 +1879,7 @@ export function PortraitCompositor({ manifest, className, initialGameId, onChara
               </div>
               {sharedCharacterImage && (
                 <>
-                  <div className="h-16 rounded border border-border overflow-hidden bg-muted/20">
+                  <div className="aspect-square rounded border border-border overflow-hidden bg-muted/20">
                     <img
                       src={sharedCharacterImage.objectUrl}
                       alt="Personagem compartilhado"
