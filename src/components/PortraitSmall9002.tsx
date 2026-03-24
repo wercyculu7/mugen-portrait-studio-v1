@@ -67,7 +67,7 @@ export function PortraitSmall9002({ characterImage, charAlign }: Props) {
       </div>
       <Button size="sm" variant="secondary" className="gap-1.5" onClick={handleExport} disabled={!characterImage}>
         <Download className="w-3.5 h-3.5" />
-        Exportar 9002
+        Exportar 9000,2
       </Button>
     </div>
   );

@@ -71,7 +71,7 @@ export function PortraitFull9003({ characterImage }: Props) {
       </div>
       <Button size="sm" variant="secondary" className="gap-1.5" onClick={handleExport} disabled={!characterImage}>
         <Download className="w-3.5 h-3.5" />
-        Exportar 9003
+        Exportar 9000,3
       </Button>
     </div>
   );

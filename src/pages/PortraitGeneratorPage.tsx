@@ -40,7 +40,7 @@ export default function PortraitGeneratorPage() {
         {manifest9001 && (
           <div className="mb-10">
             <h2 className="text-xl font-semibold text-foreground mb-4">
-              Portrait 9001 — VS Screen
+              Portrait 9000,1 — VS Screen
               <span className="text-sm font-normal text-muted-foreground ml-2">3840×1080</span>
             </h2>
             <PortraitCompositor
