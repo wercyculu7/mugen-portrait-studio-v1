@@ -121,7 +121,11 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
   const [status, setStatus] = useState('Carregando assets...');
 
   const [charAlign, setCharAlign] = useState({ ...DEFAULT_CHAR_ALIGN });
-  const [showMoldeRosa, setShowMoldeRosa] = useState(false);
+  const [showMoldeRosa, setShowMoldeRosa] = useState(true);
+
+  // Name offset per side
+  const [nameOffsetL, setNameOffsetL] = useState({ x: 0, y: 0 });
+  const [nameOffsetR, setNameOffsetR] = useState({ x: 0, y: 0 });
 
   // Name PNG image
   const [nameImage, setNameImage] = useState<HTMLImageElement | null>(null);
@@ -226,29 +230,26 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
 
     ctx.imageSmoothingEnabled = false;
 
-    // Left name — aligned to ret2-lat right edge (x:107) and ret1-topo bottom (y:252)
+    // Left name
     {
-      const drawX = NAME_1.x;
-      const drawY = NAME_1.y;
+      const drawX = NAME_1.x + nameOffsetL.x;
+      const drawY = NAME_1.y + nameOffsetL.y;
       ctx.save();
       ctx.drawImage(nameTrimmed, drawX, drawY, nw, nh);
       ctx.restore();
     }
 
-    // Right name — mirrored, aligned to ret2-lat2 left edge and ret1-topo
+    // Right name — mirrored
     {
-      // The right name should end at ret2-lat2 x position (x:2027 is NAME_2.x)
-      // Mirrored: we flip horizontally around the draw center
-      const drawX = NAME_2.x;
-      const drawY = NAME_2.y;
+      const drawX = NAME_2.x + nameOffsetR.x;
+      const drawY = NAME_2.y + nameOffsetR.y;
       ctx.save();
-      // Mirror: flip around the left edge of the name area
       ctx.translate(drawX + nw, drawY);
       ctx.scale(-1, 1);
       ctx.drawImage(nameTrimmed, 0, 0, nw, nh);
       ctx.restore();
     }
-  }, [nameTrimmed]);
+  }, [nameTrimmed, nameOffsetL, nameOffsetR]);
 
   // IDs of guide/decoration layers to skip on export
   const GUIDE_LAYER_IDS = new Set([
@@ -634,6 +635,40 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
                 )}
               </div>
             </div>
+
+            {/* Name offset sliders */}
+            {nameTrimmed && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {/* Left side */}
+                <div className="space-y-2 rounded-lg border border-border bg-muted/10 p-3">
+                  <h4 className="text-xs font-semibold text-foreground">Lado Esquerdo</h4>
+                  <div>
+                    <label className="text-[11px] text-muted-foreground">Horizontal</label>
+                    <Slider min={-200} max={200} step={1} value={[nameOffsetL.x]}
+                      onValueChange={([v]) => setNameOffsetL(p => ({ ...p, x: v ?? 0 }))} />
+                  </div>
+                  <div>
+                    <label className="text-[11px] text-muted-foreground">Vertical</label>
+                    <Slider min={-200} max={200} step={1} value={[nameOffsetL.y]}
+                      onValueChange={([v]) => setNameOffsetL(p => ({ ...p, y: v ?? 0 }))} />
+                  </div>
+                </div>
+                {/* Right side */}
+                <div className="space-y-2 rounded-lg border border-border bg-muted/10 p-3">
+                  <h4 className="text-xs font-semibold text-foreground">Lado Direito</h4>
+                  <div>
+                    <label className="text-[11px] text-muted-foreground">Horizontal</label>
+                    <Slider min={-200} max={200} step={1} value={[nameOffsetR.x]}
+                      onValueChange={([v]) => setNameOffsetR(p => ({ ...p, x: v ?? 0 }))} />
+                  </div>
+                  <div>
+                    <label className="text-[11px] text-muted-foreground">Vertical</label>
+                    <Slider min={-200} max={200} step={1} value={[nameOffsetR.y]}
+                      onValueChange={([v]) => setNameOffsetR(p => ({ ...p, y: v ?? 0 }))} />
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="rounded-lg border border-border bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
               O PNG do nome é posicionado encostado nos retângulos guia (ret2-lateral + ret1-topo). No lado direito o nome é invertido horizontalmente.
