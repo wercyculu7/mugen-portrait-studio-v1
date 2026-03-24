@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Image, Users, FileText, Download, Settings, Home, Layers, Upload, Bot, Gamepad2, ChevronDown, ChevronRight, Trash2 } from 'lucide-react';
+import { Image, Users, FileText, Download, Settings, Home, Layers, Upload, Bot, Gamepad2, ChevronDown, ChevronRight, Trash2, ClipboardList } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { loadGamePresets, type GamePreset } from '@/components/PortraitCompositor';
 
@@ -8,6 +8,7 @@ const navItems = [
   { label: 'Início', icon: Home, path: '/' },
   { label: 'Gerador de Portraits', icon: Image, path: '/portrait-generator' },
   { label: 'Processador IA', icon: Bot, path: '/character-processor' },
+  { label: 'Staging', icon: ClipboardList, path: '/staging' },
   { label: 'Extrator PSD', icon: FileText, path: '/psd-extractor' },
   { label: 'Parser de Arquivos', icon: FileText, path: '/parser' },
   { label: 'Meus Personagens', icon: Layers, path: '/characters' },
