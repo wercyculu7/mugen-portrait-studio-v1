@@ -19,7 +19,8 @@ export function PortraitFull9003({ characterImage }: Props) {
       const ctx = el.getContext('2d', { colorSpace: 'srgb' });
       if (!ctx) return;
       ctx.clearRect(0, 0, W, H);
-      ctx.imageSmoothingEnabled = false;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
 
       const imgW = characterImage.naturalWidth;
       const imgH = characterImage.naturalHeight;
@@ -70,7 +71,7 @@ export function PortraitFull9003({ characterImage }: Props) {
       </div>
       <Button size="sm" variant="secondary" className="gap-1.5" onClick={handleExport} disabled={!characterImage}>
         <Download className="w-3.5 h-3.5" />
-        Exportar 9003
+        Exportar 9000,3
       </Button>
     </div>
   );
