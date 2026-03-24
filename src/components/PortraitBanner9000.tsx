@@ -104,6 +104,7 @@ interface Props {
   characterImage: HTMLImageElement | null;
   characterName: string;
   className?: string;
+  onCharAlignChange?: (align: { scale: number; offsetX: number; offsetY: number }) => void;
 }
 
 export function PortraitBanner9000({ characterImage, characterName, className }: Props) {
