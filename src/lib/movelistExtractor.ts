@@ -64,6 +64,90 @@ const BUTTON_MAP: Record<string, string> = {
   's': 'Start',
 };
 
+// ==================== ARROW CONVERSION (universal) ====================
+
+const DIR_ARROW: Record<string, string> = {
+  'F': '→', 'B': '←', 'D': '↓', 'U': '↑',
+  'DF': '↘', 'DB': '↙', 'UF': '↗', 'UB': '↖',
+};
+
+const NUMPAD_ARROW: Record<string, string> = {
+  '1': '↙', '2': '↓', '3': '↘', '4': '←',
+  '6': '→', '7': '↖', '8': '↑', '9': '↗',
+};
+
+/** Split compound direction token greedily: FDF → [F, DF] */
+function splitDirToken(token: string): string[] | null {
+  const known = ['UF','UB','DF','DB','F','B','D','U'];
+  const result: string[] = [];
+  let rem = token;
+  while (rem.length > 0) {
+    let found = false;
+    for (const dir of known) {
+      if (rem.startsWith(dir)) {
+        result.push(dir);
+        rem = rem.slice(dir.length);
+        found = true;
+        break;
+      }
+    }
+    if (!found) return null;
+  }
+  return result.length > 0 ? result : null;
+}
+
+/** Convert _F_DF_D_DB_B_ underscore notation to arrows →↘↓↙← */
+function convertUnderscoreDirs(text: string): string {
+  return text.replace(/_([A-Z]+(?:_[A-Z]+)*)_/g, (match) => {
+    const tokens = match.split('_').filter(Boolean);
+    let result = '';
+    for (const token of tokens) {
+      if (DIR_ARROW[token]) {
+        result += DIR_ARROW[token];
+      } else if (token === 'AIR') {
+        result += '(ar)';
+      } else {
+        const split = splitDirToken(token);
+        if (split) {
+          result += split.map(d => DIR_ARROW[d]!).join('');
+        } else {
+          return match;
+        }
+      }
+    }
+    return result;
+  });
+}
+
+/** Convert numpad notation: 236 A → ↓↘→ A */
+function convertNumpadDirs(text: string): string {
+  let result = text.replace(/\b([1-46-9]{2,})\s+([ABCXYZabcxyz])\b/g, (_, nums, btn) => {
+    const arrows = (nums as string).split('').map((d: string) => NUMPAD_ARROW[d] || d).join('');
+    return `${arrows} ${btn}`;
+  });
+  result = result.replace(/…\s*([1-46-9])\s+([ABCXYZabcxyz])/g, (_, num, btn) => {
+    return `…${NUMPAD_ARROW[num as string] || num} ${btn}`;
+  });
+  return result;
+}
+
+/** Apply all direction-to-arrow conversions to a line */
+function arrowifyLine(line: string): string {
+  let result = convertUnderscoreDirs(line);
+  result = convertNumpadDirs(result);
+  return result;
+}
+
+/** Standard controls block added to movelists without movelist.dat */
+const STANDARD_CONTROLS = `<#f0f000>:Controles:</>
+
+Soco Fraco          ^X
+Soco Forte          ^Y
+Chute Fraco         ^A
+Chute Forte         ^B
+Especial 1          ^C
+Especial 2          ^Z`;
+
 /**
  * Check if a line IS a command (D, DF, F+X etc) or contains one
  */
@@ -72,6 +156,7 @@ function isCommandLine(line: string): boolean {
   if (/[DBFU]+\s*\+\s*[ABCXYZabcxyz]/i.test(line)) return true;
   if (/^[abcxyz]\s*\+\s*[abcxyz]$/i.test(line.trim())) return true;
   if (/^[BF]\+[abcxyz]$/i.test(line.trim())) return true;
+  if (/\b[1-46-9]{2,}\s+[ABCXYZabcxyz]\b/.test(line)) return true;
   return false;
 }
 
@@ -217,6 +302,11 @@ const SECTION_HEADERS: Array<{ regex: RegExp; label: string }> = [
   { regex: /^técnicas?\s*extras?\s*:?$/i, label: 'TÉCNICAS EXTRAS' },
   { regex: /^comandos?\s*:?$/i, label: 'COMANDOS' },
   { regex: /^commands?\s*:?$/i, label: 'COMANDOS' },
+  // Japanese section headers
+  { regex: /^基本攻撃$/, label: 'GOLPES BÁSICOS' },
+  { regex: /^必殺技$/, label: 'GOLPES ESPECIAIS' },
+  { regex: /^超必殺技$/, label: 'SUPER MOVES' },
+  { regex: /^技[、,]\s*コマンドリスト/, label: 'COMANDOS' },
 ];
 
 // Lines/sections we skip entirely
@@ -306,7 +396,7 @@ function processDocFile(doc: CharacterDocumentationFile): { lines: string[]; sec
     if (/^[/\\|<>]{2,}/.test(trimmed) && trimmed.length > 5) continue;
 
     // Detect section headers
-    const cleanForSection = trimmed.replace(/[:\-*#\[\]()]/g, '').trim();
+    const cleanForSection = trimmed.replace(/^[\d.\s]+/, '').replace(/[:\-*#\[\]()（）「」『』【】]/g, '').trim();
     let isSection = false;
     for (const sh of SECTION_HEADERS) {
       if (sh.regex.test(cleanForSection)) {
@@ -340,17 +430,16 @@ function processDocFile(doc: CharacterDocumentationFile): { lines: string[]; sec
     // Strip ® • * bullets but keep the text
     let processed = trimmed.replace(/^[\u00AE\u24C7®•*►▸·→]+\s*/, '');
 
-    // If it's a command line, convert it
-    if (isCommandLine(processed)) {
-      outputLines.push(` ${convertCommand(processed)}`);
+    // Apply arrow conversion to all lines
+    const arrowified = arrowifyLine(processed);
+    if (isCommandLine(processed) || /\b[1-46-9]{2,}\s+[ABCXYZabcxyz]\b/.test(processed)) {
+      outputLines.push(` ${isCommandLine(processed) ? convertCommand(processed) : arrowified}`);
       moveCount++;
     } else if (/pressione/i.test(processed) || /quando\s*(defender|atacado)/i.test(processed)) {
-      // Special text commands — keep as-is
-      outputLines.push(` ${processed}`);
+      outputLines.push(` ${arrowified}`);
       moveCount++;
     } else {
-      // Regular text (move name, variation, description, whatever) — just copy it
-      outputLines.push(processed);
+      outputLines.push(arrowified);
     }
   }
 
@@ -381,6 +470,46 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
       : `Encontrado em ${descResult.sourceFile}.`
     : 'Nenhuma descrição encontrada nos arquivos locais';
 
+  // ===== PRIORITY 1: Existing movelist.dat file =====
+  const movelistDatFile = allDocs.find(d => {
+    const fn = (d.name.split('/').pop() || '').toLowerCase();
+    return fn === 'movelist.dat';
+  });
+
+  if (movelistDatFile) {
+    const rawContent = movelistDatFile.content.replace(/\r/g, '');
+    const convertedLines = rawContent.split('\n').map(arrowifyLine);
+    const convertedContent = convertedLines.join('\n').trim();
+
+    let output = `<#f0f000>:${header}:</>\n\n`;
+    if (author) output += `Autor: ${author}\n\n`;
+    if (descResult.text && !descriptionNeedsEnglish) {
+      output += `<#f0f000>:Descrição:</>\n\n`;
+      output += `${descResult.text}\n\n`;
+    }
+    output += convertedContent + '\n\n';
+    if (!output.includes('- End of Commands -')) {
+      output += '- End of Commands -\n';
+    }
+
+    const moveCount = (convertedContent.match(/\^[A-Z]/g) || []).length;
+    return {
+      movelistDat: output,
+      confidence: 95,
+      needsInternetDescription: !descResult.text || descriptionNeedsEnglish,
+      debug: {
+        txtFilesRead,
+        extractedMovesCount: moveCount,
+        extractedSections: ['movelist.dat (arquivo original)'],
+        fallbackReason: '',
+        fallbackUsed: 'none' as const,
+        descriptionSource: descSource,
+        descriptionDetails: descDetails + ' | Usado movelist.dat original do ZIP.',
+      },
+    };
+  }
+
+  // ===== PRIORITY 2: TXT documentation files =====
   let allOutputLines: string[] = [];
   let totalMoves = 0;
   let allSections: string[] = [];
@@ -401,6 +530,7 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
       output += `<#f0f000>:Descrição:</>\n\n`;
       output += `${descResult.text}\n\n`;
     }
+    output += STANDARD_CONTROLS + '\n\n';
 
     const cleaned: string[] = [];
     let lastEmpty = false;
@@ -462,6 +592,7 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
     if (realMoves.length > 0) {
       let output = `<#f0f000>:${header}:</>\n\n`;
       if (author) output += `Autor: ${author}\n\n`;
+      output += STANDARD_CONTROLS + '\n\n';
       output += `<#f0f000>:COMANDOS (do .cmd):</>\n`;
       for (const cmd of realMoves) {
         output += ` ${convertCommand(cmd.command)}    ${cmd.name}\n`;
@@ -488,7 +619,7 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
   }
 
   return {
-    movelistDat: `<#f0f000>:${header}:</>\n\nNenhum golpe encontrado.\n\n- End of Commands -\n`,
+    movelistDat: `<#f0f000>:${header}:</>\n\n${author ? `Autor: ${author}\n\n` : ''}${STANDARD_CONTROLS}\n\nNenhum golpe encontrado.\n\n- End of Commands -\n`,
     confidence: 0,
     needsInternetDescription: true,
     debug: {
