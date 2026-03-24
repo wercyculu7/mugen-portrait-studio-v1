@@ -46,6 +46,15 @@ function isJunkName(name: string): boolean {
   return false;
 }
 
+// Known parent folder prefixes that should be stripped from folder names
+const FOLDER_PREFIXES = [
+  'originals-', 'originais-', 'chars-', 'mugen-', 'characters-',
+  'original-', 'custom-', 'edit-', 'edits-',
+];
+
+// Known style/version suffixes to separate (kept as metadata, not part of display name)
+const STYLE_SUFFIXES = /[-_](ex|beta|final|cvs|svc|plus|ultra|remake|hd|old|new|v\d+)$/i;
+
 function cleanName(raw: string): string {
   return raw
     .replace(/"/g, '')
@@ -54,6 +63,18 @@ function cleanName(raw: string): string {
     .replace(/\[.*?\]/g, '')  // remove brackets
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+/** Remove known parent folder prefixes from a folder name to get the character part */
+function stripFolderPrefix(folderName: string): string {
+  let cleaned = folderName;
+  for (const prefix of FOLDER_PREFIXES) {
+    if (cleaned.toLowerCase().startsWith(prefix)) {
+      cleaned = cleaned.slice(prefix.length);
+      break; // only strip one prefix
+    }
+  }
+  return cleaned;
 }
 
 function toSlug(name: string): string {
@@ -85,11 +106,12 @@ function extractNameCandidates(charData: MugenCharacterData): NameCandidate[] {
     }
   }
 
-  // 3. Folder name (score: 6)
+  // 3. Folder name — STRIPPED of parent prefix (score: 6)
   if (charData.folderName) {
-    const cleaned = cleanName(charData.folderName);
+    const strippedFolder = stripFolderPrefix(charData.folderName);
+    const cleaned = cleanName(strippedFolder);
     if (!isJunkName(cleaned)) {
-      candidates.push({ value: cleaned, score: 6, source: 'folder' });
+      candidates.push({ value: cleaned, score: 6, source: 'folder (stripped)' });
     }
   }
 
