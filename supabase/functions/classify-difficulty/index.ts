@@ -5,53 +5,139 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+type DifficultyInput = {
+  name?: string;
+  displayname?: string;
+  stats?: {
+    life?: number;
+    power?: number;
+    attack?: number;
+    defence?: number;
+  };
+  hitdefAnalysis?: {
+    avgDamage?: number;
+    maxDamage?: number;
+    unblockableCount?: number;
+    knockdownRatio?: number;
+    avgPausetime?: number;
+    customStateCount?: number;
+    lowCostSuperCount?: number;
+    hitdefCount?: number;
+    statsScore?: number;
+    totalScore?: number;
+  };
+  moveCount?: number;
+  comments?: string[];
+};
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function buildHeuristicResult(input: DifficultyInput) {
+  const stats = input.stats || {};
+  const analysis = input.hitdefAnalysis || {};
+
+  const life = stats.life || 1000;
+  const power = stats.power || 3000;
+  const attack = stats.attack || 100;
+  const defence = stats.defence || 100;
+  const totalScore = analysis.totalScore || 0;
+  const maxDamage = analysis.maxDamage || 0;
+  const unblockables = analysis.unblockableCount || 0;
+  const customStates = analysis.customStateCount || 0;
+
+  let order = 1;
+  if (totalScore >= 75 || power >= 9000 || life >= 6000 || unblockables >= 5 || maxDamage >= 320) {
+    order = 5;
+  } else if (totalScore >= 55 || power >= 5000 || life >= 3500 || unblockables >= 3 || maxDamage >= 220 || customStates >= 4) {
+    order = 4;
+  } else if (totalScore >= 28 || power >= 3000 || life >= 1800 || attack >= 140 || defence >= 140 || maxDamage >= 150) {
+    order = 3;
+  }
+
+  const level = clamp(Math.max(1, Math.floor(power / 1000)), 1, 5);
+  const badgeMap: Record<number, string> = {
+    1: "Normal",
+    3: "Hard",
+    4: "Burst",
+    5: "Unfightable",
+  };
+
+  const reasoningMap: Record<number, string> = {
+    1: `Classificação heurística: os dados indicam um personagem dentro do padrão normal, com power ${power}, life ${life} e pressão ofensiva controlada.`,
+    3: `Classificação heurística: o personagem já mostra sinais de ameaça acima da média, com power ${power}, dano máximo ${maxDamage} e recursos suficientes para funcionar como desafio forte.`,
+    4: `Classificação heurística: os números apontam perfil de chefe, com muita pressão ofensiva ou ferramentas injustas, exigindo order elevada para o select.def.`,
+    5: `Classificação heurística: os dados sugerem um personagem extremo/injogável, com atributos ou mecânicas muito acima do padrão competitivo.`,
+  };
+
+  return {
+    order,
+    level,
+    badge: badgeMap[order],
+    reasoning: reasoningMap[order],
+    confidence: order === 1 ? 68 : 64,
+  };
+}
+
+function normalizeResult(raw: any, fallback: ReturnType<typeof buildHeuristicResult>) {
+  const allowedOrders = [1, 3, 4, 5];
+  const order = allowedOrders.includes(raw?.order) ? raw.order : fallback.order;
+  const level = Number.isFinite(raw?.level) ? clamp(Math.round(raw.level), 1, 5) : fallback.level;
+  const badge = typeof raw?.badge === "string" && raw.badge.trim() ? raw.badge.trim() : fallback.badge;
+  const reasoning = typeof raw?.reasoning === "string" && raw.reasoning.trim() ? raw.reasoning.trim() : fallback.reasoning;
+  const confidence = Number.isFinite(raw?.confidence) ? clamp(Math.round(raw.confidence), 0, 100) : fallback.confidence;
+
+  return { order, level, badge, reasoning, confidence };
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { name, displayname, stats, hitdefAnalysis, moveCount, comments } = await req.json();
+    const input = await req.json() as DifficultyInput;
+    const fallback = buildHeuristicResult(input);
 
     const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
-    if (!OPENAI_API_KEY) throw new Error("OPENAI_API_KEY não configurada");
+    if (!OPENAI_API_KEY) {
+      return new Response(JSON.stringify(fallback), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
+    const stats = input.stats || {};
+    const analysis = input.hitdefAnalysis || {};
     const prompt = `Você é um analista de dificuldade de personagens MUGEN. Com base nos dados abaixo, refine a classificação de dificuldade.
 
-PERSONAGEM: ${displayname || name}
+PERSONAGEM: ${input.displayname || input.name || "não informado"}
 
 STATS BASE:
-- Life: ${stats?.life || 1000}
-- Power: ${stats?.power || 3000}
-- Attack: ${stats?.attack || 100}
-- Defence: ${stats?.defence || 100}
+- Life: ${stats.life || 1000}
+- Power: ${stats.power || 3000}
+- Attack: ${stats.attack || 100}
+- Defence: ${stats.defence || 100}
 
-ANÁLISE DE HITDEF (do parser):
-- Total HitDefs: ${hitdefAnalysis?.hitdefCount || 0}
-- Dano Médio por golpe: ${hitdefAnalysis?.avgDamage || 0}
-- Dano Máximo em um golpe: ${hitdefAnalysis?.maxDamage || 0}
-- Golpes Imbloqueáveis: ${hitdefAnalysis?.unblockableCount || 0}
-- Taxa de Knockdown: ${((hitdefAnalysis?.knockdownRatio || 0) * 100).toFixed(1)}%
-- Pausetime Médio do Inimigo: ${hitdefAnalysis?.avgPausetime || 0} frames
-- Custom P2 States (armadilhas de combo): ${hitdefAnalysis?.customStateCount || 0}
-- Score baseado em stats: ${hitdefAnalysis?.statsScore || 0}/30
-- Total de Golpes: ${moveCount || 0}
+ANÁLISE DE HITDEF:
+- Total HitDefs: ${analysis.hitdefCount || 0}
+- Dano Médio por golpe: ${analysis.avgDamage || 0}
+- Dano Máximo em um golpe: ${analysis.maxDamage || 0}
+- Golpes Imbloqueáveis: ${analysis.unblockableCount || 0}
+- Taxa de Knockdown: ${(((analysis.knockdownRatio || 0) as number) * 100).toFixed(1)}%
+- Pausetime Médio do Inimigo: ${analysis.avgPausetime || 0} frames
+- Custom P2 States: ${analysis.customStateCount || 0}
+- Score baseado em stats: ${analysis.statsScore || 0}/30
+- Total de Golpes: ${input.moveCount || 0}
+- Score total do parser: ${analysis.totalScore || 0}/100
 
-SCORE DO PARSER: ${hitdefAnalysis?.totalScore || 0}/100
+COMENTÁRIOS DOS ARQUIVOS:
+${(input.comments || []).slice(0, 8).join(" | ").slice(0, 2000) || "Nenhum comentário relevante"}
 
-COMENTÁRIOS DOS ARQUIVOS: ${(comments || []).slice(0, 10).join(' | ')}
-
-Com base em TODOS esses dados, determine:
-1. A ORDER final (1, 3, 4 ou 5) para o select.def do MUGEN
-2. O LEVEL (1-5) para o badge do portrait
-3. O BADGE (Normal, Hard, Burst, God, Unfightable)
-4. Uma breve explicação em português
-
-Guia de ORDER:
-- Order 1 (Lv1-2): Personagens normais, stats balanceados, dano justo
-- Order 3 (Lv3): Semi-boss, stats ou dano acima da média, alguns golpes baratos
-- Order 4 (Lv4): Boss, stats muito altos, muitos imbloqueáveis ou dano alto
-- Order 5 (Lv5): Injogável, impossível de vencer, tudo extremo
-
-IMPORTANTE: O score do parser é um ponto de partida. Use seu conhecimento de jogos de luta para ajustar.`;
+Determine:
+1. ORDER final (1, 3, 4 ou 5)
+2. LEVEL (1-5)
+3. BADGE (Normal, Hard, Burst, God ou Unfightable)
+4. Explicação curta em português brasileiro
+5. Confiança de 0 a 100`;
 
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
@@ -78,7 +164,7 @@ IMPORTANTE: O score do parser é um ponto de partida. Use seu conhecimento de jo
                   level: { type: "integer", description: "Nível do badge do portrait (1 a 5)" },
                   badge: { type: "string", description: "Nome do badge: Normal, Hard, Burst, God ou Unfightable" },
                   reasoning: { type: "string", description: "Breve explicação em português brasileiro (2-3 frases)" },
-                  confidence: { type: "integer", description: "Confiança de 0 a 100" },
+                  confidence: { type: "number", description: "Confiança de 0 a 100" },
                 },
                 required: ["order", "level", "badge", "reasoning", "confidence"],
                 additionalProperties: false,
@@ -91,37 +177,38 @@ IMPORTANTE: O score do parser é um ponto de partida. Use seu conhecimento de jo
     });
 
     if (!response.ok) {
-      if (response.status === 429) {
-        return new Response(JSON.stringify({ error: "Limite de requisições excedido, tente novamente depois." }), {
-          status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      if (response.status === 402) {
-        return new Response(JSON.stringify({ error: "Pagamento necessário na sua conta OpenAI." }), {
-          status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      const t = await response.text();
-      console.error("AI error:", response.status, t);
-      throw new Error(`Erro no gateway de IA: ${response.status}`);
+      const errorText = await response.text();
+      console.error("classify-difficulty AI error:", response.status, errorText);
+      return new Response(JSON.stringify(fallback), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     const aiData = await response.json();
     const toolCall = aiData.choices?.[0]?.message?.tool_calls?.[0];
 
     if (!toolCall?.function?.arguments) {
-      throw new Error("IA não retornou saída estruturada");
+      return new Response(JSON.stringify(fallback), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
-    const result = JSON.parse(toolCall.function.arguments);
+    const result = normalizeResult(JSON.parse(toolCall.function.arguments), fallback);
 
     return new Response(JSON.stringify(result), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {
     console.error("classify-difficulty error:", e);
-    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Erro desconhecido" }), {
-      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+
+    return new Response(JSON.stringify({
+      order: 1,
+      level: 1,
+      badge: "Normal",
+      reasoning: "Falha na análise avançada; retornando classificação segura padrão.",
+      confidence: 40,
+    }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
 });

@@ -27,10 +27,10 @@ interface DifficultyPanelProps {
 }
 
 const ORDER_CONFIG: Record<number, { icon: React.ReactNode; label: string; color: string; bg: string }> = {
-  1: { icon: <Shield className="w-5 h-5" />, label: 'Normal', color: 'text-green-400', bg: 'bg-green-500/10 border-green-500/30' },
-  3: { icon: <Swords className="w-5 h-5" />, label: 'Semi-Boss', color: 'text-yellow-400', bg: 'bg-yellow-500/10 border-yellow-500/30' },
-  4: { icon: <Crown className="w-5 h-5" />, label: 'Boss', color: 'text-red-400', bg: 'bg-red-500/10 border-red-500/30' },
-  5: { icon: <Skull className="w-5 h-5" />, label: 'Unfightable', color: 'text-purple-400', bg: 'bg-purple-500/10 border-purple-500/30' },
+  1: { icon: <Shield className="h-5 w-5" />, label: 'Normal', color: 'text-green-400', bg: 'bg-green-500/10 border-green-500/30' },
+  3: { icon: <Swords className="h-5 w-5" />, label: 'Semi-chefe', color: 'text-yellow-400', bg: 'bg-yellow-500/10 border-yellow-500/30' },
+  4: { icon: <Crown className="h-5 w-5" />, label: 'Chefe', color: 'text-red-400', bg: 'bg-red-500/10 border-red-500/30' },
+  5: { icon: <Skull className="h-5 w-5" />, label: 'Injogável', color: 'text-purple-400', bg: 'bg-purple-500/10 border-purple-500/30' },
 };
 
 export function DifficultyPanel({ charData, originalFile, difficultyResult, onClassified, renameSlug }: DifficultyPanelProps) {
@@ -42,7 +42,6 @@ export function DifficultyPanel({ charData, originalFile, difficultyResult, onCl
     setIsAnalyzing(true);
 
     try {
-      // Step 1: Parse HitDefs from ALL .st and .cns files in the ZIP
       const JSZip = (await import('jszip')).default;
       const zip = await JSZip.loadAsync(originalFile);
 
@@ -65,10 +64,8 @@ export function DifficultyPanel({ charData, originalFile, difficultyResult, onCl
         defence: charData.cns.stats.defence,
       };
 
-      // Step 2: Calculate local power score
       const powerScore = calculatePowerScore(allHitDefs, stats);
 
-      // Step 3: Send to AI for refinement
       const { data, error } = await supabase.functions.invoke('classify-difficulty', {
         body: {
           name: charData.def?.name,
@@ -96,8 +93,8 @@ export function DifficultyPanel({ charData, originalFile, difficultyResult, onCl
       };
 
       onClassified(result);
-      const cfg = ORDER_CONFIG[data.order] || ORDER_CONFIG[1];
-      toast.success(`Order ${data.order} — ${cfg.label} (${data.badge})`);
+      const config = ORDER_CONFIG[data.order] || ORDER_CONFIG[1];
+      toast.success(`Order ${data.order} — ${config.label} (${data.badge})`);
     } catch (err: any) {
       console.error(err);
       toast.error(err.message || 'Erro ao classificar dificuldade');
@@ -117,21 +114,21 @@ export function DifficultyPanel({ charData, originalFile, difficultyResult, onCl
     setTimeout(() => setCopied(false), 2000);
   }, [selectDefLine]);
 
-  const orderCfg = difficultyResult ? (ORDER_CONFIG[difficultyResult.order] || ORDER_CONFIG[1]) : null;
+  const orderConfig = difficultyResult ? (ORDER_CONFIG[difficultyResult.order] || ORDER_CONFIG[1]) : null;
 
   return (
-    <Card className={`p-5 space-y-4 border ${difficultyResult && orderCfg ? orderCfg.bg : 'border-border'}`}>
+    <Card className={`space-y-4 border p-5 ${difficultyResult && orderConfig ? orderConfig.bg : 'border-border'}`}>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <AlertTriangle className="w-5 h-5 text-orange-400" />
+          <AlertTriangle className="h-5 w-5 text-orange-400" />
           <h3 className="font-semibold text-foreground">Classificação de Dificuldade (IA)</h3>
         </div>
         {!difficultyResult && (
           <Button onClick={handleAnalyze} disabled={isAnalyzing || !originalFile} size="sm" variant="secondary">
             {isAnalyzing ? (
-              <><Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> Analisando HitDefs...</>
+              <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> Analisando HitDefs...</>
             ) : (
-              <><Zap className="w-4 h-4 mr-1.5" /> Classificar Dificuldade</>
+              <><Zap className="mr-1.5 h-4 w-4" /> Classificar Dificuldade</>
             )}
           </Button>
         )}
@@ -139,19 +136,18 @@ export function DifficultyPanel({ charData, originalFile, difficultyResult, onCl
 
       {!difficultyResult && !isAnalyzing && (
         <p className="text-sm text-muted-foreground">
-          Analisa todos os HitDefs dos arquivos .st/.cns (dano, imbloqueáveis, knockdowns, pausetime) + stats para determinar o Order automaticamente.
+          Analisa HitDefs, dano, imbloqueáveis, knockdown e stats para sugerir o Order automaticamente.
         </p>
       )}
 
-      {difficultyResult && orderCfg && (
+      {difficultyResult && orderConfig && (
         <div className="space-y-5">
-          {/* Main result */}
           <div className="flex items-center gap-4">
-            <div className={`flex items-center gap-2 px-4 py-3 rounded-lg border ${orderCfg.bg}`}>
-              <span className={orderCfg.color}>{orderCfg.icon}</span>
+            <div className={`flex items-center gap-2 rounded-lg border px-4 py-3 ${orderConfig.bg}`}>
+              <span className={orderConfig.color}>{orderConfig.icon}</span>
               <div>
-                <div className={`font-bold text-lg ${orderCfg.color}`}>Order {difficultyResult.order}</div>
-                <div className="text-xs text-muted-foreground">{orderCfg.label}</div>
+                <div className={`text-lg font-bold ${orderConfig.color}`}>Order {difficultyResult.order}</div>
+                <div className="text-xs text-muted-foreground">{orderConfig.label}</div>
               </div>
             </div>
 
@@ -159,50 +155,48 @@ export function DifficultyPanel({ charData, originalFile, difficultyResult, onCl
               <Badge variant="outline" className="w-fit">Lv{difficultyResult.level} — {difficultyResult.badge}</Badge>
               <div className="flex items-center gap-2 text-sm">
                 <span className="text-muted-foreground">Confiança:</span>
-                <Badge variant={difficultyResult.confidence >= 80 ? "default" : "secondary"}>
+                <Badge variant={difficultyResult.confidence >= 80 ? 'default' : 'secondary'}>
                   {difficultyResult.confidence}%
                 </Badge>
               </div>
             </div>
           </div>
 
-          {/* Score breakdown */}
           <div className="space-y-2">
             <div className="flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Score de Apelação</span>
+              <span className="text-muted-foreground">Score de apelação</span>
               <span className="font-mono font-bold">{difficultyResult.powerScore.totalScore}/100</span>
             </div>
             <Progress value={difficultyResult.powerScore.totalScore} className="h-2" />
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+          <div className="grid grid-cols-2 gap-3 text-xs md:grid-cols-4">
             <MetricCard label="HitDefs" value={difficultyResult.powerScore.breakdown.hitdefCount} />
-            <MetricCard label="Dano Médio" value={difficultyResult.powerScore.breakdown.avgDamage} />
-            <MetricCard label="Dano Máx." value={difficultyResult.powerScore.breakdown.maxDamage} warn={difficultyResult.powerScore.breakdown.maxDamage > 200} />
+            <MetricCard label="Dano médio" value={difficultyResult.powerScore.breakdown.avgDamage} />
+            <MetricCard label="Dano máx." value={difficultyResult.powerScore.breakdown.maxDamage} warn={difficultyResult.powerScore.breakdown.maxDamage > 200} />
             <MetricCard label="Imbloqueáveis" value={difficultyResult.powerScore.breakdown.unblockableCount} warn={difficultyResult.powerScore.breakdown.unblockableCount > 2} />
             <MetricCard label="Knockdown %" value={`${Math.round(difficultyResult.powerScore.breakdown.knockdownRatio * 100)}%`} />
-            <MetricCard label="Pausetime Méd." value={`${difficultyResult.powerScore.breakdown.avgPausetime}f`} warn={difficultyResult.powerScore.breakdown.avgPausetime > 15} />
-            <MetricCard label="Custom States" value={difficultyResult.powerScore.breakdown.customStateCount} warn={difficultyResult.powerScore.breakdown.customStateCount > 3} />
-            <MetricCard label="Score Stats" value={`${difficultyResult.powerScore.breakdown.statsScore}/30`} />
+            <MetricCard label="Pausetime méd." value={`${difficultyResult.powerScore.breakdown.avgPausetime}f`} warn={difficultyResult.powerScore.breakdown.avgPausetime > 15} />
+            <MetricCard label="Custom states" value={difficultyResult.powerScore.breakdown.customStateCount} warn={difficultyResult.powerScore.breakdown.customStateCount > 3} />
+            <MetricCard label="Score stats" value={`${difficultyResult.powerScore.breakdown.statsScore}/30`} />
           </div>
 
-          {/* Select.def line */}
           <div className="space-y-2">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Linha pra select.def:</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Linha pra select.def</p>
             <div className="flex items-center gap-2">
-              <code className="flex-1 text-xs bg-background border rounded-md px-3 py-2 font-mono text-foreground">
+              <code className="flex-1 rounded-md border bg-background px-3 py-2 font-mono text-xs text-foreground">
                 {selectDefLine}
               </code>
               <Button size="icon" variant="ghost" onClick={handleCopy} className="shrink-0">
-                {copied ? <Check className="w-4 h-4 text-green-400" /> : <Copy className="w-4 h-4" />}
+                {copied ? <Check className="h-4 w-4 text-green-400" /> : <Copy className="h-4 w-4" />}
               </Button>
             </div>
           </div>
 
-          <p className="text-xs text-muted-foreground italic">{difficultyResult.reasoning}</p>
+          <p className="text-xs italic text-muted-foreground">{difficultyResult.reasoning}</p>
 
           <Button onClick={handleAnalyze} variant="outline" size="sm" disabled={isAnalyzing}>
-            {isAnalyzing ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Reanalisar'}
+            {isAnalyzing ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Reanalisar'}
           </Button>
         </div>
       )}
@@ -214,7 +208,7 @@ function MetricCard({ label, value, warn }: { label: string; value: string | num
   return (
     <div className={`rounded-md border px-3 py-2 ${warn ? 'border-red-500/40 bg-red-500/5' : 'border-border'}`}>
       <div className="text-muted-foreground">{label}</div>
-      <div className={`font-bold text-sm ${warn ? 'text-red-400' : 'text-foreground'}`}>{value}</div>
+      <div className={`text-sm font-bold ${warn ? 'text-red-400' : 'text-foreground'}`}>{value}</div>
     </div>
   );
 }

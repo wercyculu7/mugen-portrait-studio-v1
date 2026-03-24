@@ -128,6 +128,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
           folderName: char.originalFolderName,
           comments: char.parsedData.def.comments,
           moveNames,
+          documentationFiles: char.parsedData.documentationFiles,
         },
       });
       if (error) throw error;
@@ -162,6 +163,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
           folderName: char.originalFolderName,
           comments: char.parsedData.def.comments,
           moveNames,
+          documentationFiles: char.parsedData.documentationFiles,
         },
       });
       if (error) throw error;
@@ -238,10 +240,8 @@ export function StagingProvider({ children }: { children: ReactNode }) {
     }
     setIsProcessing(false);
 
-    // Auto-run AI for each new character (sequentially to avoid rate limits)
     for (const char of newChars) {
       try {
-        // Run rename
         setAIResult(char.id, 'isRenaming', true);
         const moveNames = char.parsedData.cmd?.commands.map(c => c.name) || [];
         const { data: renameData, error: renameError } = await supabase.functions.invoke('rename-character', {
@@ -252,6 +252,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
             folderName: char.originalFolderName,
             comments: char.parsedData.def?.comments,
             moveNames,
+            documentationFiles: char.parsedData.documentationFiles,
           },
         });
         if (!renameError && renameData && !renameData.error) {
@@ -262,7 +263,6 @@ export function StagingProvider({ children }: { children: ReactNode }) {
         }
         setAIResult(char.id, 'isRenaming', false);
 
-        // Run classify
         setAIResult(char.id, 'isClassifying', true);
         const { data: classifyData, error: classifyError } = await supabase.functions.invoke('classify-character', {
           body: {
@@ -272,6 +272,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
             folderName: char.originalFolderName,
             comments: char.parsedData.def?.comments,
             moveNames,
+            documentationFiles: char.parsedData.documentationFiles,
           },
         });
         if (!classifyError && classifyData && !classifyData.error) {

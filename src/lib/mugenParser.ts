@@ -180,8 +180,8 @@ function isDocumentationFile(path: string): boolean {
   const fileName = lowerPath.split('/').pop() || lowerPath;
   const ext = fileName.split('.').pop() || '';
 
-  const docExtensions = new Set(['txt', 'md', 'nfo', 'diz', 'htm', 'html', 'url']);
-  const docKeywords = ['readme', 'about', 'info', 'history', 'changelog', 'move', 'movelist', 'author', 'install', 'update'];
+  const docExtensions = new Set(['txt', 'md', 'nfo', 'diz', 'htm', 'html', 'url', 'log', 'ini', 'cfg']);
+  const docKeywords = ['readme', 'about', 'info', 'history', 'changelog', 'move', 'movelist', 'author', 'install', 'update', 'bio', 'story', 'release', 'version', 'notes', 'thanks', 'credit'];
 
   return docExtensions.has(ext) || docKeywords.some((keyword) => fileName.includes(keyword));
 }
@@ -397,13 +397,13 @@ export async function processCharacterZip(file: File): Promise<MugenCharacterDat
     } else {
       fileList.push({ name: path, type: 'other', size });
 
-      if (isDocumentationFile(path) && size <= 250_000) {
+      if (isDocumentationFile(path) && size <= 350_000) {
         try {
           const content = normalizeDocumentationText(await zipEntry.async('string'));
           if (content) {
             documentationFiles.push({
               name: path,
-              content: content.slice(0, 12000),
+              content: content.slice(0, 20000),
             });
           }
         } catch (error) {

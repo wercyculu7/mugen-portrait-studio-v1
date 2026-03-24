@@ -5,6 +5,221 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+type CommandEntry = {
+  name: string;
+  command: string;
+  commandReadable?: string;
+};
+
+type DocumentationFile = {
+  name: string;
+  content: string;
+};
+
+function trimText(value: string | undefined, max = 4000) {
+  return (value || "").replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+function escapeHtml(value: string | undefined) {
+  return (value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\"/g, "&quot;");
+}
+
+function collectOutputText(data: any) {
+  const texts: string[] = [];
+  for (const item of data?.output || []) {
+    if (item?.type !== "message") continue;
+    for (const content of item.content || []) {
+      if (content?.type === "output_text" && content.text) {
+        texts.push(content.text);
+      }
+    }
+  }
+  return texts.join("\n\n").trim();
+}
+
+function collectCitationUrls(data: any) {
+  const urls = new Set<string>();
+  for (const item of data?.output || []) {
+    if (item?.type !== "message") continue;
+    for (const content of item.content || []) {
+      for (const annotation of content?.annotations || []) {
+        if (annotation?.type === "url_citation" && annotation.url) {
+          urls.add(annotation.url);
+        }
+      }
+    }
+  }
+  return Array.from(urls);
+}
+
+function needsWebResearch(input: { versiondate?: string; comments?: string[]; documentationFiles?: DocumentationFile[]; defFields?: Record<string, string> }) {
+  const docsLength = (input.documentationFiles || []).reduce((sum, doc) => sum + (doc.content?.length || 0), 0);
+  const combined = [
+    input.versiondate || "",
+    ...(input.comments || []),
+    ...Object.values(input.defFields || {}),
+    ...(input.documentationFiles || []).map((doc) => doc.content || ""),
+  ].join(" ").toLowerCase();
+
+  const hasUsefulUrl = combined.includes("http://") || combined.includes("https://") || combined.includes("www.");
+  const hasVersion = !!input.versiondate || /(version|versão|ver\.|release|lançamento)/i.test(combined);
+
+  return docsLength < 600 || !hasUsefulUrl || !hasVersion;
+}
+
+async function runWebResearch(apiKey: string, context: { displayname?: string; name?: string; author?: string; folderName?: string }) {
+  const query = [
+    context.displayname || context.name || context.folderName || "",
+    context.author || "",
+    "MUGEN character official site release version",
+  ].filter(Boolean).join(" ");
+
+  const response = await fetch("https://api.openai.com/v1/responses", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: "gpt-4o-mini",
+      input: `Pesquise na web informações reais e úteis sobre este personagem MUGEN. Busque nome correto, autor, data de lançamento, versão, plataformas compatíveis, site oficial do autor/projeto e uma descrição factual do personagem.\n\nConsulta base: ${query}\n\nResponda em português brasileiro, separando os pontos importantes em linhas curtas.`,
+      tools: [{ type: "web_search" }],
+    }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error("generate-movelist web search error:", response.status, errorText);
+    return { summary: "Pesquisa web indisponível.", citationUrls: [] as string[] };
+  }
+
+  const data = await response.json();
+  return {
+    summary: trimText(collectOutputText(data), 9000) || "Pesquisa web sem resultados úteis.",
+    citationUrls: collectCitationUrls(data),
+  };
+}
+
+function buildFallbackHtml(input: {
+  displayname?: string;
+  name?: string;
+  author?: string;
+  versiondate?: string;
+  folderName?: string;
+  commands?: CommandEntry[];
+}) {
+  const title = input.displayname || input.name || input.folderName || "Personagem";
+  const author = input.author || "Não informado";
+  const version = input.versiondate || "Não informado";
+  const folder = input.folderName || "personagem";
+  const commands = (input.commands || []).slice(0, 12);
+
+  const movesHtml = commands.length
+    ? commands.map((command) => `<strong>${escapeHtml(command.name)}</strong><br>${escapeHtml(command.commandReadable || command.command)}<br><br>`).join("\n")
+    : "Nenhum golpe identificado automaticamente.<br><br>";
+
+  return `<br><br>👤 <strong>Personagem: ${escapeHtml(title)}</strong><br>
+<strong>Autor:</strong> ${escapeHtml(author)}<br>
+<strong>Lançamento:</strong> Não informado<br>
+<strong>Versão:</strong> ${escapeHtml(version)}<br>
+<strong>Plataforma:</strong> MUGEN / IKEMEN<br>
+<strong>Site oficial:</strong> Não informado<br>
+<br><strong>🎮 Instalação</strong><br>
+Extraia em: chars/${escapeHtml(folder)}<br>
+Edite o select.def e adicione: ${escapeHtml(folder)}<br>
+Para cenário: ${escapeHtml(folder)}, stages/[nome do cenário].def<br>
+<br><strong>📖 Sobre o Personagem</strong><br>
+Descrição automática preliminar. Revise este texto após a análise completa da IA.<br><br>
+<strong>🕹️ Controles</strong><br>
+X - Soco Fraco<br>
+Y - Soco Forte<br>
+Z - Técnica 1<br>
+A - Chute Fraco<br>
+B - Chute Forte<br>
+C - Técnica 2<br>
+<br><strong>⚔️ Golpes Especiais</strong><br>
+${movesHtml}<strong>💥 Hypers (Nível 1 - 1000 poder)</strong><br>
+Não identificado.<br><br>
+<strong>⚡ Hypers (Nível 2 - 2000 poder)</strong><br>
+Não identificado.<br><br>
+<strong>🚀 Hypers (Nível 3 - 3000 poder)</strong><br>
+Não identificado.<br><br>
+<strong>🔁 EX Motions e Counters</strong><br>
+Não identificado.<br><br>
+<strong>👟 Extras</strong><br>
+Não identificado.<br><br>
+<strong>🎨 Paletas de Cores</strong><br>
+Não informado.<br><br>
+<strong>✅ Atualizações e Melhorias</strong><br>
+• Conteúdo preliminar gerado automaticamente<br><br>
+<strong>🧪 Curiosidades Técnicas</strong><br>
+• Revise manualmente para confirmar dados históricos<br><br>
+Obrigado por jogar!<br>
+©© ${escapeHtml(author)} ©©`;
+}
+
+function buildFallbackResult(input: {
+  displayname?: string;
+  name?: string;
+  author?: string;
+  versiondate?: string;
+  folderName?: string;
+  commands?: CommandEntry[];
+  webLinks?: string[];
+}) {
+  const title = input.displayname || input.name || input.folderName || "Personagem";
+  const folder = input.folderName || "personagem";
+  const moveEntries = (input.commands || []).slice(0, 12).map((command) => ({
+    name: command.name,
+    input: command.commandReadable || command.command,
+  }));
+
+  const movelistDat = [`<#f0f000>:CHARACTER NAME: ${String(title).toUpperCase()}</>`, `<#ffffff>:Author: ${input.author || "Unknown"}</>`, "", ...moveEntries.map((move) => `${move.name}    ${move.input}`)].join("\n");
+
+  return {
+    movelistDat,
+    siteData: {
+      icon: "👤",
+      title,
+      author: input.author || "Não informado",
+      releaseDate: "Não informado",
+      version: input.versiondate || "Não informado",
+      platforms: ["MUGEN", "IKEMEN"],
+      officialSite: input.webLinks?.[0] || "Não informado",
+      installFolder: `chars/${folder}`,
+      selectDefEntry: folder,
+      stageExample: `${folder}, stages/[nome do cenário].def`,
+      about: "Descrição automática preliminar. Revise com a versão completa da IA.",
+      controls: [
+        { name: "Soco Fraco", input: "X" },
+        { name: "Soco Forte", input: "Y" },
+        { name: "Técnica 1", input: "Z" },
+        { name: "Chute Fraco", input: "A" },
+        { name: "Chute Forte", input: "B" },
+        { name: "Técnica 2", input: "C" },
+      ],
+      specialAttacks: moveEntries,
+      hyperMovesLevel1: [],
+      hyperMovesLevel2: [],
+      hyperMovesLevel3: [],
+      exMotionsAndCounters: [],
+      extras: [],
+      palettes: [],
+      updates: [],
+      trivia: [],
+      thanksMessage: "Obrigado por jogar!",
+      footer: `©© ${input.author || "Autor"} ©©`,
+      sourceLinks: input.webLinks || [],
+      html: buildFallbackHtml(input),
+    },
+    confidence: 45,
+  };
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -26,13 +241,19 @@ serve(async (req) => {
     const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
     if (!OPENAI_API_KEY) throw new Error("OPENAI_API_KEY not configured");
 
-    const commandsStr = commands?.map((c: any) => `${c.name}: ${c.command} (legível: ${c.commandReadable})`).join("\n") || "none";
-    const docsStr = documentationFiles?.length
-      ? documentationFiles.map((doc: any) => `### ${doc.name}\n${doc.content}`).join("\n\n")
+    const normalizedCommands = (commands || []) as CommandEntry[];
+    const normalizedDocs = ((documentationFiles || []) as DocumentationFile[]).slice(0, 10);
+    const docsStr = normalizedDocs.length
+      ? normalizedDocs.map((doc) => `### ${doc.name}\n${trimText(doc.content, 9000)}`).join("\n\n")
       : "Nenhum documento auxiliar encontrado.";
     const defFieldsStr = defFields && typeof defFields === "object"
       ? Object.entries(defFields).map(([key, value]) => `${key}: ${value}`).join("\n")
       : "Nenhum campo extra do DEF informado.";
+    const commandsStr = normalizedCommands.map((command) => `${command.name}: ${command.command} (legível: ${command.commandReadable || command.command})`).join("\n") || "none";
+
+    const webResearch = needsWebResearch({ versiondate, comments, documentationFiles: normalizedDocs, defFields })
+      ? await runWebResearch(OPENAI_API_KEY, { displayname, name, author, folderName })
+      : { summary: "Pesquisa web não necessária; documentação local suficiente.", citationUrls: [] as string[] };
 
     const systemPrompt = `Você é um especialista em personagens MUGEN e deve gerar DOIS artefatos diferentes para o mesmo personagem:
 
@@ -42,36 +263,13 @@ serve(async (req) => {
 REGRAS CRÍTICAS:
 - O conteúdo do SITE NÃO é um movelist resumido.
 - O SITE deve seguir a estrutura editorial fornecida pelo usuário, com metadados, instalação, texto sobre o personagem, controles, golpes, hypers por nível, extras, paletas, melhorias, curiosidades e fechamento.
-- Use PRIORIDADE MÁXIMA para documentos da pasta (TXT, README, HTML, NFO, comentários do DEF). Se houver conflito entre comandos e documentação, explique de forma coerente, mas preserve os nomes oficiais encontrados nos documentos.
-- Quando faltar algum dado, use fallback seguro como "Não informado". Nunca invente site oficial, data exata ou versão exata sem base.
+- Use PRIORIDADE MÁXIMA para documentos da pasta. Se faltar dado, use a pesquisa web complementar já fornecida no prompt.
+- Quando faltar algum dado mesmo após isso, use fallback seguro como "Não informado". Nunca invente site oficial, data exata ou versão exata sem base.
 - O bloco HTML do SITE deve vir pronto para colar no site, com quebras <br> e títulos em <strong>, no estilo do exemplo do usuário.
-- Escolha um ícone/emoji coerente para o personagem (ex.: 🤖, 🔥, ⚡, 👊, 🗡️).
+- Inclua links reais apenas se estiverem sustentados pela documentação local ou pela pesquisa web complementar.
+- Escolha um ícone/emoji coerente para o personagem.
 - Para movelist.dat, mantenha o formato clássico do jogo, em inglês, com cabeçalhos MUGEN <#f0f000>:TITLE:</>.
-- Para o site, os nomes dos golpes podem permanecer no nome original quando isso fizer mais sentido.
-- Responda obrigatoriamente via tool call.
-
-ESTRUTURA OBRIGATÓRIA DO SITE:
-- Linha inicial com emoji + Personagem
-- Autor
-- Lançamento
-- Versão
-- Plataforma
-- Site oficial
-- Instalação
-- Sobre o personagem
-- Controles
-- Golpes Especiais
-- Hypers Nível 1
-- Hypers Nível 2
-- Hypers Nível 3
-- EX Motions e Counters
-- Extras
-- Paletas de Cores
-- Atualizações e Melhorias
-- Curiosidades Técnicas
-- Obrigado por jogar
-- Rodapé com autor
-`;
+- Responda obrigatoriamente via tool call.`;
 
     const userPrompt = `Gere o conteúdo para este personagem MUGEN.
 
@@ -86,19 +284,24 @@ CAMPOS DO DEF:
 ${defFieldsStr}
 
 COMENTÁRIOS DO DEF:
-${comments?.join(" | ") || "Nenhum comentário."}
+${(comments || []).join(" | ") || "Nenhum comentário."}
 
 COMANDOS EXTRAÍDOS DO CMD:
 ${commandsStr}
 
-DOCUMENTOS AUXILIARES DA PASTA:
+DOCUMENTAÇÃO AUXILIAR DA PASTA:
 ${docsStr}
+
+PESQUISA WEB COMPLEMENTAR:
+${webResearch.summary}
+
+LINKS WEB ENCONTRADOS:
+${webResearch.citationUrls.join("\n") || "Nenhum link confirmado."}
 
 IMPORTANTE:
 - Monte o HTML do site no formato editorial brasileiro que o usuário mostrou.
-- O campo installFolder e selectDefEntry devem seguir a pasta atual detectada, salvo se a documentação disser explicitamente outra coisa.
-- Se houver informações suficientes nos documentos, detalhe paletas, updates e curiosidades.
-- Se não houver documentação suficiente, preencha essas seções com conteúdo conservador e claramente inferido.
+- O campo installFolder e selectDefEntry devem seguir a pasta detectada neste staging.
+- Se houver informações suficientes, detalhe paletas, updates e curiosidades.
 - Gere o movelist.dat separadamente, em inglês, para o jogo.`;
 
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -122,36 +325,26 @@ IMPORTANTE:
               parameters: {
                 type: "object",
                 properties: {
-                  movelistDat: {
-                    type: "string",
-                    description: "Conteúdo completo do movelist.dat em inglês, formato in-game MUGEN.",
-                  },
+                  movelistDat: { type: "string", description: "Conteúdo completo do movelist.dat em inglês, formato in-game MUGEN." },
                   siteData: {
                     type: "object",
                     properties: {
-                      icon: { type: "string", description: "Emoji do personagem, como 🤖 ou 🔥" },
-                      title: { type: "string", description: "Nome principal exibido no site" },
-                      author: { type: "string", description: "Autor do personagem" },
-                      releaseDate: { type: "string", description: "Data de lançamento em português ou 'Não informado'" },
-                      version: { type: "string", description: "Versão do personagem ou 'Não informado'" },
-                      platforms: {
-                        type: "array",
-                        items: { type: "string" },
-                        description: "Plataformas compatíveis",
-                      },
-                      officialSite: { type: "string", description: "URL oficial ou 'Não informado'" },
-                      installFolder: { type: "string", description: "Pasta sugerida para chars/" },
-                      selectDefEntry: { type: "string", description: "Entrada para select.def" },
-                      stageExample: { type: "string", description: "Exemplo de linha para cenário" },
-                      about: { type: "string", description: "Descrição rica do personagem em PT-BR" },
+                      icon: { type: "string" },
+                      title: { type: "string" },
+                      author: { type: "string" },
+                      releaseDate: { type: "string" },
+                      version: { type: "string" },
+                      platforms: { type: "array", items: { type: "string" } },
+                      officialSite: { type: "string" },
+                      installFolder: { type: "string" },
+                      selectDefEntry: { type: "string" },
+                      stageExample: { type: "string" },
+                      about: { type: "string" },
                       controls: {
                         type: "array",
                         items: {
                           type: "object",
-                          properties: {
-                            name: { type: "string" },
-                            input: { type: "string" },
-                          },
+                          properties: { name: { type: "string" }, input: { type: "string" } },
                           required: ["name", "input"],
                           additionalProperties: false,
                         },
@@ -160,10 +353,7 @@ IMPORTANTE:
                         type: "array",
                         items: {
                           type: "object",
-                          properties: {
-                            name: { type: "string" },
-                            input: { type: "string" },
-                          },
+                          properties: { name: { type: "string" }, input: { type: "string" } },
                           required: ["name", "input"],
                           additionalProperties: false,
                         },
@@ -172,10 +362,7 @@ IMPORTANTE:
                         type: "array",
                         items: {
                           type: "object",
-                          properties: {
-                            name: { type: "string" },
-                            input: { type: "string" },
-                          },
+                          properties: { name: { type: "string" }, input: { type: "string" } },
                           required: ["name", "input"],
                           additionalProperties: false,
                         },
@@ -184,10 +371,7 @@ IMPORTANTE:
                         type: "array",
                         items: {
                           type: "object",
-                          properties: {
-                            name: { type: "string" },
-                            input: { type: "string" },
-                          },
+                          properties: { name: { type: "string" }, input: { type: "string" } },
                           required: ["name", "input"],
                           additionalProperties: false,
                         },
@@ -196,73 +380,25 @@ IMPORTANTE:
                         type: "array",
                         items: {
                           type: "object",
-                          properties: {
-                            name: { type: "string" },
-                            input: { type: "string" },
-                          },
+                          properties: { name: { type: "string" }, input: { type: "string" } },
                           required: ["name", "input"],
                           additionalProperties: false,
                         },
                       },
-                      exMotionsAndCounters: {
-                        type: "array",
-                        items: { type: "string" },
-                      },
-                      extras: {
-                        type: "array",
-                        items: { type: "string" },
-                      },
-                      palettes: {
-                        type: "array",
-                        items: { type: "string" },
-                      },
-                      updates: {
-                        type: "array",
-                        items: { type: "string" },
-                      },
-                      trivia: {
-                        type: "array",
-                        items: { type: "string" },
-                      },
-                      thanksMessage: { type: "string", description: "Mensagem final, ex.: Obrigado por jogar!" },
-                      footer: { type: "string", description: "Assinatura final com autor" },
-                      html: {
-                        type: "string",
-                        description: "HTML completo pronto para o site, usando <br>, <strong> e <a> conforme o modelo do usuário.",
-                      },
+                      exMotionsAndCounters: { type: "array", items: { type: "string" } },
+                      extras: { type: "array", items: { type: "string" } },
+                      palettes: { type: "array", items: { type: "string" } },
+                      updates: { type: "array", items: { type: "string" } },
+                      trivia: { type: "array", items: { type: "string" } },
+                      thanksMessage: { type: "string" },
+                      footer: { type: "string" },
+                      sourceLinks: { type: "array", items: { type: "string" } },
+                      html: { type: "string" },
                     },
-                    required: [
-                      "icon",
-                      "title",
-                      "author",
-                      "releaseDate",
-                      "version",
-                      "platforms",
-                      "officialSite",
-                      "installFolder",
-                      "selectDefEntry",
-                      "stageExample",
-                      "about",
-                      "controls",
-                      "specialAttacks",
-                      "hyperMovesLevel1",
-                      "hyperMovesLevel2",
-                      "hyperMovesLevel3",
-                      "exMotionsAndCounters",
-                      "extras",
-                      "palettes",
-                      "updates",
-                      "trivia",
-                      "thanksMessage",
-                      "footer",
-                      "html"
-                    ],
+                    required: ["icon", "title", "author", "releaseDate", "version", "platforms", "officialSite", "installFolder", "selectDefEntry", "stageExample", "about", "controls", "specialAttacks", "hyperMovesLevel1", "hyperMovesLevel2", "hyperMovesLevel3", "exMotionsAndCounters", "extras", "palettes", "updates", "trivia", "thanksMessage", "footer", "sourceLinks", "html"],
                     additionalProperties: false,
                   },
-                  confidence: {
-                    type: "number",
-                    description: "Confiança geral de 0 a 100",
-                  },
+                  confidence: { type: "number", description: "Confiança geral de 0 a 100" },
                 },
                 required: ["movelistDat", "siteData", "confidence"],
                 additionalProperties: false,
@@ -275,32 +411,28 @@ IMPORTANTE:
     });
 
     if (!response.ok) {
-      if (response.status === 429) {
-        return new Response(JSON.stringify({ error: "Rate limit exceeded, try again later." }), {
-          status: 429,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      if (response.status === 402) {
-        return new Response(JSON.stringify({ error: "Payment required." }), {
-          status: 402,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-
       const errorText = await response.text();
-      console.error("OpenAI error:", response.status, errorText);
-      throw new Error("Falha ao gerar movelist e descrição do site");
+      console.error("generate-movelist AI error:", response.status, errorText);
+      const fallback = buildFallbackResult({ displayname, name, author, versiondate, folderName, commands: normalizedCommands, webLinks: webResearch.citationUrls });
+      return new Response(JSON.stringify(fallback), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     const data = await response.json();
     const toolCall = data.choices?.[0]?.message?.tool_calls?.[0];
 
     if (!toolCall?.function?.arguments) {
-      throw new Error("No tool call response from AI");
+      const fallback = buildFallbackResult({ displayname, name, author, versiondate, folderName, commands: normalizedCommands, webLinks: webResearch.citationUrls });
+      return new Response(JSON.stringify(fallback), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     const result = JSON.parse(toolCall.function.arguments);
+    if (Array.isArray(webResearch.citationUrls) && result?.siteData && Array.isArray(result.siteData.sourceLinks) && result.siteData.sourceLinks.length === 0) {
+      result.siteData.sourceLinks = webResearch.citationUrls;
+    }
 
     return new Response(JSON.stringify(result), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
