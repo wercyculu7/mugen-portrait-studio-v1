@@ -180,10 +180,11 @@ function isDocumentationFile(path: string): boolean {
   const fileName = lowerPath.split('/').pop() || lowerPath;
   const ext = fileName.split('.').pop() || '';
 
-  // Prioridade real do projeto: TXT/README/NFO/HTML/DEF/CNS primeiro.
-  // CMD continua fora daqui para ser usado apenas como fallback técnico.
-  const docExtensions = new Set(['txt', 'md', 'nfo', 'diz', 'htm', 'html', 'url', 'log', 'ini', 'cfg', 'def', 'cns', 'doc', 'rtf', 'lst', 'me']);
-  const docKeywords = ['readme', 'about', 'info', 'history', 'changelog', 'move', 'movelist', 'author', 'install', 'update', 'bio', 'story', 'release', 'version', 'notes', 'thanks', 'credit', 'leiame', 'leia-me', 'leiam'];
+  // Documentation should be human-facing text only.
+  // Technical files like .def/.cns are parsed separately and MUST NOT pollute
+  // identity/story extraction with engine text or generic state comments.
+  const docExtensions = new Set(['txt', 'md', 'nfo', 'diz', 'htm', 'html', 'url', 'log', 'doc', 'rtf', 'lst', 'me']);
+  const docKeywords = ['readme', 'about', 'info', 'history', 'changelog', 'move', 'movelist', 'author', 'install', 'update', 'bio', 'story', 'profile', 'notes', 'thanks', 'credit', 'leiame', 'leia-me', 'leiam'];
 
   return docExtensions.has(ext) || docKeywords.some((keyword) => fileName.includes(keyword));
 }
