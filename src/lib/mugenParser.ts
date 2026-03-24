@@ -175,6 +175,27 @@ function translateCommand(cmd: string): string {
   return translated.join(' ');
 }
 
+function isDocumentationFile(path: string): boolean {
+  const lowerPath = path.toLowerCase();
+  const fileName = lowerPath.split('/').pop() || lowerPath;
+  const ext = fileName.split('.').pop() || '';
+
+  const docExtensions = new Set(['txt', 'md', 'nfo', 'diz', 'htm', 'html', 'url']);
+  const docKeywords = ['readme', 'about', 'info', 'history', 'changelog', 'move', 'movelist', 'author', 'install', 'update'];
+
+  return docExtensions.has(ext) || docKeywords.some((keyword) => fileName.includes(keyword));
+}
+
+function normalizeDocumentationText(text: string): string {
+  return text
+    .replace(/\r/g, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+}
+
 // ==================== PARSERS ====================
 
 export function parseDef(text: string): DefData {
