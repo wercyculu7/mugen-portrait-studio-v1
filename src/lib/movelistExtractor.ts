@@ -838,7 +838,7 @@ export function injectInternetDescription(result: MovelistResult, description: s
 
   return {
     ...result,
-    movelistDat: lines.join('\n'),
+    movelistDat: cleanedLines.join('\n'),
     needsInternetDescription: false,
     debug: {
       ...result.debug,
