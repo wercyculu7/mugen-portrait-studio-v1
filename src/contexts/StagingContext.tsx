@@ -11,10 +11,33 @@ import {
   detectProblems,
 } from '@/types/staging';
 import { toast } from 'sonner';
+import { supabase } from '@/integrations/supabase/client';
+import type { ClassifyResult } from '@/components/CharacterTypePanel';
+import type { MovelistResult } from '@/components/MovelistPanel';
+import type { DifficultyResult } from '@/components/DifficultyPanel';
+
+interface RenameResult {
+  displayName: string;
+  slug: string;
+  folderName: string;
+  franchise: string;
+  confidence: number;
+  reasoning: string;
+}
+
+interface AIResults {
+  rename?: RenameResult;
+  classify?: ClassifyResult;
+  movelist?: MovelistResult;
+  difficulty?: DifficultyResult;
+  isRenaming?: boolean;
+  isClassifying?: boolean;
+}
 
 interface StagingContextType {
   characters: StagingCharacter[];
   isProcessing: boolean;
+  aiResults: Record<string, AIResults>;
   addCharactersFromFiles: (files: File[], parentFolderName: string) => Promise<void>;
   updateCharacter: (id: string, updates: Partial<StagingCharacter>) => void;
   updateCharacterName: (id: string, nameStructure: CharacterName) => void;
@@ -27,6 +50,9 @@ interface StagingContextType {
   hasDuplicates: () => string[];
   hasEmptyFields: () => string[];
   validateBeforeApply: () => { valid: boolean; errors: string[] };
+  setAIResult: (charId: string, key: keyof AIResults, value: any) => void;
+  runAIRename: (charId: string) => Promise<void>;
+  runAIClassify: (charId: string) => Promise<void>;
 }
 
 const StagingContext = createContext<StagingContextType | null>(null);
@@ -39,10 +65,8 @@ export function useStagingContext() {
 
 /** Try to parse a folder name into structured name parts */
 function parseFolderToName(folderName: string): CharacterName {
-  // Try to split: e.g. "kyo95-cvs-v2" → base=kyo, version=95, style=cvs, v=2
   let remaining = folderName.toLowerCase().replace(/[^a-z0-9\-_]/g, '');
   
-  // Extract vN suffix
   let vNumber = 0;
   const vMatch = remaining.match(/-v(\d+)$/);
   if (vMatch) {
@@ -50,12 +74,10 @@ function parseFolderToName(folderName: string): CharacterName {
     remaining = remaining.slice(0, -vMatch[0].length);
   }
 
-  // Extract style suffix (after last dash)
   let style = '';
   const parts = remaining.split('-');
   if (parts.length > 1) {
     const lastPart = parts[parts.length - 1];
-    // If last part is not a number, treat as style
     if (isNaN(Number(lastPart))) {
       style = lastPart;
       parts.pop();
@@ -63,7 +85,6 @@ function parseFolderToName(folderName: string): CharacterName {
   }
   remaining = parts.join('-');
 
-  // Extract version numbers at the end of base
   let version = '';
   const numMatch = remaining.match(/(\d+)$/);
   if (numMatch) {
@@ -82,6 +103,79 @@ function parseFolderToName(folderName: string): CharacterName {
 export function StagingProvider({ children }: { children: ReactNode }) {
   const [characters, setCharacters] = useState<StagingCharacter[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [aiResults, setAIResults] = useState<Record<string, AIResults>>({});
+
+  const setAIResult = useCallback((charId: string, key: keyof AIResults, value: any) => {
+    setAIResults(prev => ({
+      ...prev,
+      [charId]: { ...prev[charId], [key]: value },
+    }));
+  }, []);
+
+  // AI Rename function
+  const runAIRename = useCallback(async (charId: string) => {
+    const char = characters.find(c => c.id === charId);
+    if (!char?.parsedData.def) return;
+
+    setAIResult(charId, 'isRenaming', true);
+    try {
+      const moveNames = char.parsedData.cmd?.commands.map(c => c.name) || [];
+      const { data, error } = await supabase.functions.invoke('rename-character', {
+        body: {
+          name: char.parsedData.def.name,
+          displayname: char.parsedData.def.displayname,
+          author: char.parsedData.def.author,
+          folderName: char.originalFolderName,
+          comments: char.parsedData.def.comments,
+          moveNames,
+        },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      setAIResult(charId, 'rename', data as RenameResult);
+      setCharacters(prev => prev.map(c =>
+        c.id === charId ? { ...c, displayName: data.displayName, finalName: data.folderName } : c
+      ));
+      toast.success(`IA identificou: ${data.displayName}`);
+    } catch (err: any) {
+      console.error(err);
+      toast.error(err.message || 'Erro ao renomear com IA');
+    } finally {
+      setAIResult(charId, 'isRenaming', false);
+    }
+  }, [characters, setAIResult]);
+
+  // AI Classify function
+  const runAIClassify = useCallback(async (charId: string) => {
+    const char = characters.find(c => c.id === charId);
+    if (!char?.parsedData.def) return;
+
+    setAIResult(charId, 'isClassifying', true);
+    try {
+      const moveNames = char.parsedData.cmd?.commands.map(c => c.name) || [];
+      const { data, error } = await supabase.functions.invoke('classify-character', {
+        body: {
+          name: char.parsedData.def.name,
+          displayname: char.parsedData.def.displayname,
+          author: char.parsedData.def.author,
+          folderName: char.originalFolderName,
+          comments: char.parsedData.def.comments,
+          moveNames,
+        },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      setAIResult(charId, 'classify', data as ClassifyResult);
+      toast.success(`Tipo classificado com sucesso`);
+    } catch (err: any) {
+      console.error(err);
+      toast.error(err.message || 'Erro ao classificar tipo');
+    } finally {
+      setAIResult(charId, 'isClassifying', false);
+    }
+  }, [characters, setAIResult]);
 
   const addCharactersFromFiles = useCallback(async (files: File[], parentFolderName: string) => {
     setIsProcessing(true);
@@ -103,14 +197,13 @@ export function StagingProvider({ children }: { children: ReactNode }) {
         const detectedPwrs = detectPowers(commandNames);
         const problems = detectProblems(life, power, attack, defence);
 
-        // Build name from parentFolder-originalFolder
         const rawName = parentFolderName
           ? `${parentFolderName}-${data.folderName}`
           : data.folderName;
         const nameStructure = parseFolderToName(rawName);
         const finalName = buildFinalName(nameStructure);
 
-        newChars.push({
+        const newChar: StagingCharacter = {
           id: crypto.randomUUID(),
           originalFolderName: data.folderName,
           originalDefName: data.def?.name || data.folderName,
@@ -131,7 +224,8 @@ export function StagingProvider({ children }: { children: ReactNode }) {
           status: 'pendente',
           order: nextOrder++,
           parsedData: data,
-        });
+        };
+        newChars.push(newChar);
       } catch (err) {
         console.error(`Falha ao processar ${file.name}:`, err);
         toast.error(`Erro ao processar ${file.name}`);
@@ -143,7 +237,54 @@ export function StagingProvider({ children }: { children: ReactNode }) {
       toast.success(`${newChars.length} personagem(ns) adicionado(s) ao staging`);
     }
     setIsProcessing(false);
-  }, [characters.length]);
+
+    // Auto-run AI for each new character (sequentially to avoid rate limits)
+    for (const char of newChars) {
+      try {
+        // Run rename
+        setAIResult(char.id, 'isRenaming', true);
+        const moveNames = char.parsedData.cmd?.commands.map(c => c.name) || [];
+        const { data: renameData, error: renameError } = await supabase.functions.invoke('rename-character', {
+          body: {
+            name: char.parsedData.def?.name,
+            displayname: char.parsedData.def?.displayname,
+            author: char.parsedData.def?.author,
+            folderName: char.originalFolderName,
+            comments: char.parsedData.def?.comments,
+            moveNames,
+          },
+        });
+        if (!renameError && renameData && !renameData.error) {
+          setAIResult(char.id, 'rename', renameData as RenameResult);
+          setCharacters(prev => prev.map(c =>
+            c.id === char.id ? { ...c, displayName: renameData.displayName, finalName: renameData.folderName } : c
+          ));
+        }
+        setAIResult(char.id, 'isRenaming', false);
+
+        // Run classify
+        setAIResult(char.id, 'isClassifying', true);
+        const { data: classifyData, error: classifyError } = await supabase.functions.invoke('classify-character', {
+          body: {
+            name: char.parsedData.def?.name,
+            displayname: char.parsedData.def?.displayname,
+            author: char.parsedData.def?.author,
+            folderName: char.originalFolderName,
+            comments: char.parsedData.def?.comments,
+            moveNames,
+          },
+        });
+        if (!classifyError && classifyData && !classifyData.error) {
+          setAIResult(char.id, 'classify', classifyData as ClassifyResult);
+        }
+        setAIResult(char.id, 'isClassifying', false);
+      } catch (err) {
+        console.error(`IA falhou para ${char.originalFolderName}:`, err);
+        setAIResult(char.id, 'isRenaming', false);
+        setAIResult(char.id, 'isClassifying', false);
+      }
+    }
+  }, [characters.length, setAIResult]);
 
   const updateCharacter = useCallback((id: string, updates: Partial<StagingCharacter>) => {
     setCharacters(prev => prev.map(c => c.id === id ? { ...c, ...updates } : c));
@@ -176,9 +317,17 @@ export function StagingProvider({ children }: { children: ReactNode }) {
       const filtered = prev.filter(c => c.id !== id);
       return filtered.map((c, i) => ({ ...c, order: i + 1 }));
     });
+    setAIResults(prev => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
   }, []);
 
-  const clearAll = useCallback(() => setCharacters([]), []);
+  const clearAll = useCallback(() => {
+    setCharacters([]);
+    setAIResults({});
+  }, []);
 
   const getSelectDefPreview = useCallback(() => {
     return characters
@@ -221,11 +370,12 @@ export function StagingProvider({ children }: { children: ReactNode }) {
 
   return (
     <StagingContext.Provider value={{
-      characters, isProcessing,
+      characters, isProcessing, aiResults,
       addCharactersFromFiles, updateCharacter, updateCharacterName,
       setStatus, reorderCharacter, removeCharacter, clearAll,
       getSelectDefPreview, getFilteredCharacters,
       hasDuplicates, hasEmptyFields, validateBeforeApply,
+      setAIResult, runAIRename, runAIClassify,
     }}>
       {children}
     </StagingContext.Provider>
