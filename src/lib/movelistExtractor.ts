@@ -28,30 +28,30 @@ export interface MovelistResult {
 // ==================== COMMAND CONVERSION ====================
 
 const SEQUENCE_MAP: Array<{ pattern: string[]; notation: string }> = [
-  { pattern: ['D','DF','F','D','DF','F'], notation: '_QCF_QCF' },
-  { pattern: ['D','DB','B','D','DB','B'], notation: '_QCB_QCB' },
-  { pattern: ['D','DF','F'], notation: '_QCF' },
-  { pattern: ['D','DB','B'], notation: '_QCB' },
-  { pattern: ['F','D','DF'], notation: '_DSF' },
-  { pattern: ['B','D','DB'], notation: '_DSB' },
-  { pattern: ['B','DB','D','DF','F'], notation: '_HCF' },
-  { pattern: ['F','DF','D','DB','B'], notation: '_HCB' },
-  { pattern: ['F','D','DB','B'], notation: '_FQCB' },
-  { pattern: ['B','D','DB','F'], notation: '_BQCF' },
-  { pattern: ['F','F'], notation: '_F_F' },
-  { pattern: ['B','B'], notation: '_B_B' },
-  { pattern: ['D','D','D'], notation: '_D_D_D' },
-  { pattern: ['D','D'], notation: '_D_D' },
-  { pattern: ['U','U'], notation: '_U_U' },
-  { pattern: ['D','U'], notation: '_D_U' },
-  { pattern: ['D'], notation: '_D' },
-  { pattern: ['U'], notation: '_U' },
-  { pattern: ['F'], notation: '_F' },
-  { pattern: ['B'], notation: '_B' },
-  { pattern: ['DF'], notation: '_DF' },
-  { pattern: ['DB'], notation: '_DB' },
-  { pattern: ['UF'], notation: '_UF' },
-  { pattern: ['UB'], notation: '_UB' },
+  { pattern: ['D','DF','F','D','DF','F'], notation: '↓↘→↓↘→' },
+  { pattern: ['D','DB','B','D','DB','B'], notation: '↓↙←↓↙←' },
+  { pattern: ['D','DF','F'], notation: '↓↘→' },
+  { pattern: ['D','DB','B'], notation: '↓↙←' },
+  { pattern: ['F','D','DF'], notation: '→↓↘' },
+  { pattern: ['B','D','DB'], notation: '←↓↙' },
+  { pattern: ['B','DB','D','DF','F'], notation: '←↙↓↘→' },
+  { pattern: ['F','DF','D','DB','B'], notation: '→↘↓↙←' },
+  { pattern: ['F','D','DB','B'], notation: '→↓↙←' },
+  { pattern: ['B','D','DB','F'], notation: '←↓↙→' },
+  { pattern: ['F','F'], notation: '→→' },
+  { pattern: ['B','B'], notation: '←←' },
+  { pattern: ['D','D','D'], notation: '↓↓↓' },
+  { pattern: ['D','D'], notation: '↓↓' },
+  { pattern: ['U','U'], notation: '↑↑' },
+  { pattern: ['D','U'], notation: '↓↑' },
+  { pattern: ['D'], notation: '↓' },
+  { pattern: ['U'], notation: '↑' },
+  { pattern: ['F'], notation: '→' },
+  { pattern: ['B'], notation: '←' },
+  { pattern: ['DF'], notation: '↘' },
+  { pattern: ['DB'], notation: '↙' },
+  { pattern: ['UF'], notation: '↗' },
+  { pattern: ['UB'], notation: '↖' },
 ];
 
 const BUTTON_MAP: Record<string, string> = {
@@ -207,20 +207,26 @@ function extractDescription(docs: CharacterDocumentationFile[]): string {
     const descLines: string[] = [];
     for (const line of lines) {
       const t = line.trim();
-      if (/^enredo\s*:/i.test(t) || /^description\s*:/i.test(t) || /^história\s*:/i.test(t)) {
+      if (/^enredo\s*:/i.test(t) || /^description\s*:/i.test(t) || /^história\s*:/i.test(t) || /^story\s*:/i.test(t)) {
         inEnredo = true;
         const after = t.replace(/^.+?:\s*/, '').trim();
         if (after) descLines.push(after);
         continue;
       }
       if (inEnredo) {
-        if (!t || /^\.{3,}$/.test(t) || /^-{3,}$/.test(t)) break;
+        if (/^\.{3,}$/.test(t) || /^-{3,}$/.test(t) || /^={3,}$/.test(t)) break;
+        if (/^já\s*concluído/i.test(t) || /^obrigado/i.test(t) || /^©/i.test(t)) break;
+        // Allow empty lines within description (paragraph breaks)
+        if (!t) {
+          descLines.push('');
+          continue;
+        }
         descLines.push(t);
       }
     }
     if (descLines.length > 0) {
-      const full = descLines.join(' ');
-      return full.length > 300 ? full.slice(0, 297) + '...' : full;
+      // Return FULL description, no truncation
+      return descLines.join('\n').trim();
     }
   }
   return '';
