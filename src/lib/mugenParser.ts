@@ -400,14 +400,15 @@ export async function processCharacterZip(file: File): Promise<MugenCharacterDat
       fileList.push({ name: path, type: 'other', size });
     }
 
-    // Read ALL text-like files as documentation (including .def, .cns, .cmd, .txt, .nfo, etc.)
+    // Read text documentation with priority for TXT/README/NFO/HTML/DEF/CNS.
+    // CMD is intentionally excluded here and used only as technical fallback later.
     if (isDocumentationFile(path) && size <= 500_000) {
       try {
         const content = normalizeDocumentationText(await zipEntry.async('string'));
         if (content && content.length > 10) {
           documentationFiles.push({
             name: path,
-            content: content.slice(0, 30000),
+            content: content.slice(0, 120000),
           });
         }
       } catch (error) {
