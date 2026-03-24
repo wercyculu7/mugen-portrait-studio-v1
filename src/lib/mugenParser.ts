@@ -400,20 +400,20 @@ export async function processCharacterZip(file: File): Promise<MugenCharacterDat
     if (ext === 'def') {
       fileList.push({ name: path, type: 'def', size });
       if (!defData) {
-        const content = await zipEntry.async('string');
-        defData = parseDef(content);
+        const bytes = await zipEntry.async('uint8array');
+        defData = parseDef(decodeTextSmart(bytes));
       }
     } else if (ext === 'cns') {
       fileList.push({ name: path, type: 'cns', size });
       if (!cnsData) {
-        const content = await zipEntry.async('string');
-        cnsData = parseCns(content);
+        const bytes = await zipEntry.async('uint8array');
+        cnsData = parseCns(decodeTextSmart(bytes));
       }
     } else if (ext === 'cmd') {
       fileList.push({ name: path, type: 'cmd', size });
       if (!cmdData) {
-        const content = await zipEntry.async('string');
-        cmdData = parseCmd(content);
+        const bytes = await zipEntry.async('uint8array');
+        cmdData = parseCmd(decodeTextSmart(bytes));
       }
     } else {
       fileList.push({ name: path, type: 'other', size });
@@ -423,7 +423,8 @@ export async function processCharacterZip(file: File): Promise<MugenCharacterDat
     // CMD is intentionally excluded here and used only as technical fallback later.
     if (isDocumentationFile(path) && size <= 500_000) {
       try {
-        const content = normalizeDocumentationText(await zipEntry.async('string'));
+        const bytes = await zipEntry.async('uint8array');
+        const content = normalizeDocumentationText(decodeTextSmart(bytes));
         if (content && content.length > 10) {
           documentationFiles.push({
             name: path,
