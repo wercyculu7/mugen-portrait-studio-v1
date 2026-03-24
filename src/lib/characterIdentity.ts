@@ -77,6 +77,90 @@ function stripFolderPrefix(folderName: string): string {
   return cleaned;
 }
 
+/**
+ * Format a raw name into a proper Display Name:
+ * - "shadowblade" → "Shadow Blade" (split camelCase or known word boundaries)
+ * - "originals-shadowblade" → "Shadow Blade" (strip prefix, split)
+ * - "Shadow Blade" → "Shadow Blade" (already good)
+ * - "Satoru Kazaoka" → "Satoru Kazaoka" (already good)
+ */
+function formatDisplayName(raw: string): string {
+  let name = raw.trim();
+  if (!name) return name;
+
+  // If it contains spaces and has uppercase, it's probably already formatted
+  if (name.includes(' ') && /[A-Z]/.test(name)) return name;
+
+  // If it's a hyphenated folder name, strip known prefixes
+  name = stripFolderPrefix(name);
+
+  // Remove remaining hyphens/underscores, split on them
+  // Also split on camelCase boundaries: "shadowBlade" → "shadow Blade"
+  name = name
+    .replace(/[-_]+/g, ' ')  // hyphens/underscores → spaces
+    .replace(/([a-z])([A-Z])/g, '$1 $2');  // camelCase split
+
+  // If still no spaces and all lowercase, try to split common fighting game name patterns
+  if (!name.includes(' ') && name === name.toLowerCase() && name.length > 4) {
+    // Known word boundaries for common MUGEN character names
+    // This is a best-effort heuristic
+    const words = splitCompoundName(name);
+    if (words.length > 1) {
+      name = words.join(' ');
+    }
+  }
+
+  // Capitalize each word
+  return name
+    .split(' ')
+    .filter(w => w.length > 0)
+    .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
+/**
+ * Try to split a lowercase compound name into words using common suffixes/prefixes.
+ * E.g., "shadowblade" → ["shadow", "blade"]
+ */
+function splitCompoundName(name: string): string[] {
+  // Common fighting game name parts
+  const commonWords = [
+    'shadow', 'blade', 'dark', 'light', 'fire', 'ice', 'thunder', 'storm',
+    'dragon', 'tiger', 'wolf', 'hawk', 'eagle', 'fox', 'bear', 'lion',
+    'knight', 'king', 'queen', 'prince', 'lord', 'master', 'demon', 'angel',
+    'death', 'blood', 'soul', 'spirit', 'ghost', 'phantom', 'ninja', 'samurai',
+    'warrior', 'fighter', 'hunter', 'slayer', 'killer', 'breaker', 'crusher',
+    'zero', 'alpha', 'omega', 'neo', 'ultra', 'super', 'mega', 'hyper',
+    'black', 'white', 'red', 'blue', 'green', 'gold', 'silver', 'crimson',
+    'star', 'moon', 'sun', 'wind', 'rock', 'iron', 'steel', 'crystal',
+    'flame', 'frost', 'bolt', 'wave', 'claw', 'fang', 'wing', 'horn',
+    'strike', 'slash', 'punch', 'kick', 'shot', 'rush', 'burst',
+    'man', 'girl', 'boy', 'woman',
+  ];
+
+  // Try to find a split point using known words
+  for (const word of commonWords) {
+    if (name.startsWith(word) && name.length > word.length) {
+      const rest = name.slice(word.length);
+      if (rest.length >= 2) {
+        return [word, ...splitCompoundName(rest)];
+      }
+    }
+  }
+
+  // Try reverse: check if name ENDS with a known word
+  for (const word of commonWords) {
+    if (name.endsWith(word) && name.length > word.length) {
+      const rest = name.slice(0, name.length - word.length);
+      if (rest.length >= 2) {
+        return [...splitCompoundName(rest), word];
+      }
+    }
+  }
+
+  return [name]; // can't split
+}
+
 function toSlug(name: string): string {
   return name
     .toLowerCase()
