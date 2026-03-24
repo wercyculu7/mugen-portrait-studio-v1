@@ -214,6 +214,7 @@ export function DifficultyPanel({ charData, originalFile, difficultyResult, onCl
             <MetricCard label="Pausetime méd." value={`${difficultyResult.powerScore.breakdown.avgPausetime}f`} warn={difficultyResult.powerScore.breakdown.avgPausetime > 15} />
             <MetricCard label="Custom states" value={difficultyResult.powerScore.breakdown.customStateCount} warn={difficultyResult.powerScore.breakdown.customStateCount > 3} />
             <MetricCard label="Score stats" value={`${difficultyResult.powerScore.breakdown.statsScore}/30`} />
+            <MetricCard label="Score IA" value={`${difficultyResult.powerScore.breakdown.aiScore}/30`} warn={difficultyResult.powerScore.breakdown.aiScore > 15} />
           </div>
 
           <div className="space-y-2">
