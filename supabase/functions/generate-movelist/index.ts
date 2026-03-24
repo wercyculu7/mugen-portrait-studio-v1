@@ -43,7 +43,7 @@ function isMoveName(line: string) {
 }
 
 function fmtCmd(line: string) {
-  return normLine(line).replace(/\bD\b/g, "↓").replace(/\bDF\b/g, "↘").replace(/\bDB\b/g, "↙").replace(/\bF\b/g, "→").replace(/\bB\b/g, "←").replace(/\bU\b/g, "↑")
+  return normLine(line)
     .replace(/\s*\+\s*/g, " + ").replace(/\s*,\s*/g, ", ")
     .replace(/\ba\b/g, "A").replace(/\bb\b/g, "B").replace(/\bc\b/g, "C").replace(/\bx\b/g, "X").replace(/\by\b/g, "Y").replace(/\bz\b/g, "Z").replace(/\bs\b/g, "Start").trim();
 }
