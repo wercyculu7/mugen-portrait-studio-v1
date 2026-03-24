@@ -558,6 +558,24 @@ function CharacterEditPanel({ char }: { char: StagingCharacter }) {
               <Input value={char.knownAs} onChange={e => ctx.updateCharacter(char.id, { knownAs: e.target.value })} className="h-8 text-xs mt-1" placeholder="Ex: Crivon Hero, O Filho de Krypton" />
             </div>
 
+            {/* Known As Details Card */}
+            {char.knownAs && (char.knownAsReason || char.knownAsTranslation) && (
+              <Card className="p-3 space-y-1.5 bg-primary/5 border-primary/20">
+                {char.knownAsReason && (
+                  <p className="text-[11px] text-muted-foreground italic">
+                    <span className="text-foreground font-medium not-italic">Why: </span>
+                    {char.knownAsReason}
+                  </p>
+                )}
+                {char.knownAsTranslation && (
+                  <p className="text-[11px] text-primary/80">
+                    <span className="font-medium">🇧🇷 </span>
+                    {char.knownAsTranslation}
+                  </p>
+                )}
+              </Card>
+            )}
+
             {/* Stats */}
             <div className="grid grid-cols-2 gap-2">
               <div className="flex items-center gap-1.5 text-xs"><Heart className="w-3.5 h-3.5 text-red-400" /><span className="text-muted-foreground">Life:</span><span className="font-mono font-semibold">{char.life}</span></div>

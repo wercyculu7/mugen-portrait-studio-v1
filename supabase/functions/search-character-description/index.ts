@@ -117,16 +117,18 @@ RULES:
 - Story: Combine local + web. Local first. Write in English.
 - KnownAs: MANDATORY field. Follow this priority:
   1) If character has known alternate names or titles, list them (e.g. "The King of Fighters", "Lone Wolf")
-  2) If no alternate names exist but you know the character's lore, create a short epic title in Portuguese based on their powers/story (e.g. "O Guardião das Águas", "A Fúria Sombria", "O Punho de Aço")
-  3) If you know absolutely nothing, create a creative title in Portuguese based on the character name and any hints from move names or franchise (e.g. "O Lutador Misterioso")
+  2) If no alternate names exist but you know the character's lore, create a short epic title in ENGLISH based on their powers/story (e.g. "The Water Guardian", "The Shadow Fury", "The Iron Fist")
+  3) If you know absolutely nothing, create a creative title in ENGLISH based on the character name and any hints from move names or franchise (e.g. "The Mysterious Fighter")
   The knownAs field must NEVER be empty or null.
+- knownAsReason: Explain briefly in ENGLISH why you chose that knownAs title (e.g. "Based on water-themed special moves" or "Official title from Street Fighter series")
+- knownAsTranslation: Translate the knownAs title to Brazilian Portuguese (e.g. "O Guardião das Águas", "A Fúria Sombria")
 - NEVER include move commands.
 - NEVER fabricate info.
 
 CONFIDENCE: +40 local data useful, +40 web found results, +20 sources agree.
 
 Respond JSON only:
-{"found":true,"description":"...","author":"...","knownAs":"...","source":"local+web","confidence":80}`;
+{"found":true,"description":"...","author":"...","knownAs":"...","knownAsReason":"...","knownAsTranslation":"...","source":"local+web","confidence":80}`;
 
     const oaiRes = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",

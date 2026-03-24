@@ -595,11 +595,14 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
     let output = `<#f0f000>:${header}:</>\n\n`;
     if (author) output += `Autor: ${author}\n\n`;
     if (descResult.text && !descriptionNeedsEnglish) {
-      output += `<#f0f000>:Descrição:</>\n\n`;
-      output += `${descResult.text}\n\n`;
+      // Local description goes at the end, before "End of Commands"
     }
     output += STANDARD_CONTROLS + '\n\n';
     output += convertedContent + '\n\n';
+    if (descResult.text && !descriptionNeedsEnglish) {
+      output += `<#f0f000>:Description / Story:</>\n\n`;
+      output += `${descResult.text}\n\n`;
+    }
     if (!output.includes('- End of Commands -')) {
       output += '- End of Commands -\n';
     }
@@ -639,8 +642,7 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
     let output = `<#f0f000>:${header}:</>\n\n`;
     if (author) output += `Autor: ${author}\n\n`;
     if (descResult.text && !descriptionNeedsEnglish) {
-      output += `<#f0f000>:Descrição:</>\n\n`;
-      output += `${descResult.text}\n\n`;
+      // Local description goes at the end, before "End of Commands"
     }
     output += STANDARD_CONTROLS + '\n\n';
 
@@ -657,6 +659,10 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
     }
 
     output += cleaned.join('\n') + '\n\n';
+    if (descResult.text && !descriptionNeedsEnglish) {
+      output += `<#f0f000>:Description / Story:</>\n\n`;
+      output += `${descResult.text}\n\n`;
+    }
     output += '- End of Commands -\n';
 
     return {
@@ -752,12 +758,13 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
  */
 export function injectInternetDescription(result: MovelistResult, description: string, source: string): MovelistResult {
   const lines = result.movelistDat.split('\n');
-  let insertIdx = 2;
-  for (let i = 0; i < lines.length; i++) {
-    if (lines[i].startsWith('Autor:')) { insertIdx = i + 2; break; }
+  // Insert description BEFORE "- End of Commands -" so commands come first
+  let insertIdx = lines.length;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (lines[i].trim() === '- End of Commands -') { insertIdx = i; break; }
   }
 
-  const descBlock = `<#f0f000>:Descrição (via internet):</>\n\n${description}\n`;
+  const descBlock = `\n<#f0f000>:Description / Story:</>\n\n${description}\n`;
   lines.splice(insertIdx, 0, descBlock);
 
   return {
