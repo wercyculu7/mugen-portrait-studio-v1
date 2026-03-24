@@ -161,6 +161,8 @@ function convertButtonAliases(line: string): string {
   }
   // Deduplicate: "^X ^X" → "^X", "^A ^A" → "^A" (happens in legend lines)
   result = result.replace(/(\^[A-Z](?:\+\^[A-Z])*(?:\/\^[A-Z](?:\+\^[A-Z])*)*)\s+\1/g, '$1');
+  // Clean up _+ between buttons: "^X_+^Z" → "^X+^Z"
+  result = result.replace(/(\^[A-Z])_\+/g, '$1+');
   return result;
 }
 
