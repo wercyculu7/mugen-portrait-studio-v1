@@ -127,13 +127,15 @@ function convertUnderscoreDirs(text: string): string {
         const split = splitDirToken(token);
         if (split) {
           // Try matching split tokens against sequences
+          let seqMatched = false;
           for (const seq of SEQUENCE_MAP) {
             if (seq.pattern.length === split.length && seq.pattern.every((p, i) => p === split[i])) {
               result += seq.notation;
+              seqMatched = true;
               break;
             }
           }
-          if (!result.endsWith(split.map(d => DIR_NOTATION[d] || `_${d}`).join(''))) {
+          if (!seqMatched) {
             result += split.map(d => DIR_NOTATION[d] || `_${d}`).join('');
           }
         } else {
