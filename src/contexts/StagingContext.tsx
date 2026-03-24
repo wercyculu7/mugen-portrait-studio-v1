@@ -398,12 +398,25 @@ export function StagingProvider({ children }: { children: ReactNode }) {
               const localDescriptionMatch = movelistResultData.movelistDat.match(/<#f0f000>:Descrição:<\/>([\s\S]*?)\n\n<#f0f000>:/);
               const localDescription = localDescriptionMatch?.[1]?.trim() || '';
 
+              // Extract URLs from all documentation files for Perplexity to access
+              const extractedUrls: string[] = [];
+              for (const doc of (char.parsedData.documentationFiles || [])) {
+                const urlMatches = doc.content.match(/https?:\/\/[^\s"'<>\])+,]+/g);
+                if (urlMatches) {
+                  for (const url of urlMatches) {
+                    const cleanUrl = url.replace(/[.)]+$/, '');
+                    if (!extractedUrls.includes(cleanUrl)) extractedUrls.push(cleanUrl);
+                  }
+                }
+              }
+
               const { data: descData, error: descError } = await supabase.functions.invoke('search-character-description', {
                 body: {
                   characterName: movelistName,
                   franchise: renameResult.franchise || '',
                   author: char.parsedData.def?.author || '',
                   localDescription,
+                  documentUrls: extractedUrls.slice(0, 10),
                 },
               });
 

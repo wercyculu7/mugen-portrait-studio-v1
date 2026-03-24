@@ -170,7 +170,7 @@ serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { characterName, franchise, author, localDescription } = await req.json();
+    const { characterName, franchise, author, localDescription, documentUrls } = await req.json();
 
     if (!characterName && !localDescription) {
       return json({ error: "characterName or localDescription is required" }, 400);
@@ -195,6 +195,12 @@ serve(async (req) => {
         author ? `${name} MUGEN author ${author}` : "",
         franchise ? `${name} ${franchise}` : "",
       ].filter(Boolean);
+
+      // Add document URLs found in the character's TXT files
+      const urls = Array.isArray(documentUrls) ? documentUrls : [];
+      if (urls.length > 0) {
+        queries.push(`Check these URLs related to this character: ${urls.join(" ")}`);
+      }
 
       console.log("Perplexity queries:", queries);
       webResult = await searchWeb(PERPLEXITY_API_KEY, queries);
