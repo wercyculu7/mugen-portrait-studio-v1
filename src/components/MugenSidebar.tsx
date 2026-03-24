@@ -8,6 +8,7 @@ const navItems = [
   { label: 'Início', icon: Home, path: '/' },
   { label: 'Gerador de Portraits', icon: Image, path: '/portrait-generator' },
   { label: 'Processador IA', icon: Bot, path: '/character-processor' },
+  { label: 'Extrator PSD', icon: FileText, path: '/psd-extractor' },
   { label: 'Parser de Arquivos', icon: FileText, path: '/parser' },
   { label: 'Meus Personagens', icon: Layers, path: '/characters' },
   { label: 'Vitrine Pública', icon: Download, path: '/showcase' },

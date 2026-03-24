@@ -2,7 +2,7 @@ import { useRef, useCallback } from 'react';
 import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
-const SIZE = 206;
+const SIZE = 200;
 
 interface Props {
   characterImage: HTMLImageElement | null;

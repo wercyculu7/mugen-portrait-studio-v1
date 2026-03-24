@@ -8,6 +8,7 @@ import { ThemeProvider } from "@/contexts/ThemeContext";
 import MugenHomePage from "./pages/MugenHomePage";
 import PortraitGeneratorPage from "./pages/PortraitGeneratorPage";
 import CharacterProcessorPage from "./pages/CharacterProcessorPage";
+import PsdExtractorPage from "./pages/PsdExtractorPage";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -24,6 +25,7 @@ const App = () => (
               <Route path="/" element={<MugenHomePage />} />
               <Route path="/portrait-generator" element={<PortraitGeneratorPage />} />
               <Route path="/character-processor" element={<CharacterProcessorPage />} />
+              <Route path="/psd-extractor" element={<PsdExtractorPage />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>

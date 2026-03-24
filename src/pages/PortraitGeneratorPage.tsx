@@ -70,7 +70,7 @@ export default function PortraitGeneratorPage() {
           <div>
             <h2 className="text-xl font-semibold text-foreground mb-4">
               Portrait 9000,2 — Ícone
-              <span className="text-sm font-normal text-muted-foreground ml-2">206×206</span>
+              <span className="text-sm font-normal text-muted-foreground ml-2">200×200</span>
             </h2>
             <PortraitSmall9002 characterImage={sharedCharImg} charAlign={bannerCharAlign} />
           </div>
