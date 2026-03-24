@@ -227,8 +227,8 @@ function formatMovelistDatSection(line: string): string {
   return line;
 }
 
-/** Apply all direction-to-arrow conversions to a line */
-function arrowifyLine(line: string): string {
+/** Apply all direction and button conversions to a line */
+function convertLine(line: string): string {
   let result = convertUnderscoreDirs(line);
   result = convertNumpadDirs(result);
   result = convertButtonAliases(result);
