@@ -361,7 +361,7 @@ function processDocFile(doc: CharacterDocumentationFile): { lines: string[]; sec
 
 export function extractMovelist(charData: MugenCharacterData, displayName: string, knownAs: string = ''): MovelistResult {
   const allDocs = (charData.documentationFiles || []);
-  const txtDocs = allDocs.filter(d => /\.(txt|nfo|readme|doc)$/i.test(d.name) || d.name.toLowerCase() === 'readme');
+  const txtDocs = allDocs.filter(d => /\.(txt|md|nfo|diz|log|doc|rtf|lst|me)$/i.test(d.name) || /readme|story|bio|profile|history|about|author|info|notes|move|movelist|leiame|leia-me/i.test(d.name));
 
   const txtFilesRead = txtDocs.map(doc => ({
     name: doc.name,
@@ -372,10 +372,13 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
   const author = extractAuthor(allDocs, charData.def?.author || '');
   const descResult = extractDescription(txtDocs);
   const header = knownAs ? `${displayName} (${knownAs})` : displayName;
+  const descriptionNeedsEnglish = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\u0400-\u04ff]/.test(descResult.text);
 
   const descSource: 'local' | 'none' = descResult.text ? 'local' : 'none';
   const descDetails = descResult.text
-    ? `Encontrado em ${descResult.sourceFile}, seção Enredo/História`
+    ? descriptionNeedsEnglish
+      ? `Encontrado em ${descResult.sourceFile}; precisa traduzir/adaptar para inglês.`
+      : `Encontrado em ${descResult.sourceFile}.`
     : 'Nenhuma descrição encontrada nos arquivos locais';
 
   let allOutputLines: string[] = [];
@@ -394,7 +397,7 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
   if (allOutputLines.length > 0) {
     let output = `<#f0f000>:${header}:</>\n\n`;
     if (author) output += `Autor: ${author}\n\n`;
-    if (descResult.text) {
+    if (descResult.text && !descriptionNeedsEnglish) {
       output += `<#f0f000>:Descrição:</>\n\n`;
       output += `${descResult.text}\n\n`;
     }
@@ -417,7 +420,7 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
     return {
       movelistDat: output,
       confidence: 90,
-      needsInternetDescription: !descResult.text,
+      needsInternetDescription: !descResult.text || descriptionNeedsEnglish,
       debug: {
         txtFilesRead,
         extractedMovesCount: totalMoves,
@@ -430,25 +433,25 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
     };
   }
 
-  // Fallback to .cmd
   if (charData.cmd?.commands && charData.cmd.commands.length > 0) {
     const EXCLUDED_NAMES = new Set([
       'a','b','c','x','y','z','s','start',
       'holdfwd','holdback','holdup','holddown',
-      'holdb','hold_x','hold_y','hold_c',
-      'up','down','fwd','back','rup','lup',
-      'recovery',
+      'holdb','hold_x','hold_y','hold_c','holdx','holdy','holdz','holda','holdc',
+      'up','down','fwd','back','rup','lup','recovery','throw','superjump',
+      'blocking','supercombo','super2','super3'
     ]);
-    const AI_NAME_RE = /^AI_?\d+$/i;
-    const SYSTEM_NAME_RE = /^(FF|BB|GC_\w+)$/i;
+    const AI_NAME_RE = /^(AI_?\d+|cpu\d+)$/i;
+    const SYSTEM_NAME_RE = /^(FF|BB|GC_\w+|QCF_\w+|QCB_\w+|HCB_\w+|DD_\w+|RDP_\w+|upper_\w+|down_\w+|sumodrop_\w+|sumobump_\w+)$/i;
     const BUTTONS = new Set(['a','b','c','x','y','z','s']);
 
     const realMoves = charData.cmd.commands.filter(cmd => {
       if (!cmd.command || !cmd.name) return false;
-      const nameLower = cmd.name.toLowerCase().trim();
-      if (AI_NAME_RE.test(cmd.name.trim())) return false;
+      const rawName = cmd.name.trim();
+      const nameLower = rawName.toLowerCase();
+      if (AI_NAME_RE.test(rawName)) return false;
       if (EXCLUDED_NAMES.has(nameLower)) return false;
-      if (SYSTEM_NAME_RE.test(cmd.name.trim())) return false;
+      if (SYSTEM_NAME_RE.test(rawName)) return false;
       const cleanedCmd = cmd.command.replace(/[~$/]/g, '');
       const parts = cleanedCmd.split(/[,+]/).map(p => p.trim().toLowerCase()).filter(Boolean);
       const hasButton = parts.some(p => BUTTONS.has(p));
@@ -474,11 +477,11 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
           extractedMovesCount: realMoves.length,
           extractedSections: [],
           fallbackReason: txtDocs.length === 0
-            ? 'Nenhum arquivo .txt encontrado no ZIP.'
-            : 'Nenhuma seção de golpes reconhecida nos .txt.',
+            ? 'Nenhum arquivo de documentação legível foi encontrado no ZIP.'
+            : 'Nenhuma seção de golpes reconhecida nos arquivos de documentação.',
           fallbackUsed: 'cmd',
           descriptionSource: 'none',
-          descriptionDetails: 'Nenhuma descrição local. Busca na internet será tentada.',
+          descriptionDetails: 'Nenhuma descrição local útil. Busca externa será tentada.',
         },
       };
     }
