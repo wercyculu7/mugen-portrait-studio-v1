@@ -1,4 +1,4 @@
-// v4.0 - 2026-03-24 - Extração determinística da movelist, sem inventar golpes
+// v5.0 - 2026-03-24 - FORCE REDEPLOY - Extração determinística, golpes SÓ da documentação
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { extractCharacterIdentityLocally, sanitizeText } from "../_shared/mugenExtraction.ts";
 
@@ -205,6 +205,8 @@ serve(async (req) => {
     const normalizedCommands = (commands || []) as CommandEntry[];
     const normalizedDocs = ((documentationFiles || []) as DocumentationFile[]).slice(0, 20);
 
+    console.log("[generate-movelist v5.0] docs:", normalizedDocs.map(d => d.name));
+
     const identity = extractCharacterIdentityLocally({
       name,
       displayname,
@@ -216,6 +218,8 @@ serve(async (req) => {
     });
 
     const documentedMoves = extractMovesFromDocs(normalizedDocs);
+    console.log("[generate-movelist v5.0] documented moves:", documentedMoves.map(m => `${m.section}:${m.name}`));
+
     const fallbackMoves = documentedMoves.length ? [] : inferFallbackMoves(normalizedCommands);
     const allMoves = mergeMoves([...documentedMoves, ...fallbackMoves]);
 
