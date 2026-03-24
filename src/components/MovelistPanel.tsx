@@ -16,6 +16,8 @@ export interface MovelistResult {
     extractedSections: string[];
     fallbackReason: string;
     fallbackUsed: 'none' | 'cmd' | 'empty';
+    descriptionSource: 'local' | 'internet' | 'none';
+    descriptionDetails: string;
   };
 }
 
@@ -104,9 +106,12 @@ export function MovelistPanel({ charData, movelistResult, onGenerated, displayNa
           {movelistResult.debug && (
             <Card className="space-y-3 border-border bg-muted/20 p-4">
               <div className="space-y-1">
-                <p className="text-sm font-semibold text-foreground">Debug da leitura dos TXT</p>
+                <p className="text-sm font-semibold text-foreground">Debug da leitura / descrição</p>
                 <p className="text-xs text-muted-foreground">
                   TXT lidos: {movelistResult.debug.txtFilesRead.length} · golpes extraídos: {movelistResult.debug.extractedMovesCount}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Descrição: {movelistResult.debug.descriptionSource} · {movelistResult.debug.descriptionDetails}
                 </p>
                 {movelistResult.debug.extractedSections.length > 0 && (
                   <p className="text-xs text-muted-foreground">Seções: {movelistResult.debug.extractedSections.join(', ')}</p>

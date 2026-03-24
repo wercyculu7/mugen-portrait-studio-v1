@@ -190,6 +190,24 @@ function extractNameCandidates(charData: MugenCharacterData): NameCandidate[] {
     }
   }
 
+  // 2.5. DEF comments often contain the real title/name
+  for (const comment of charData.def?.comments || []) {
+    const titlePatterns = [
+      /definition\s+file\s+for\s+["']?([^"';]+)["']?/i,
+      /^\s*([A-Za-z][A-Za-z0-9 '\-]+?)\s*[-–:]\s*[^\n]+$/,
+    ];
+
+    for (const pattern of titlePatterns) {
+      const match = comment.match(pattern);
+      if (match) {
+        const cleaned = cleanName(match[1]);
+        if (!isJunkName(cleaned)) {
+          candidates.push({ value: cleaned, score: 8, source: 'def.comment-title' });
+        }
+      }
+    }
+  }
+
   // 3. Folder name — STRIPPED of parent prefix (score: 6)
   if (charData.folderName) {
     const strippedFolder = stripFolderPrefix(charData.folderName);
@@ -199,8 +217,13 @@ function extractNameCandidates(charData: MugenCharacterData): NameCandidate[] {
     }
   }
 
-  // 4. Scan ALL documentation files for evidence
-  for (const doc of charData.documentationFiles || []) {
+  // 4. Scan human-facing documentation files only
+  const docs = (charData.documentationFiles || []).filter(doc =>
+    /\.(txt|md|nfo|diz|log|doc|rtf|lst|me)$/i.test(doc.name) ||
+    /readme|story|bio|profile|history|about|author|info|notes|move|movelist|leiame|leia-me/i.test(doc.name)
+  );
+
+  for (const doc of docs) {
     const content = doc.content;
 
     // 4a. Copyright markers ©©Name©© (score: 10)
@@ -214,7 +237,16 @@ function extractNameCandidates(charData: MugenCharacterData): NameCandidate[] {
       }
     }
 
-    // 4b. "chars/Name" installation paths (score: 9)
+    // 4b. Japanese name line with romanized name: 名前：風岡 暁（Satoru Kazaoka）
+    const jpRomanizedMatch = content.match(/名前\s*[：:]\s*[^\n（）()]*[（(]([A-Za-z][A-Za-z\s.'\-]+)[）)]/i);
+    if (jpRomanizedMatch) {
+      const cleaned = cleanName(jpRomanizedMatch[1]);
+      if (!isJunkName(cleaned)) {
+        candidates.push({ value: cleaned, score: 10, source: `romanized japanese name in ${doc.name}` });
+      }
+    }
+
+    // 4c. "chars/Name" installation paths (score: 9)
     const charPathMatches = content.match(/chars[/\\]([a-zA-Z0-9_\-]+)/gi);
     if (charPathMatches) {
       for (const match of charPathMatches) {
@@ -225,8 +257,8 @@ function extractNameCandidates(charData: MugenCharacterData): NameCandidate[] {
       }
     }
 
-    // 4c. Lines like "Character: Name" or "Personagem: Name" (score: 8)
-    const charLineMatch = content.match(/(?:character|personagem|char)\s*[:=]\s*(.+)/i);
+    // 4d. Lines like "Character: Name", "Personagem: Name" or "Nome: Name" (score: 8)
+    const charLineMatch = content.match(/(?:character|personagem|char|nome|name)\s*[：:=]\s*(.+)/i);
     if (charLineMatch) {
       const name = cleanName(charLineMatch[1]);
       if (name && !isJunkName(name)) {
@@ -234,12 +266,11 @@ function extractNameCandidates(charData: MugenCharacterData): NameCandidate[] {
       }
     }
 
-    // 4d. ".exe" filename references like "Scanner.exe" (score: 7)
+    // 4e. ".exe" filename references like "Scanner.exe" (score: 7)
     const exeMatches = content.match(/([a-zA-Z0-9_\-]+)\.exe/gi);
     if (exeMatches) {
       for (const match of exeMatches) {
         const name = match.replace(/\.exe/i, '').trim();
-        // Exclude common executables
         if (name && !isJunkName(name) && !['winmugen', 'mugen', 'setup', 'install', 'unins000'].includes(name.toLowerCase())) {
           candidates.push({ value: name, score: 7, source: `exe ref in ${doc.name}` });
         }
