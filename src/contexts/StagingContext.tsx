@@ -112,6 +112,20 @@ function parseFolderToName(folderName: string): CharacterName {
   };
 }
 
+function buildCharacterFolderName(parentFolderName: string, displayName: string, fallbackFolderName: string): string {
+  const parent = parentFolderName.trim();
+  const visibleName = (displayName || fallbackFolderName)
+    .trim()
+    .replace(/[\\/]+/g, '-')
+    .replace(/\s+/g, ' ')
+    .replace(/\.+/g, ' ')
+    .trim();
+
+  if (!parent) return visibleName || fallbackFolderName;
+  if (!visibleName) return parent;
+  return `${parent}-${visibleName}`;
+}
+
 export function StagingProvider({ children }: { children: ReactNode }) {
   const [characters, setCharacters] = useState<StagingCharacter[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -141,12 +155,17 @@ export function StagingProvider({ children }: { children: ReactNode }) {
     try {
       // 100% local — reads .def, folder, documentation files
       const identity = extractCharacterIdentity(char.parsedData);
+      const resolvedFinalName = buildCharacterFolderName(
+        char.targetParentFolder,
+        identity.displayName,
+        char.originalFolderName,
+      );
 
       const renameResult: RenameResult = {
         displayName: identity.displayName,
         knownAs: identity.knownAs,
         slug: identity.slug,
-        folderName: identity.folderName,
+        folderName: resolvedFinalName,
         franchise: identity.franchise,
         confidence: identity.confidence,
         reasoning: identity.reasoning,
@@ -164,6 +183,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
         c.id === charId ? {
           ...c,
           displayName: renameResult.displayName,
+          finalName: resolvedFinalName,
           knownAs: renameResult.knownAs || c.knownAs,
         } : c
       ));
@@ -245,11 +265,9 @@ export function StagingProvider({ children }: { children: ReactNode }) {
         const detectedPwrs = detectPowers(commandNames);
         const problems = detectProblems(life, power, attack, defence);
 
-        const rawName = parentFolderName
-          ? `${parentFolderName}-${data.folderName}`
-          : data.folderName;
-        const nameStructure = parseFolderToName(rawName);
-        const finalName = buildFinalName(nameStructure);
+        const initialDisplayName = data.def?.displayname || data.def?.name || data.folderName;
+        const initialFinalName = buildCharacterFolderName(parentFolderName, initialDisplayName, data.folderName);
+        const nameStructure = parseFolderToName(initialFinalName);
 
         const newChar: StagingCharacter = {
           id: crypto.randomUUID(),
@@ -257,14 +275,15 @@ export function StagingProvider({ children }: { children: ReactNode }) {
           originalDefName: data.def?.name || data.folderName,
           originalDisplayName: data.def?.displayname || data.folderName,
           originalZipFile: file,
+          targetParentFolder: parentFolderName,
           life,
           power,
           attack,
           defence,
           level,
           nameStructure,
-          finalName,
-          displayName: data.def?.displayname || data.folderName,
+          finalName: initialFinalName,
+          displayName: initialDisplayName,
           knownAs: '',
           classification,
           classificationSuggested: classification,
@@ -292,12 +311,17 @@ export function StagingProvider({ children }: { children: ReactNode }) {
         // LOCAL deterministic rename — no Edge Function
         setAIResult(char.id, 'isRenaming', true);
         const identity = extractCharacterIdentity(char.parsedData);
+        const resolvedFinalName = buildCharacterFolderName(
+          char.targetParentFolder,
+          identity.displayName,
+          char.originalFolderName,
+        );
 
         const renameResult: RenameResult = {
           displayName: identity.displayName,
           knownAs: identity.knownAs,
           slug: identity.slug,
-          folderName: identity.folderName,
+          folderName: resolvedFinalName,
           franchise: identity.franchise,
           confidence: identity.confidence,
           reasoning: identity.reasoning,
@@ -311,11 +335,11 @@ export function StagingProvider({ children }: { children: ReactNode }) {
         }, renameResult);
 
         setAIResult(char.id, 'rename', renameResult);
-        // Keep the original finalName (parentFolder-charFolder) — don't overwrite with plain slug
         setCharacters(prev => prev.map(c =>
           c.id === char.id ? {
             ...c,
             displayName: renameResult.displayName,
+            finalName: resolvedFinalName,
             knownAs: renameResult.knownAs || c.knownAs,
           } : c
         ));
@@ -367,7 +391,18 @@ export function StagingProvider({ children }: { children: ReactNode }) {
   }, [characters.length, setAIResult, addAILog]);
 
   const updateCharacter = useCallback((id: string, updates: Partial<StagingCharacter>) => {
-    setCharacters(prev => prev.map(c => c.id === id ? { ...c, ...updates } : c));
+    setCharacters(prev => prev.map(c => {
+      if (c.id !== id) return c;
+
+      const nextDisplayName = updates.displayName ?? c.displayName;
+      const nextFinalName = updates.finalName ?? (
+        updates.displayName !== undefined
+          ? buildCharacterFolderName(c.targetParentFolder, nextDisplayName, c.originalFolderName)
+          : c.finalName
+      );
+
+      return { ...c, ...updates, finalName: nextFinalName };
+    }));
   }, []);
 
   const updateCharacterName = useCallback((id: string, nameStructure: CharacterName) => {
