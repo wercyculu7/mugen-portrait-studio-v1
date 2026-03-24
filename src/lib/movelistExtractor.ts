@@ -503,7 +503,35 @@ function processDocFile(doc: CharacterDocumentationFile): { lines: string[]; sec
 
 export function extractMovelist(charData: MugenCharacterData, displayName: string, knownAs: string = ''): MovelistResult {
   const allDocs = (charData.documentationFiles || []);
-  const txtDocs = allDocs.filter(d => /\.(txt|md|nfo|diz|log|doc|rtf|lst|me)$/i.test(d.name) || /readme|story|bio|profile|history|about|author|info|notes|move|movelist|leiame|leia-me/i.test(d.name));
+
+  // ===== SMART FILE FILTERING =====
+  // Skip files that are MUGEN engine internals (states, common, cns, config, AI, cmd)
+  const SKIP_FILE_RE = /\b(st\d+|common\d*|cns|config|ai|cmd)\b/i;
+  const isSkippableFile = (name: string) => {
+    const fn = (name.split('/').pop() || '').toLowerCase();
+    // Never skip files with "command", "move", "readme", "golpe", "manual" in the name
+    if (/command|comando|move|golpe|readme|manual|leiame|leia.me|info|about|story|bio|profile|history|notes/i.test(fn)) return false;
+    // Skip st1-st5, common, cns, config, AI files
+    if (SKIP_FILE_RE.test(fn.replace(/\.[^.]+$/, ''))) return true;
+    return false;
+  };
+
+  // All text-like docs (for description/author extraction — broad)
+  const allTextDocs = allDocs.filter(d => /\.(txt|md|nfo|diz|log|doc|rtf|lst|me|dat)$/i.test(d.name) || /readme|story|bio|profile|history|about|author|info|notes|move|movelist|leiame|leia-me/i.test(d.name));
+
+  // Priority 1: files with "command/comando/movelist/commandlist" in name
+  const commandDocs = allTextDocs.filter(d => {
+    const fn = (d.name.split('/').pop() || '').toLowerCase();
+    return /command|comando|movelist|move.?list|golpe/i.test(fn);
+  });
+
+  // Priority 2: other text docs EXCLUDING state/common/cns/config
+  const otherDocs = allTextDocs.filter(d => !isSkippableFile(d.name) && !commandDocs.includes(d));
+
+  // For movelist extraction: use command docs first, then other docs
+  const txtDocs = commandDocs.length > 0 ? commandDocs : otherDocs;
+  // For description/author: use all non-skippable docs
+  const descDocs = [...commandDocs, ...otherDocs];
 
   const txtFilesRead = txtDocs.map(doc => ({
     name: doc.name,
@@ -511,8 +539,8 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
     preview: doc.content.slice(0, 400),
   }));
 
-  const author = extractAuthor(allDocs, charData.def?.author || '');
-  const descResult = extractDescription(txtDocs);
+  const author = extractAuthor(descDocs.length > 0 ? descDocs : allTextDocs, charData.def?.author || '');
+  const descResult = extractDescription(descDocs.length > 0 ? descDocs : allTextDocs);
   const header = knownAs ? `${displayName} (${knownAs})` : displayName;
   const descriptionNeedsEnglish = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\u0400-\u04ff]/.test(descResult.text);
 
