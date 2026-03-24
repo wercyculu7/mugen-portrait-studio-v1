@@ -353,13 +353,13 @@ export function extractCharacterIdentity(charData: MugenCharacterData): Identity
   candidates.sort((a, b) => b.score - a.score);
 
   // Pick best candidate
-  let displayName = charData.folderName; // absolute fallback
+  let displayName = formatDisplayName(charData.folderName); // absolute fallback
   let bestSource = 'fallback (folder name)';
   let confidence = 30;
 
   if (candidates.length > 0) {
     const best = candidates[0];
-    displayName = best.value;
+    displayName = best.source.includes('folder') ? formatDisplayName(best.value) : best.value;
     bestSource = best.source;
     confidence = Math.min(100, best.score * 10);
 
@@ -373,6 +373,9 @@ export function extractCharacterIdentity(charData: MugenCharacterData): Identity
       confidence = Math.min(100, confidence + 10);
     }
   }
+
+  // Format the display name properly (capitalize, split compound words)
+  displayName = formatDisplayName(displayName);
 
   const knownAs = extractKnownAs(charData, displayName);
   const franchise = detectFranchise(charData);
