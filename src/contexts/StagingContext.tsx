@@ -147,7 +147,14 @@ export function StagingProvider({ children }: { children: ReactNode }) {
 
       setAIResult(charId, 'rename', normalizedRename);
       setCharacters(prev => prev.map(c =>
-        c.id === charId ? { ...c, displayName: normalizedRename.displayName, finalName: normalizedRename.folderName } : c
+        c.id === charId ? {
+          ...c,
+          displayName: normalizedRename.displayName,
+          finalName: normalizedRename.folderName,
+          knownAs: normalizedRename.knownAs || c.knownAs,
+        } : c
+      ));
+      toast.success(`IA identificou: ${normalizedRename.displayName}`);
       ));
       toast.success(`IA identificou: ${normalizedRename.displayName}`);
     } catch (err: any) {
