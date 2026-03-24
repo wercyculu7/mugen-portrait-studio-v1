@@ -26,6 +26,7 @@ const App = () => (
               <Route path="/" element={<MugenHomePage />} />
               <Route path="/portrait-generator" element={<PortraitGeneratorPage />} />
               <Route path="/character-processor" element={<CharacterProcessorPage />} />
+              <Route path="/staging" element={<StagingPage />} />
               <Route path="/psd-extractor" element={<PsdExtractorPage />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
