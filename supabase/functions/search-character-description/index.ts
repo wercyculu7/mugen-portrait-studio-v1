@@ -115,15 +115,18 @@ serve(async (req: Request) => {
 RULES:
 - Author: ALWAYS prefer .def file author. Only use web if .def is empty.
 - Story: Combine local + web. Local first. Write in English.
-- KnownAs: List alternate names if found.
+- KnownAs: MANDATORY field. Follow this priority:
+  1) If character has known alternate names or titles, list them (e.g. "The King of Fighters", "Lone Wolf")
+  2) If no alternate names exist but you know the character's lore, create a short epic title in Portuguese based on their powers/story (e.g. "O Guardião das Águas", "A Fúria Sombria", "O Punho de Aço")
+  3) If you know absolutely nothing, create a creative title in Portuguese based on the character name and any hints from move names or franchise (e.g. "O Lutador Misterioso")
+  The knownAs field must NEVER be empty or null.
 - NEVER include move commands.
 - NEVER fabricate info.
 
 CONFIDENCE: +40 local data useful, +40 web found results, +20 sources agree.
 
 Respond JSON only:
-{"found":true,"description":"...","author":"...","knownAs":"...","source":"local+web","confidence":80}
-or {"found":false,"reason":"..."}`;
+{"found":true,"description":"...","author":"...","knownAs":"...","source":"local+web","confidence":80}`;
 
     const oaiRes = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
