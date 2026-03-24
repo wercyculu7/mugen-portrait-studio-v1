@@ -2450,9 +2450,6 @@ export function PortraitCompositor({ manifest, className, initialGameId, onChara
                   >
                     Centralizar
                   </Button>
-                  <Button variant="outline" onClick={resetCharacterAlignment}>
-                    Resetar posição
-                  </Button>
                   <Button onClick={() => setIsAlignmentOpen(false)}>
                     Aplicar
                   </Button>
