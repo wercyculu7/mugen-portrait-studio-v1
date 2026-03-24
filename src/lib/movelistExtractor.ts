@@ -651,7 +651,7 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
     output += convertedContent + '\n\n';
     if (descResult.text && !descriptionNeedsEnglish) {
       output += `<#f0f000>:Description / Story:</>\n\n`;
-      output += `${descResult.text}\n\n`;
+      output += `${wordWrap(descResult.text)}\n\n`;
     }
     if (!output.includes('- End of Commands -')) {
       output += '- End of Commands -\n';
