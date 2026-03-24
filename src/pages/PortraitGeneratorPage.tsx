@@ -9,7 +9,6 @@ import { PortraitFull9003 } from '@/components/PortraitFull9003';
 import { SffProcessor } from '@/components/SffProcessor';
 import { getManifest } from '@/lib/portraitManifest';
 import { Button } from '@/components/ui/button';
-import { supabase } from '@/integrations/supabase/client';
 
 const BUCKET = 'layer-pngs';
 
