@@ -299,7 +299,6 @@ export function StagingProvider({ children }: { children: ReactNode }) {
               knownAs: normalizedRename.knownAs || c.knownAs,
             } : c
           ));
-          ));
         }
         setAIResult(char.id, 'isRenaming', false);
 
