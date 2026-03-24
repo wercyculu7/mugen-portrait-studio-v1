@@ -89,12 +89,13 @@ Regras:
 1. Remova prefixos como WIP_, BETA_, TEST_, v2, _final, _edit, _by_*, etc.
 2. Se o nome estiver em japonês/chinês/coreano, traduza/romanize para o nome mais conhecido.
 3. Se o personagem pertencer a uma franquia conhecida, use o nome canônico mais aceito.
-4. O slug deve ser minúsculo, sem espaços, sem caracteres especiais, usando apenas letras, números e hífens.
-5. O display name deve ser o nome próprio bem formatado para interface.
-6. Se for um original, mantenha o nome original limpo e classifique a franquia como "original".
-7. O folderName deve ser "originais-{slug}" para personagens originais, ou "{franquia}-{slug}" para personagens conhecidos.
-8. Prioridade das fontes: documentação da pasta > comentários/nomes dos golpes > pesquisa web complementar.
-9. O campo reasoning deve ser em português brasileiro.
+4. O slug deve ser minúsculo. Nome e sobrenome são SEMPRE COLADOS sem hífen (ex: ryukorobo, shadowblade, scanercrivonhero). Hífen só separa prefixo-slug ou slug-estilo.
+5. O displayName é APENAS o nome próprio do personagem, limpo e capitalizado (ex: "Scaner", "Ryuko Robo", "Shadow Blade"). NÃO inclua aliases, títulos ou "conhecido como" aqui.
+6. O campo knownAs é o título/apelido/alias pelo qual o personagem é conhecido. Busque nos comentários do .def (linhas com ";NomeAlias" no topo), nos documentos da pasta, ou na internet. Se não encontrar nada, INVENTE um título épico e criativo que combine com o estilo do personagem.
+7. Se for um original, mantenha o nome original limpo e classifique a franquia como "original".
+8. O folderName deve ser "originais-{slug}" para personagens originais, ou "{franquia}-{slug}" para personagens conhecidos. Nome+sobrenome COLADOS no slug.
+9. Prioridade das fontes: documentação da pasta > comentários/nomes dos golpes > pesquisa web complementar.
+10. O campo reasoning deve ser em português brasileiro.
 
 Você DEVE responder usando a ferramenta fornecida.`;
 
@@ -136,14 +137,15 @@ Determine o nome canônico, a franquia e o slug padronizado.`;
               parameters: {
                 type: "object",
                 properties: {
-                  displayName: { type: "string", description: "Nome de exibição limpo e capitalizado" },
-                  slug: { type: "string", description: "Slug minúsculo sem espaços ou caracteres especiais" },
-                  folderName: { type: "string", description: "Nome completo da pasta no formato franquia-slug ou originais-slug" },
+                  displayName: { type: "string", description: "Nome de exibição limpo e capitalizado (ex: 'Scaner'). NÃO incluir aliases ou títulos aqui." },
+                  knownAs: { type: "string", description: "Título ou apelido pelo qual o personagem é conhecido (ex: 'Crivon Hero', 'O Filho de Krypton'). Busque nos comentários do .def, docs ou invente um épico se não encontrar." },
+                  slug: { type: "string", description: "Slug minúsculo, nome+sobrenome COLADOS sem hífen (ex: 'ryukorobo', 'shadowblade'). Hífen só para separar prefixo ou estilo." },
+                  folderName: { type: "string", description: "Nome completo da pasta: prefixo-slug (ex: 'originais-ryukorobo'). Nome+sobrenome COLADOS." },
                   franchise: { type: "string", description: "Franquia detectada ou 'original'" },
                   confidence: { type: "number", description: "Nível de confiança 0-100" },
                   reasoning: { type: "string", description: "Breve explicação em português brasileiro" },
                 },
-                required: ["displayName", "slug", "folderName", "franchise", "confidence", "reasoning"],
+                required: ["displayName", "knownAs", "slug", "folderName", "franchise", "confidence", "reasoning"],
                 additionalProperties: false,
               },
             },

@@ -11,6 +11,7 @@ type AITextContext = {
 
 type RenameLike = {
   displayName: string;
+  knownAs?: string;
   folderName: string;
   franchise: string;
   reasoning: string;

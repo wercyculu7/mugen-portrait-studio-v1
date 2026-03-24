@@ -19,6 +19,7 @@ import { normalizeClassifyResult, normalizeRenameResult } from '@/lib/aiReasonin
 
 interface RenameResult {
   displayName: string;
+  knownAs?: string;
   slug: string;
   folderName: string;
   franchise: string;
@@ -146,9 +147,13 @@ export function StagingProvider({ children }: { children: ReactNode }) {
 
       setAIResult(charId, 'rename', normalizedRename);
       setCharacters(prev => prev.map(c =>
-        c.id === charId ? { ...c, displayName: normalizedRename.displayName, finalName: normalizedRename.folderName } : c
+        c.id === charId ? {
+          ...c,
+          displayName: normalizedRename.displayName,
+          finalName: normalizedRename.folderName,
+          knownAs: normalizedRename.knownAs || c.knownAs,
+        } : c
       ));
-      toast.success(`IA identificou: ${normalizedRename.displayName}`);
     } catch (err: any) {
       console.error(err);
       toast.error(err.message || 'Erro ao renomear com IA');
@@ -238,6 +243,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
           nameStructure,
           finalName,
           displayName: data.def?.displayname || data.folderName,
+          knownAs: '',
           classification,
           classificationSuggested: classification,
           detectedPowers: detectedPwrs,
@@ -286,7 +292,12 @@ export function StagingProvider({ children }: { children: ReactNode }) {
 
           setAIResult(char.id, 'rename', normalizedRename);
           setCharacters(prev => prev.map(c =>
-            c.id === char.id ? { ...c, displayName: normalizedRename.displayName, finalName: normalizedRename.folderName } : c
+            c.id === char.id ? {
+              ...c,
+              displayName: normalizedRename.displayName,
+              finalName: normalizedRename.folderName,
+              knownAs: normalizedRename.knownAs || c.knownAs,
+            } : c
           ));
         }
         setAIResult(char.id, 'isRenaming', false);
