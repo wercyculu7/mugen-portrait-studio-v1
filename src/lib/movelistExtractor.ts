@@ -42,19 +42,38 @@ const BUTTON_MAP: Record<string, string> = {
 
 // Section headers that indicate move lists in documentation
 const MOVE_SECTION_PATTERNS = [
-  /(?:special\s*(?:attacks?|moves?))/i,
-  /(?:super\s*(?:attacks?|moves?|specials?))/i,
-  /(?:hyper\s*(?:attacks?|moves?|specials?))/i,
-  /(?:golpes?\s*(?:especiais?|super|hiper))/i,
-  /(?:ataques?\s*(?:especiais?|super|hiper))/i,
-  /(?:command\s*(?:list|moves?))/i,
-  /(?:move\s*list)/i,
-  /(?:movimentos?\s*(?:especiais?))/i,
-  /(?:controls?|controles?)/i,
-  /(?:commands?|comandos?)/i,
-  /(?:basic\s*attacks?)/i,
-  /(?:extra\s*(?:techniques?|moves?))/i,
-  /(?:extras?)/i,
+  /golpes?\s*especiais?/i,
+  /special\s*(?:attacks?|moves?)/i,
+  /super\s*(?:attacks?|moves?|specials?)/i,
+  /hypers?/i,
+  /hyper\s*(?:attacks?|moves?|specials?)/i,
+  /ataques?\s*(?:especiais?|super|hiper)/i,
+  /command\s*(?:list|moves?)/i,
+  /move\s*list/i,
+  /movimentos?\s*especiais?/i,
+  /controls?/i,
+  /controles?/i,
+  /commands?/i,
+  /comandos?/i,
+  /basic\s*attacks?/i,
+  /ex\s*motions?/i,
+  /extras?/i,
+];
+
+// Patterns that end a move section (like "Cores:", "Enredo:", "Instalação:")
+const SECTION_END_PATTERNS = [
+  /^cores?\s*:/i,
+  /^enredo/i,
+  /^instalação/i,
+  /^install/i,
+  /^credits?/i,
+  /^créditos?/i,
+  /^obrigado/i,
+  /^thanks/i,
+  /^já\s*concluído/i,
+  /^changelog/i,
+  /^history/i,
+  /^\.{3,}/,  // line of dots like ......
 ];
 
 interface DocumentedMove {
@@ -64,7 +83,56 @@ interface DocumentedMove {
 }
 
 /**
- * Parse documentation files to find real move names and commands
+ * Check if a line looks like a MUGEN command: D, DF, F+X or similar
+ */
+function looksLikeCommand(line: string): boolean {
+  // Must contain direction letters separated by commas: D, DF, F etc.
+  // Or button combos like b+c, X+Y
+  return /[DBFU]\s*,\s*[DBFU]/i.test(line) ||
+         /[DBFU]\s*\+\s*[ABCXYZ]/i.test(line) ||
+         /[abcxyz]\s*\+\s*[abcxyz]/i.test(line) ||
+         /pressione/i.test(line) ||
+         /quando\s*(defender|atacado)/i.test(line);
+}
+
+/**
+ * Convert comma-separated MUGEN command to arrow notation
+ * e.g. "D, DF, F+X" → "↓↘→+MP"
+ */
+function convertCommandToArrows(raw: string): string {
+  let result = raw.trim();
+  
+  // Remove comments like ;(vale no ar)
+  result = result.replace(/;.*$/, '').trim();
+  
+  // Split by comma, process each part
+  const parts = result.split(',').map(p => p.trim());
+  const converted: string[] = [];
+  
+  for (const part of parts) {
+    // Check if part has a + (direction+button combo)
+    if (part.includes('+')) {
+      const [dirPart, btnPart] = part.split('+').map(s => s.trim());
+      const dir = NOTATION_MAP[dirPart.toUpperCase()] || dirPart;
+      const btn = BUTTON_MAP[btnPart.toLowerCase()] || btnPart.toUpperCase();
+      converted.push(`${dir}+${btn}`);
+    } else {
+      // Pure direction
+      const upper = part.toUpperCase();
+      converted.push(NOTATION_MAP[upper] || part);
+    }
+  }
+  
+  return converted.join(' ');
+}
+
+/**
+ * Parse documentation files using BLOCK format:
+ * ® Move Name (optional subtitle)
+ *    variação (curto/médio/forte/fraco)
+ *    D, DF, F+X
+ * 
+ * Also handles single-line formats.
  */
 function extractMovesFromDocumentation(docs: CharacterDocumentationFile[]): DocumentedMove[] {
   const moves: DocumentedMove[] = [];
@@ -73,44 +141,125 @@ function extractMovesFromDocumentation(docs: CharacterDocumentationFile[]): Docu
     const lines = doc.content.split('\n');
     let currentSection = '';
     let inMoveSection = false;
+    let currentMoveName = '';
+    let currentVariation = '';
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i].trim();
       if (!line) continue;
 
-      // Check if this line is a section header
-      const isHeader = MOVE_SECTION_PATTERNS.some(p => p.test(line));
-      // Also detect headers by formatting: all caps, colons, decorators
-      const looksLikeHeader = /^[<#\[=\-*]+/.test(line) || 
-                              (line === line.toUpperCase() && line.length > 3 && line.length < 60) ||
-                              /^:.*:$/.test(line) ||
-                              /^[-=*_]{3,}$/.test(line);
-
-      if (isHeader || (looksLikeHeader && MOVE_SECTION_PATTERNS.some(p => p.test(line.replace(/[<>#\[\]=\-*/:]/g, ''))))) {
-        currentSection = line.replace(/[<>#\[\]=\-*/:{}()]/g, '').trim();
-        inMoveSection = true;
-        continue;
-      }
-
-      // If line looks like a section divider, skip
-      if (/^[-=*_]{3,}$/.test(line)) continue;
-
-      // Skip "End of Commands" type markers
-      if (/end\s*of\s*(commands?|moves?|list)/i.test(line)) {
+      // Check for section end
+      if (SECTION_END_PATTERNS.some(p => p.test(line))) {
         inMoveSection = false;
+        currentMoveName = '';
+        currentVariation = '';
         continue;
       }
 
-      // Try to extract move: "MoveName    Command" or "MoveName = Command"
-      // Pattern: name followed by spaces/tab then command notation
-      if (inMoveSection || currentSection) {
-        const moveMatch = parseMoveFromLine(line);
-        if (moveMatch) {
+      // Line of dots/dashes = divider, skip
+      if (/^[.\-=*_]{3,}$/.test(line)) continue;
+
+      // Check if this line is a section header
+      const strippedLine = line.replace(/[<>#\[\]=\-*/:{}()®©]/g, '').trim();
+      const isHeader = MOVE_SECTION_PATTERNS.some(p => p.test(strippedLine));
+      
+      if (isHeader) {
+        currentSection = strippedLine;
+        inMoveSection = true;
+        currentMoveName = '';
+        currentVariation = '';
+        continue;
+      }
+
+      if (!inMoveSection) continue;
+
+      // ® Move Name or "Move Name" at start of block
+      const moveNameMatch = line.match(/^[®•*-]\s*(.+)$/);
+      if (moveNameMatch) {
+        currentMoveName = moveNameMatch[1].trim();
+        currentVariation = '';
+        continue;
+      }
+
+      // If we have a current move name, look for command or variation
+      if (currentMoveName) {
+        if (looksLikeCommand(line)) {
+          const cmd = convertCommandToArrows(line);
+          const fullName = currentVariation
+            ? `${currentMoveName} (${currentVariation})`
+            : currentMoveName;
           moves.push({
-            name: moveMatch.name,
-            command: moveMatch.command,
+            name: fullName,
+            command: cmd,
             section: currentSection || 'Moves',
           });
+          currentVariation = '';
+          continue;
+        }
+        
+        // Check if it's a variation label (curto, médio, forte, fraco, perto, etc.)
+        const variationMatch = line.match(/^(curto|médio|medio|longo|forte|fraco|moderado|perto|longe)\s*(?:alcance)?$/i);
+        if (variationMatch) {
+          currentVariation = variationMatch[0].trim();
+          continue;
+        }
+
+        // Check for "description then command on same line" like "pressione X quando defender"
+        if (/pressione|quando/i.test(line)) {
+          moves.push({
+            name: `${currentMoveName}`,
+            command: line,
+            section: currentSection || 'Moves',
+          });
+          continue;
+        }
+      }
+
+      // No current move name — check for standalone patterns
+      // "Agarramento com b (estilo Ryu)" or "Chute duplo   B+b"
+      if (inMoveSection) {
+        // Try single-line: "Move Name    command" 
+        const singleLineMatch = line.match(/^(.+?)\s{2,}(.+)$/);
+        if (singleLineMatch) {
+          const name = singleLineMatch[1].trim();
+          const cmd = singleLineMatch[2].trim();
+          if (name.length > 1 && name.length < 60 && looksLikeCommand(cmd)) {
+            moves.push({
+              name,
+              command: convertCommandToArrows(cmd),
+              section: currentSection || 'Moves',
+            });
+            continue;
+          }
+        }
+
+        // "Name = command" or "Name: command"  
+        const eqMatch = line.match(/^(.+?)\s*[=:]\s*(.+)$/);
+        if (eqMatch) {
+          const name = eqMatch[1].trim();
+          const cmd = eqMatch[2].trim();
+          if (name.length > 1 && name.length < 60 && looksLikeCommand(cmd)) {
+            moves.push({
+              name,
+              command: convertCommandToArrows(cmd),
+              section: currentSection || 'Moves',
+            });
+            continue;
+          }
+        }
+
+        // Standalone line with description like "Agarramento com b"
+        const standaloneMatch = line.match(/^([A-ZÀ-Ú].{2,50}?)\s+([ABCXYZ])\s*$/i);
+        if (!standaloneMatch) {
+          // Could be a new move name without ® prefix (capitalized line without command)
+          if (/^[A-ZÀ-Ú]/.test(line) && line.length > 3 && line.length < 60 && !looksLikeCommand(line)) {
+            // Check if next line is a command or variation
+            const nextLine = (lines[i + 1] || '').trim();
+            if (looksLikeCommand(nextLine) || /^(curto|médio|medio|longo|forte|fraco|moderado|perto|longe)/i.test(nextLine)) {
+              currentMoveName = line.replace(/^[-*•·▸►→]+\s*/, '').trim();
+              currentVariation = '';
+            }
+          }
         }
       }
     }
