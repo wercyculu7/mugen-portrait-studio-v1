@@ -16,48 +16,8 @@ type DocumentationFile = {
   content: string;
 };
 
-function trimText(value: string | undefined, max = 4000) {
+function trimText(value: string | undefined, max = 8000) {
   return (value || "").replace(/\s+/g, " ").trim().slice(0, max);
-}
-
-/**
- * Extract REAL move names from documentation files (README, TXT, etc.)
- * This is the PRIMARY source of truth for move names.
- */
-function extractDocumentedMoves(docs: DocumentationFile[]): string {
-  const allText = docs.map(d => d.content || "").join("\n");
-  
-  // Look for sections with move names and commands
-  const lines = allText.split("\n");
-  const moveLines: string[] = [];
-  let inMoveSection = false;
-  
-  for (const line of lines) {
-    const trimmed = line.trim();
-    // Detect move section headers
-    if (/golpes|specials|hypers|motions|moves|comandos|attacks|supers/i.test(trimmed)) {
-      inMoveSection = true;
-      moveLines.push(`--- ${trimmed} ---`);
-      continue;
-    }
-    // Detect section end markers
-    if (/^\.{3,}|^-{3,}|^={3,}|^cores:|^enredo:|^paleta|^instalação|^já conclu/i.test(trimmed)) {
-      if (inMoveSection && moveLines.length > 2) {
-        inMoveSection = false;
-      }
-      continue;
-    }
-    // Capture move names (lines with ® or move-like patterns)
-    if (trimmed.length > 0 && trimmed.length < 120) {
-      // Lines with ® symbol, or containing command notation (D, DF, F, etc.)
-      if (/®|[DFBU],\s*[DFBU]|[+][XYZABC]/i.test(trimmed) || 
-          (inMoveSection && trimmed.length > 1)) {
-        moveLines.push(trimmed);
-      }
-    }
-  }
-  
-  return moveLines.join("\n");
 }
 
 serve(async (req) => {
@@ -75,63 +35,137 @@ serve(async (req) => {
     if (!OPENAI_API_KEY) throw new Error("OPENAI_API_KEY not configured");
 
     const normalizedCommands = (commands || []) as CommandEntry[];
-    const normalizedDocs = ((documentationFiles || []) as DocumentationFile[]).slice(0, 10);
+    const normalizedDocs = ((documentationFiles || []) as DocumentationFile[]).slice(0, 15);
     const docsStr = normalizedDocs.length
-      ? normalizedDocs.map((doc) => `### ${doc.name}\n${trimText(doc.content, 9000)}`).join("\n\n")
-      : "Nenhum documento auxiliar encontrado.";
+      ? normalizedDocs.map((doc) => `===== ARQUIVO: ${doc.name} =====\n${trimText(doc.content, 10000)}`).join("\n\n")
+      : "Nenhum documento encontrado.";
     const commandsStr = normalizedCommands
       .map((c) => `${c.name}: ${c.command} (legível: ${c.commandReadable || c.command})`)
-      .join("\n") || "none";
+      .join("\n") || "nenhum comando encontrado";
 
-    // Extract REAL move names from docs BEFORE sending to AI
-    const documentedMoves = extractDocumentedMoves(normalizedDocs);
+    const systemPrompt = `Você é um especialista em personagens MUGEN responsável por gerar o arquivo movelist.dat.
+Você recebe TODOS os arquivos de texto da pasta do personagem (README, TXT, NFO, DEF, HTML, etc.) e também os comandos parseados do arquivo .cmd.
 
-    const systemPrompt = `Você é um especialista em personagens MUGEN. Gere o movelist.dat para este personagem.
+═══════════════════════════════════════════════════════════════
+SUA MISSÃO
+═══════════════════════════════════════════════════════════════
+Gerar o conteúdo completo do arquivo movelist.dat, que é exibido no jogo MUGEN quando o jogador pressiona a tecla de movelist durante a luta.
 
-## REGRAS ABSOLUTAS — NUNCA VIOLE ESTAS REGRAS:
+═══════════════════════════════════════════════════════════════
+MÉTODO DE TRABALHO — SIGA RIGOROSAMENTE
+═══════════════════════════════════════════════════════════════
 
-1. **NUNCA INVENTE NOMES DE GOLPES.** Use APENAS os nomes que aparecem na documentação (README, TXT) ou nos comandos do .cmd.
-2. Se o README diz "Cani Zahau", o movelist DEVE dizer "Cani Zahau" — NÃO "Scaner Fire", NÃO "Linear Blade", NÃO traduza.
-3. Se o README diz "LoopPress Pargoyle", use EXATAMENTE "LoopPress Pargoyle".
-4. Se o README diz "CrivonStar", use EXATAMENTE "CrivonStar".
-5. Se o README diz "Hacuray Aquarius (Posseidon)", use EXATAMENTE esse nome.
-6. Se o README diz "Vector CrivonStar", use EXATAMENTE "Vector CrivonStar".
-7. Se o README diz "Vector Hyakuretsu-Shinken", use EXATAMENTE "Vector Hyakuretsu-Shinken".
-8. **NÃO traduza** nomes de golpes. "Spinning Pile Drive" continua "Spinning Pile Drive", NÃO "Heavy Pile Driver".
-9. **NÃO renomeie** golpes para ficar "mais bonito". Use o nome ORIGINAL.
-10. Se um golpe aparece no .cmd mas NÃO tem nome no README, use o nome técnico do .cmd (ex: "QCF_x").
-11. Os comandos devem usar a notação com setas: ↓ ↘ → ↙ ← ↑, e botões X/Y/Z/A/B/C.
-12. Formato do movelist.dat: cabeçalhos com <#f0f000>:TÍTULO:</>, em INGLÊS para os títulos das seções.
-13. O conteúdo dentro das seções pode manter os nomes originais (que podem ser em qualquer idioma).
+PASSO 1: LEIA TODOS OS ARQUIVOS DE DOCUMENTAÇÃO
+- Leia CADA arquivo fornecido, LINHA POR LINHA
+- Procure seções como:
+  * "Golpes Especiais" / "Special Moves" / "Specials"
+  * "Hypers" / "Supers" / "Super Moves" / "Desperation Moves"
+  * "Motions" / "EX Motions" / "Extras"
+  * "Controles" / "Controls" / "Buttons"
+  * Qualquer seção que liste golpes com seus comandos
+- Para CADA golpe encontrado, anote:
+  * Nome EXATO como escrito no documento (ex: "Cani Zahau", não "Scaner Fire")
+  * Comando EXATO (ex: "D, DF, F+X")
+  * Variações (fraco, médio, forte) se existirem
+  * Em qual nível de poder é necessário (1000, 2000, 3000, etc.)
 
-## FONTES DE DADOS (em ordem de prioridade):
-1. GOLPES DOCUMENTADOS (README/TXT) — fonte PRINCIPAL, nomes EXATOS
-2. Comandos do .cmd — para comandos que não estão no README
-3. NUNCA invente a partir do nada`;
+PASSO 2: CRUZE COM OS COMANDOS DO .CMD
+- Compare os golpes encontrados na documentação com os comandos do .cmd
+- Se um golpe está na documentação E no .cmd → USE O NOME DA DOCUMENTAÇÃO
+- Se um golpe está no .cmd mas NÃO na documentação → use o nome técnico do .cmd como está
+- Se um golpe está na documentação mas NÃO no .cmd → inclua mesmo assim, pode ser um golpe automático
+
+PASSO 3: ORGANIZE NO FORMATO MOVELIST.DAT
+Use este formato exato:
+
+<#f0f000>:NOME DO PERSONAGEM:</>
+<#f0f000>:Author: Nome do Autor:</>
+
+<#f0f000>:BASIC MOVES:</>
+Controles básicos (socos, chutes, pulos, corrida, etc.)
+
+<#f0f000>:SPECIAL MOVES:</>
+Golpes especiais com comandos
+
+<#f0f000>:HYPER MOVES (Level 1 - 1000 Power):</>
+Supers de nível 1
+
+<#f0f000>:HYPER MOVES (Level 2 - 2000 Power):</>
+Supers de nível 2 (se existirem)
+
+<#f0f000>:HYPER MOVES (Level 3 - 3000 Power):</>
+Supers de nível 3 (se existirem)
+
+<#f0f000>:EXTRAS:</>
+Provocações, agarrões, esquivas, etc.
+
+═══════════════════════════════════════════════════════════════
+REGRAS ABSOLUTAS — NUNCA VIOLE
+═══════════════════════════════════════════════════════════════
+
+1. NUNCA INVENTE NOMES DE GOLPES. Se você não encontrou o nome em nenhum arquivo, use o nome técnico do .cmd.
+2. Se o README diz "Cani Zahau", o movelist DEVE dizer "Cani Zahau" — NÃO "Scaner Fire", NÃO "Linear Blade".
+3. Se o README diz "LoopPress Pargoyle", use EXATAMENTE "LoopPress Pargoyle" — NÃO "Loop Press", NÃO "Pargoyle Strike".
+4. Se o README diz "CrivonStar", use EXATAMENTE "CrivonStar" — NÃO "Crivon Star", NÃO "Star Slash".
+5. Se o README diz "Hacuray Aquarius (Posseidon)", use EXATAMENTE esse nome — NÃO "Aqua Attack", NÃO "Water Geyser".
+6. NÃO traduza nomes de golpes. "Spinning Pile Drive" continua "Spinning Pile Drive" — NÃO "Pilão Giratório".
+7. NÃO renomeie golpes para ficar "mais bonito" ou "mais profissional". Use o nome ORIGINAL.
+8. NÃO adicione golpes que não existem nos arquivos ou no .cmd.
+9. Se o README tem variações (fraco/médio/forte), inclua TODAS as variações.
+10. Use notação com setas Unicode: ↓ ↘ → ↙ ← ↑ ↗ ↖
+11. Use botões: X, Y, Z (socos), A, B, C (chutes), Start
+12. Títulos de seções em INGLÊS (SPECIAL MOVES, HYPER MOVES, etc.)
+13. Nomes dos golpes NO IDIOMA ORIGINAL do documento (não traduza)
+14. Se o README tem informações sobre paletas de cor, inclua uma seção PALETTES
+15. Se o README tem curiosidades ou atualizações, inclua no final
+
+═══════════════════════════════════════════════════════════════
+FORMATO DE CADA GOLPE NO MOVELIST
+═══════════════════════════════════════════════════════════════
+<#00ff00>Nome Exato do Golpe</>
+  ↓ ↘ → + X (fraco)
+  ← ↓ ↙ → + Y (médio)  
+  ← ↓ ↙ → + Z (forte)
+
+Se tem variação com descrição:
+<#00ff00>Nome do Golpe</> (no ar)
+  ↘ ↓ ↙ + X
+
+═══════════════════════════════════════════════════════════════
+REGRA DE OURO
+═══════════════════════════════════════════════════════════════
+Se você leu "Debonair Knuckle" no README, o movelist TEM que dizer "Debonair Knuckle".
+Se você leu "Vector CrivonStar" no README, o movelist TEM que dizer "Vector CrivonStar".
+Se o README não menciona um golpe, e o .cmd tem "QCF_x", use "QCF_x" no movelist.
+NUNCA invente um nome novo. NUNCA.
+
+Você DEVE responder usando a ferramenta fornecida.`;
 
     const userPrompt = `Gere o movelist.dat para este personagem MUGEN.
+Leia TODOS os arquivos abaixo com atenção MÁXIMA para encontrar os nomes REAIS dos golpes.
 
-METADADOS:
+═══════════════════════════════════════
+METADADOS
+═══════════════════════════════════════
 - Nome: "${displayname || name || "Não informado"}"
 - Autor: "${author || "Não informado"}"
 - Pasta: "${folderName || "Não informado"}"
+- Versão: "${versiondate || "não informada"}"
+- Comentários do .def: ${(comments || []).slice(0, 15).join(" | ") || "nenhum"}
 
 ═══════════════════════════════════════
-GOLPES REAIS EXTRAÍDOS DA DOCUMENTAÇÃO (USE ESTES NOMES EXATOS!)
-═══════════════════════════════════════
-${documentedMoves || "Nenhum golpe encontrado na documentação."}
-
-═══════════════════════════════════════
-DOCUMENTAÇÃO COMPLETA
+TODOS OS ARQUIVOS DE TEXTO DA PASTA
+Leia CADA UM. Os nomes dos golpes estão AQUI.
 ═══════════════════════════════════════
 ${docsStr}
 
 ═══════════════════════════════════════
-COMANDOS DO .CMD (nomes técnicos)
+COMANDOS PARSEADOS DO ARQUIVO .CMD
+(nomes técnicos — use APENAS se não houver nome melhor na documentação)
 ═══════════════════════════════════════
 ${commandsStr}
 
-LEMBRE-SE: Use os nomes EXATOS dos golpes da documentação. NÃO invente nomes novos. NÃO traduza nomes de golpes.`;
+AGORA: Leia os arquivos, encontre os nomes REAIS dos golpes, e gere o movelist.dat COMPLETO usando os nomes EXATOS da documentação.`;
 
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
@@ -156,11 +190,11 @@ LEMBRE-SE: Use os nomes EXATOS dos golpes da documentação. NÃO invente nomes 
                 properties: {
                   movelistDat: {
                     type: "string",
-                    description: "Conteúdo completo do movelist.dat. Use nomes EXATOS dos golpes da documentação. NUNCA invente nomes.",
+                    description: "Conteúdo completo do movelist.dat. Nomes EXATOS dos golpes como encontrados nos arquivos. NUNCA invente nomes.",
                   },
                   confidence: {
                     type: "number",
-                    description: "Confiança de 0 a 100",
+                    description: "Confiança de 0 a 100. Alta se os golpes vieram da documentação. Baixa se vieram apenas do .cmd.",
                   },
                 },
                 required: ["movelistDat", "confidence"],

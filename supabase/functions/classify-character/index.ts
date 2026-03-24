@@ -10,7 +10,7 @@ type DocumentationFile = {
   content: string;
 };
 
-function trimText(value: string | undefined, max = 4000) {
+function trimText(value: string | undefined, max = 6000) {
   return (value || "").replace(/\s+/g, " ").trim().slice(0, max);
 }
 
@@ -25,52 +25,85 @@ serve(async (req) => {
 
     const docs = (documentationFiles || []) as DocumentationFile[];
     const docsText = docs
-      .slice(0, 8)
-      .map((doc) => `### ${doc.name}\n${trimText(doc.content, 4000)}`)
+      .slice(0, 12)
+      .map((doc) => `===== ARQUIVO: ${doc.name} =====\n${trimText(doc.content, 6000)}`)
       .join("\n\n");
 
-    const systemPrompt = `Você é um analista de personagens de luta MUGEN. Sua tarefa é classificar o tipo elemental/combate de um personagem com base nos nomes dos golpes, nome do personagem, comentários e documentação local.
+    const systemPrompt = `Você é um analista especializado em personagens de luta MUGEN. Sua tarefa é classificar o TIPO elemental/combate de um personagem.
 
-Tipos disponíveis (escolha 1 primário, opcionalmente 1 secundário):
-- fire: Ataques de fogo, explosões, chamas
-- ice: Ataques de gelo/congelamento
-- thunder: Elétrico/raio
-- wind: Vento/aéreo
-- aqua: Ataques de água
-- dark: Trevas/sombra/demônio
-- light: Luz/sagrado/divino
-- necro: Morte/veneno/maldição
-- blade: Usuário de arma/espada
-- gunner: Armas de fogo/projéteis
-- brawler: Lutador corpo a corpo puro
-- psycho: Psíquico/telecinese/magia
-- speed: Velocidade/rush
-- guard: Defensivo/tanque
-- chaos: Imprevisível/aleatório/multi-elemento
-- tech: Robótico/tecnológico/mecânico
+Você recebe TODOS os arquivos de texto da pasta do personagem. Você DEVE ler TODOS eles para entender o personagem.
 
-Regras:
-1. Todo personagem DEVE ter um tipo primário.
-2. Tipo secundário é opcional.
-3. "brawler" é o padrão se não houver elemento claro.
-4. Prioridade de análise: nomes dos golpes > documentação local > nome do personagem > comentários.
-5. Personagens robóticos/mecânicos com lasers, mísseis etc. devem ser classificados como "tech".
-6. O campo reasoning DEVE ser escrito em português brasileiro.
+═══════════════════════════════════════════════════════════════
+MÉTODO DE ANÁLISE
+═══════════════════════════════════════════════════════════════
+
+PASSO 1: LEIA TODOS OS ARQUIVOS
+- Leia CADA arquivo de documentação fornecido
+- Procure descrições do personagem, seus poderes, elementos, temáticas
+- Procure nomes dos golpes que indicam elemento (fogo, gelo, água, etc.)
+- Leia os comentários do .def para pistas sobre temática
+
+PASSO 2: ANALISE OS NOMES DOS GOLPES
+- Golpes com "fire", "flame", "burn", "blaze" → fire
+- Golpes com "ice", "freeze", "cold", "frost" → ice
+- Golpes com "thunder", "lightning", "electric", "spark" → thunder
+- Golpes com "wind", "tornado", "hurricane" → wind
+- Golpes com "water", "aqua", "wave", "flood", "hacuray", "posseidon" → aqua
+- Golpes com "dark", "shadow", "death", "demon" → dark
+- Golpes com "light", "holy", "sacred", "divine" → light
+- Golpes com "poison", "toxic", "venom", "necro" → necro
+- Golpes com "sword", "blade", "slash", "cut" → blade
+- Golpes com "gun", "shoot", "bullet", "missile", "beam" → gunner
+- Golpes com "psycho", "telekinesis", "mental" → psycho
+- Golpes com "robot", "mecha", "laser", "tech", "debonair" → tech
+- Se predomina combate corpo a corpo sem elemento → brawler
+- Se tem muitos dashes, rushes → speed
+- Se tem muita defesa, counters → guard
+- Se é mistura de vários elementos → chaos
+
+PASSO 3: DETERMINE TIPO PRIMÁRIO E SECUNDÁRIO
+- primaryType: o elemento DOMINANTE
+- secondaryType: elemento secundário (ou "none" se não houver)
+
+═══════════════════════════════════════════════════════════════
+TIPOS DISPONÍVEIS (NÃO TRADUZA — mantenha em inglês)
+═══════════════════════════════════════════════════════════════
+fire, ice, thunder, wind, aqua, dark, light, necro, blade, gunner, brawler, psycho, speed, guard, chaos, tech
+
+═══════════════════════════════════════════════════════════════
+REGRAS
+═══════════════════════════════════════════════════════════════
+1. Todo personagem DEVE ter um primaryType
+2. secondaryType é opcional ("none" se não houver)
+3. "brawler" é o padrão se não houver elemento claro
+4. O campo reasoning DEVE ser em português brasileiro
+5. Prioridade: documentação > nomes dos golpes > nome do personagem
+6. NÃO traduza os tipos para português — use os nomes em inglês (fire, ice, etc.)
 
 Você DEVE responder usando a ferramenta fornecida.`;
 
-    const userPrompt = `Classifique este personagem MUGEN:
+    const userPrompt = `Classifique o tipo elemental/combate deste personagem MUGEN.
+Leia TODOS os arquivos abaixo para entender os poderes e temática do personagem.
 
+═══════════════════════════════════════
+DADOS DO .DEF
+═══════════════════════════════════════
 - Nome: "${displayname || name || "não informado"}"
 - Autor: "${author || "desconhecido"}"
 - Pasta: "${folderName || "não informado"}"
-- Comentários: ${(comments || []).slice(0, 10).join(" | ") || "nenhum"}
-- Nomes dos golpes (.cmd): ${(moveNames || []).slice(0, 40).join(", ") || "nenhum"}
+- Comentários: ${(comments || []).slice(0, 15).join(" | ") || "nenhum"}
 
-DOCUMENTAÇÃO LOCAL:
-${docsText || "Nenhuma documentação local adicional encontrada."}
+═══════════════════════════════════════
+NOMES DOS GOLPES (.cmd)
+═══════════════════════════════════════
+${(moveNames || []).slice(0, 50).join(", ") || "nenhum golpe encontrado"}
 
-Determine o tipo primário e o tipo secundário opcional.`;
+═══════════════════════════════════════
+TODOS OS ARQUIVOS DE TEXTO DA PASTA
+═══════════════════════════════════════
+${docsText || "Nenhum arquivo de documentação encontrado."}
+
+Determine o tipo primário e secundário com base em TUDO que você leu.`;
 
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
@@ -101,8 +134,8 @@ Determine o tipo primário e o tipo secundário opcional.`;
                     type: "string",
                     enum: ["fire", "ice", "thunder", "wind", "aqua", "dark", "light", "necro", "blade", "gunner", "brawler", "psycho", "speed", "guard", "chaos", "tech", "none"],
                   },
-                  confidence: { type: "number", description: "Nível de confiança 0-100" },
-                  reasoning: { type: "string", description: "Breve explicação em português brasileiro" },
+                  confidence: { type: "number", description: "Confiança 0-100" },
+                  reasoning: { type: "string", description: "Explicação detalhada em português brasileiro. Cite quais arquivos leu e quais evidências encontrou." },
                 },
                 required: ["primaryType", "secondaryType", "confidence", "reasoning"],
                 additionalProperties: false,

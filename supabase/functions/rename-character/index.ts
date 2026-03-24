@@ -7,7 +7,7 @@ const corsHeaders = {
 
 type DocumentationFile = { name: string; content: string };
 
-function trim(value: string | undefined, max = 4000) {
+function trim(value: string | undefined, max = 8000) {
   return (value || "").replace(/\s+/g, " ").trim().slice(0, max);
 }
 
@@ -22,82 +22,7 @@ function collectOutputText(data: any) {
   return texts.join("\n\n").trim();
 }
 
-/** Pre-extract strong name candidates from local data before sending to AI */
-function extractNameCandidates(params: {
-  name?: string;
-  displayname?: string;
-  author?: string;
-  folderName?: string;
-  comments?: string[];
-  docs: DocumentationFile[];
-}): string {
-  const candidates: string[] = [];
-  const { name, displayname, author, folderName, comments, docs } = params;
-
-  // 1. Field "name" from .def (strip prefix patterns)
-  if (name) {
-    const cleaned = name.replace(/^(originals?-|chars?-|mugen-)/i, "").replace(/['"]/g, "").trim();
-    if (cleaned) candidates.push(`[campo name do .def] "${cleaned}"`);
-  }
-
-  // 2. Field "displayname" from .def
-  if (displayname && displayname.trim()) {
-    candidates.push(`[campo displayname do .def] "${displayname.trim()}"`);
-  }
-
-  // 3. Author field — often contains character name
-  if (author) {
-    // Pattern: "CharName(AuthorReal)" or "CharName - AuthorReal"
-    const parenMatch = author.match(/^([^(]+)\(/);
-    if (parenMatch) candidates.push(`[nome antes do parêntese no author] "${parenMatch[1].trim()}"`);
-    const dashMatch = author.match(/^([^-–]+)[-–]/);
-    if (dashMatch) candidates.push(`[nome antes do traço no author] "${dashMatch[1].trim()}"`);
-  }
-
-  // 4. Installation path in docs — "chars/XXX" or "descompacte em chars/XXX"
-  const allDocsText = docs.map(d => d.content).join("\n");
-  const installMatch = allDocsText.match(/chars[/\\]([A-Za-z0-9_-]+)/i);
-  if (installMatch) candidates.push(`[caminho de instalação chars/] "${installMatch[1]}"`);
-
-  // 5. Copyright line — ©©Name©© or (c)Name
-  const copyrightMatch = allDocsText.match(/©©\s*([^©]+?)\s*©©/);
-  if (copyrightMatch) candidates.push(`[linha de copyright ©©] "${copyrightMatch[1].trim()}"`);
-
-  // 6. Story/enredo mentions — "NomePrincipal é jogado" / "NomePrincipal procura"
-  const storyMatch = allDocsText.match(/\b([A-Z][a-záéíóúâêîôûãõç]+(?:\s+[A-Z][a-záéíóúâêîôûãõç]+)*)\s+(?:é\s|procura\s|luta\s|vive\s|mora\s|nasceu\s|foi\s|tem\s|possui\s)/);
-  if (storyMatch) candidates.push(`[menção no enredo] "${storyMatch[1].trim()}"`);
-
-  // 7. ASCII art / header title lines — look for centered text after decorative lines
-  const headerMatch = allDocsText.match(/[-=_.]{3,}\s*\n\s*([A-Za-z][A-Za-z0-9 _-]{2,30})\s*\n/);
-  if (headerMatch) {
-    const hName = headerMatch[1].trim();
-    if (!/^(golpes|hypers|cores|enredo|instalação|especiais|motions|versão|version|character)/i.test(hName)) {
-      candidates.push(`[título no cabeçalho do doc] "${hName}"`);
-    }
-  }
-
-  // 8. Comments from .def — first non-empty comment often has alias
-  if (comments?.length) {
-    const aliasComments = comments
-      .filter(c => c.trim().length > 1 && c.trim().length < 60)
-      .filter(c => !/^\*|^-|^=|^http|^Created|^Fighter|virtuallt/i.test(c.trim()))
-      .slice(0, 5);
-    if (aliasComments.length > 0) {
-      candidates.push(`[comentários do .def] ${aliasComments.map(c => `"${c.trim()}"`).join(", ")}`);
-    }
-  }
-
-  // 9. Folder name (last resort)
-  if (folderName) {
-    const cleaned = folderName.replace(/^(originals?-|chars?-)/i, "");
-    candidates.push(`[nome da pasta] "${cleaned}"`);
-  }
-
-  return candidates.join("\n");
-}
-
-async function runWebResearch(apiKey: string, candidates: string, context: { name?: string; displayname?: string; author?: string; folderName?: string }) {
-  // Build multiple search queries for better results
+async function runWebResearch(apiKey: string, context: { name?: string; displayname?: string; author?: string; folderName?: string }) {
   const nameHints = [context.name, context.displayname, context.folderName]
     .filter(Boolean)
     .map((v: string) => v.replace(/^originals?-/i, "").replace(/['"]/g, ""))
@@ -123,10 +48,7 @@ async function runWebResearch(apiKey: string, candidates: string, context: { nam
 
 Consultas sugeridas: ${searchQueries}${authorQuery}
 
-Candidatos de nome extraídos dos arquivos locais:
-${candidates}
-
-Responda em português brasileiro, de forma objetiva. Diga claramente qual é o nome do personagem e por quê.`,
+Responda em português brasileiro, de forma objetiva.`,
       tools: [{ type: "web_search" }],
     }),
   });
@@ -151,105 +73,120 @@ serve(async (req) => {
 
     const docs = (documentationFiles || []) as DocumentationFile[];
     const docsText = docs
-      .slice(0, 8)
-      .map((doc) => `### ${doc.name}\n${trim(doc.content, 5000)}`)
+      .slice(0, 15)
+      .map((doc) => `===== ARQUIVO: ${doc.name} =====\n${trim(doc.content, 8000)}`)
       .join("\n\n");
 
-    // Pre-extract name candidates with evidence
-    const candidates = extractNameCandidates({ name, displayname, author, folderName, comments, docs });
+    // Web search
+    const webResearch = await runWebResearch(OPENAI_API_KEY, { name, displayname, author, folderName });
 
-    // Always do web search for better accuracy
-    const webResearch = await runWebResearch(OPENAI_API_KEY, candidates, { name, displayname, author, folderName });
+    const systemPrompt = `Você é um investigador forense especializado em personagens MUGEN. Você recebe TODOS os arquivos de texto que existem dentro da pasta ZIP do personagem — DEF, CNS, CMD, README, TXT, NFO, HTML, e qualquer outro arquivo legível. Sua missão é vasculhar CADA LINHA de CADA ARQUIVO para encontrar informações sobre o personagem.
 
-    const systemPrompt = `Você é um especialista em identificação de personagens MUGEN. Sua tarefa é determinar o NOME REAL do personagem com base em evidências concretas.
+═══════════════════════════════════════════════════════════════
+MÉTODO DE INVESTIGAÇÃO — SIGA RIGOROSAMENTE ESTA ORDEM
+═══════════════════════════════════════════════════════════════
 
-## MÉTODO DE IDENTIFICAÇÃO (siga na ordem)
+PASSO 1: LEIA TODOS OS ARQUIVOS
+- Leia CADA arquivo de documentação fornecido, LINHA POR LINHA
+- Não pule nenhum arquivo. Não ignore arquivos menores.
+- Preste atenção especial em:
+  * Linhas com ©© (copyright) → geralmente contém o nome real
+  * Linhas de instalação "chars/NOME" ou "descompacte em chars/NOME" → nome real da pasta
+  * Linhas de enredo/história → "NOME é um lutador que..." / "NOME procura..."
+  * ASCII art ou banners decorativos → podem conter o nome ou alias
+  * Campo "Author" no .def → formato comum: "NomePersonagem(NomeAutorReal)" ou "NomePersonagem - NomeAutorReal"
+  * Comentários no .def (linhas com ;) → podem ter alias, títulos, ou nomes alternativos
+  * Títulos de seções nos README → "Personagem: NOME" ou cabeçalhos em ASCII art
+  * Qualquer menção a "Personagem Original" → indica que é criação do autor
+  * O texto entre parênteses no campo Author → geralmente é o nome REAL do autor (pessoa), não do personagem
 
-### Passo 1: Extraia candidatos de nome
-Analise TODAS as fontes abaixo e liste cada candidato de nome com sua evidência:
+PASSO 2: IDENTIFIQUE O NOME REAL DO PERSONAGEM (displayName)
+O nome REAL é aquele que aparece de forma consistente em MÚLTIPLAS fontes de alta confiança:
+- Linha de copyright ©©NOME©© (confiança MÁXIMA)
+- Caminho de instalação chars/NOME (confiança MÁXIMA)
+- Campo Author antes do parêntese: "NOME(autor real)" (confiança ALTA)
+- Enredo/história: "NOME é um guerreiro..." (confiança ALTA)
+- Título do README após banner decorativo (confiança MÉDIA)
+- Campo "name" do .def limpo de prefixos (confiança MÉDIA)
 
-**Fontes de ALTA confiança (peso 3):**
-- Campo "Author" do .def → frequentemente o formato é "NomePersonagem(NomeAutor)" ou "NomePersonagem - NomeAutor"
-- Caminho de instalação → "chars/NomePersonagem" ou "descompacte em chars/NomePersonagem"  
-- Copyright → ©©NomePersonagem©© 
-- Enredo/história → "NomePersonagem é jogado do seu mundo..." / "NomePersonagem procura..."
+ERROS COMUNS QUE VOCÊ NÃO PODE COMETER:
+- "CrivonMugen" é o nome do PROJETO/SITE do autor, NÃO do personagem
+- Se o Author diz "Scaner(Lincoln Ferreira Torres)", "Scaner" é o PERSONAGEM e "Lincoln Ferreira Torres" é o AUTOR HUMANO
+- Se o Author diz "Scaner - Lincoln Ferreira Torres", "Scaner" é o PERSONAGEM
+- Comentários como ";Crivon Hero" no topo do .def são ALIAS/TÍTULOS, não o nome principal
+- Nomes em ASCII art decorativo frequentemente são ALIAS ou TÍTULOS DO PROJETO
+- O nome da pasta pode ter prefixos como "originals-" que devem ser removidos
 
-**Fontes de MÉDIA confiança (peso 2):**
-- Campo "name" do .def (limpo, sem prefixos como "originals-")
-- Campo "displayname" do .def (se preenchido)
-- Pesquisa web confirmando o nome
+PASSO 3: IDENTIFIQUE O "CONHECIDO COMO" (knownAs)
+O "conhecido como" é um título épico, alias, ou apelido do personagem. É DIFERENTE do nome real.
+Onde procurar:
+- Comentários no .def: linhas como ";Crivon Hero" ou ";The Dark Knight"
+- Títulos em ASCII art nos README/TXT
+- Subtítulos como "O Guardião das Águas" ou "Lâmina do Destino"
+- Títulos de versões especiais: "Scaner-EX" pode gerar "O Guerreiro EX"
 
-**Fontes de BAIXA confiança (peso 1):**
-- Nomes artísticos em ASCII art ou títulos decorativos
-- Comentários do .def (podem ser aliases/títulos do PROJETO, não do personagem)
+SE NENHUM ALIAS FOR ENCONTRADO nos arquivos:
+- Você DEVE INVENTAR um título épico baseado nos poderes, estilo e temática do personagem
+- Analise os nomes dos golpes para entender os poderes
+- Exemplos: se tem golpes de água → "O Senhor das Marés", se tem golpes de fogo → "A Chama Eterna"
+- O título deve ser em português brasileiro, épico e memorável
+- NUNCA deixe knownAs vazio — SEMPRE preencha com algo
 
-### Passo 2: Elimine confusões comuns
-- **NUNCA** confunda nome do PROJETO/EQUIPE com nome do PERSONAGEM
-  Exemplo: "CrivonMugen" é o nome do projeto/equipe do autor, NÃO do personagem
-- **NUNCA** confunda ALIAS/TÍTULO com nome do personagem
-  Exemplo: "Crivon Hero" pode ser o título/apelido, mas "Scaner" é o nome real se todas as evidências fortes apontam para "Scaner"
-- Comentários no topo do .def como ";NomeAlias" geralmente são ALIAS, não o nome principal
-- Nomes em ASCII art decorativo são frequentemente ALIAS ou TÍTULOS
+PASSO 4: DETERMINE O SLUG E PASTA
+- slug: nome real em minúsculo, sem espaços, nome+sobrenome COLADOS
+  * "Scaner" → "scaner"
+  * "Ryuko Robo" → "ryukorobo" (COLADO, sem hífen entre nome e sobrenome)
+  * "Shadow Blade" → "shadowblade"
+- folderName: prefixo-slug
+  * Se a pasta original tem "originals-" → "originals-scaner"
+  * Se tem "chars-" → "chars-scaner"
+  * Se não tem prefixo → use "originals-" como padrão para personagens originais
 
-### Passo 3: Vote e decida
-- Some os pesos de cada candidato
-- O candidato com maior pontuação total é o displayName
-- Candidatos que aparecem como títulos/aliases vão para knownAs
+PASSO 5: DETERMINE A FRANQUIA
+- Se o personagem é de uma franquia conhecida (Street Fighter, King of Fighters, etc.) → use o nome da franquia em slug (ex: "street-fighter")
+- Se é um personagem original criado pelo autor → "original"
+- Se tiver dúvida, pesquise na web
 
-## REGRAS DE SAÍDA
-
-1. **displayName**: APENAS o nome real do personagem, capitalizado (ex: "Scaner", "Ryuko Robo"). 
-   - Se o nome real aparecer em Author como "Scaner(Lincoln...)", o displayName é "Scaner"
-   - Se aparecer em chars/Scaner-EX, o displayName é "Scaner"
-   - NUNCA coloque alias, título de projeto ou "conhecido como" aqui
-
-2. **knownAs**: O título/apelido/alias épico do personagem.
-   - Busque nos comentários do .def (ex: ";Crivon Hero"), no ASCII art, ou em títulos decorativos
-   - Se não encontrar nenhum alias, INVENTE um título épico baseado nos poderes e estilo do personagem
-   - Exemplos: "Crivon Hero", "O Guardião das Águas", "Lâmina Sombria"
-
-3. **slug**: minúsculo, sem espaços. Nome+sobrenome COLADOS (ex: "scaner", "ryukorobo"). Hífen APENAS para separar prefixo de slug.
-
-4. **folderName**: prefixo-slug (ex: "originais-scaner"). Nome COLADO no slug.
-
-5. **franchise**: franquia real ou "original" para personagens originais
-
-6. **reasoning**: em português brasileiro, explique quais evidências usou e por que escolheu esse nome. Liste os candidatos encontrados e suas pontuações.
+═══════════════════════════════════════════════════════════════
+REGRAS FINAIS
+═══════════════════════════════════════════════════════════════
+- O reasoning DEVE ser em português brasileiro
+- NUNCA coloque alias no displayName
+- NUNCA deixe knownAs vazio
+- O slug NUNCA tem espaço, nome e sobrenome COLADOS
+- Confidence deve refletir quantas fontes concordam com o nome escolhido
 
 Você DEVE responder usando a ferramenta fornecida.`;
 
-    const userPrompt = `Identifique o nome real deste personagem MUGEN:
+    const userPrompt = `INVESTIGUE este personagem MUGEN. Leia TODOS os arquivos abaixo com atenção máxima.
 
 ═══════════════════════════════════════
-METADADOS DO .DEF
+DADOS DO ARQUIVO .DEF
 ═══════════════════════════════════════
 - Campo name: "${name || "vazio"}"
 - Campo displayname: "${displayname || "vazio"}"
-- Autor: "${author || "não informado"}"
-- Nome da pasta: "${folderName || "não informado"}"
-- Comentários do .def: ${(comments || []).slice(0, 20).join(" | ") || "nenhum"}
+- Campo author: "${author || "não informado"}"
+- Nome da pasta original: "${folderName || "não informado"}"
+- Comentários do .def (linhas com ;): 
+${(comments || []).slice(0, 30).map((c: string) => `  ; ${c}`).join("\n") || "  nenhum comentário"}
 
 ═══════════════════════════════════════
-CANDIDATOS PRÉ-EXTRAÍDOS (com fonte)
+NOMES DOS GOLPES (do arquivo .cmd)
 ═══════════════════════════════════════
-${candidates || "Nenhum candidato pré-extraído."}
+${(moveNames || []).slice(0, 40).join(", ") || "nenhum golpe encontrado"}
 
 ═══════════════════════════════════════
-NOMES DOS GOLPES (.cmd)
+TODOS OS ARQUIVOS DE TEXTO DA PASTA (README, TXT, NFO, DEF, HTML, etc.)
+Leia CADA UM deles com atenção. O nome do personagem pode estar em QUALQUER um.
 ═══════════════════════════════════════
-${(moveNames || []).slice(0, 30).join(", ") || "nenhum"}
+${docsText || "Nenhum arquivo de documentação encontrado na pasta."}
 
 ═══════════════════════════════════════
-DOCUMENTAÇÃO LOCAL (README, TXT, etc.)
-═══════════════════════════════════════
-${docsText || "Nenhuma documentação local encontrada."}
-
-═══════════════════════════════════════
-PESQUISA WEB
+PESQUISA NA WEB
 ═══════════════════════════════════════
 ${webResearch}
 
-Siga o método de identificação: extraia candidatos → pontue evidências → determine displayName e knownAs separadamente.`;
+AGORA: Siga o método de investigação. Leia cada arquivo. Encontre o nome REAL. Encontre ou invente o "conhecido como". Preencha TODOS os campos.`;
 
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
@@ -268,37 +205,37 @@ Siga o método de identificação: extraia candidatos → pontue evidências →
             type: "function",
             function: {
               name: "set_character_name",
-              description: "Define o nome identificado do personagem MUGEN com base nas evidências analisadas",
+              description: "Define o nome identificado do personagem MUGEN",
               parameters: {
                 type: "object",
                 properties: {
                   displayName: {
                     type: "string",
-                    description: "Nome REAL do personagem, limpo e capitalizado. Baseado nas evidências de maior peso (Author, chars/, copyright, enredo). Ex: 'Scaner', 'Ryuko Robo'. NUNCA colocar alias ou título aqui.",
+                    description: "Nome REAL do personagem. Baseado nas evidências de maior peso (copyright ©©, chars/, Author). Ex: 'Scaner', 'Ryuko Robo'. NUNCA colocar alias aqui.",
                   },
                   knownAs: {
                     type: "string",
-                    description: "Alias, título ou apelido épico do personagem. Extraído de comentários do .def, ASCII art, ou inventado se não encontrado. Ex: 'Crivon Hero', 'O Guardião das Águas'.",
+                    description: "Título épico / alias / apelido. Extraído dos arquivos OU inventado se não encontrado. NUNCA VAZIO. Ex: 'Crivon Hero', 'O Guardião das Águas', 'Lâmina Sombria'.",
                   },
                   slug: {
                     type: "string",
-                    description: "Slug minúsculo do nome real. Nome+sobrenome COLADOS sem hífen. Ex: 'scaner', 'ryukorobo', 'shadowblade'.",
+                    description: "Slug minúsculo. Nome+sobrenome COLADOS sem hífen. Ex: 'scaner', 'ryukorobo'.",
                   },
                   folderName: {
                     type: "string",
-                    description: "Nome final da pasta: prefixo-slug. Ex: 'originais-scaner'. Slug COLADO.",
+                    description: "Nome final da pasta: prefixo-slug. Ex: 'originals-scaner'.",
                   },
                   franchise: {
                     type: "string",
-                    description: "Franquia real (ex: 'street-fighter', 'king-of-fighters') ou 'original' para personagens originais.",
+                    description: "Franquia real (ex: 'street-fighter') ou 'original'.",
                   },
                   confidence: {
                     type: "number",
-                    description: "Nível de confiança de 0 a 100 na identificação.",
+                    description: "Confiança 0-100.",
                   },
                   reasoning: {
                     type: "string",
-                    description: "Explicação detalhada em português brasileiro. Liste os candidatos encontrados, suas fontes, pesos e por que o nome escolhido venceu. Explique também de onde veio o knownAs.",
+                    description: "Explicação DETALHADA em português brasileiro. Liste TODOS os arquivos que você leu, o que encontrou em cada um, quais evidências usou para o nome e para o knownAs, e por que descartou outros candidatos.",
                   },
                 },
                 required: ["displayName", "knownAs", "slug", "folderName", "franchise", "confidence", "reasoning"],
