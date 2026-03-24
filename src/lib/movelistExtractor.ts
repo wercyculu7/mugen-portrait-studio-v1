@@ -239,7 +239,7 @@ function extractAuthor(docs: CharacterDocumentationFile[], defAuthor: string): s
   return defAuthor || '';
 }
 
-function extractDescription(docs: CharacterDocumentationFile[]): string {
+function extractDescription(docs: CharacterDocumentationFile[]): { text: string; sourceFile: string } {
   for (const doc of docs) {
     const lines = doc.content.replace(/\r/g, '').split('\n');
     let inEnredo = false;
@@ -255,7 +255,6 @@ function extractDescription(docs: CharacterDocumentationFile[]): string {
       if (inEnredo) {
         if (/^\.{3,}$/.test(t) || /^-{3,}$/.test(t) || /^={3,}$/.test(t)) break;
         if (/^já\s*concluído/i.test(t) || /^obrigado/i.test(t) || /^©/i.test(t)) break;
-        // Allow empty lines within description (paragraph breaks)
         if (!t) {
           descLines.push('');
           continue;
@@ -264,11 +263,11 @@ function extractDescription(docs: CharacterDocumentationFile[]): string {
       }
     }
     if (descLines.length > 0) {
-      // Return FULL description, no truncation
-      return descLines.join('\n').trim();
+      const fileName = doc.name.split('/').pop() || doc.name;
+      return { text: descLines.join('\n').trim(), sourceFile: fileName };
     }
   }
-  return '';
+  return { text: '', sourceFile: '' };
 }
 
 // ==================== MAIN: COPY EVERYTHING, CONVERT COMMANDS ====================
