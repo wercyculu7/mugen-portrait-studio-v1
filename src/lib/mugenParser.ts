@@ -74,11 +74,17 @@ export interface CmdData {
   allFields: Record<string, string>;
 }
 
+export interface CharacterDocumentationFile {
+  name: string;
+  content: string;
+}
+
 export interface MugenCharacterData {
   def: DefData | null;
   cns: CnsData | null;
   cmd: CmdData | null;
   files: { name: string; type: 'def' | 'cns' | 'cmd' | 'other'; size: number }[];
+  documentationFiles: CharacterDocumentationFile[];
   folderName: string;
 }
 
