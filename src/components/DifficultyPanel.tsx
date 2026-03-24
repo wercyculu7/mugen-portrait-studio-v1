@@ -26,11 +26,11 @@ interface DifficultyPanelProps {
   renameSlug?: string;
 }
 
-const ORDER_CONFIG: Record<number, { icon: React.ReactNode; label: string; color: string; bg: string }> = {
-  1: { icon: <Shield className="h-5 w-5" />, label: 'Normal', color: 'text-green-400', bg: 'bg-green-500/10 border-green-500/30' },
-  3: { icon: <Swords className="h-5 w-5" />, label: 'Semi-chefe', color: 'text-yellow-400', bg: 'bg-yellow-500/10 border-yellow-500/30' },
-  4: { icon: <Crown className="h-5 w-5" />, label: 'Chefe', color: 'text-red-400', bg: 'bg-red-500/10 border-red-500/30' },
-  5: { icon: <Skull className="h-5 w-5" />, label: 'Injogável', color: 'text-purple-400', bg: 'bg-purple-500/10 border-purple-500/30' },
+const ORDER_CONFIG: Record<number, { icon: React.ReactNode; label: string; type: string; color: string; bg: string }> = {
+  1: { icon: <Shield className="h-5 w-5" />, label: 'Normal', type: 'Normal', color: 'text-green-400', bg: 'bg-green-500/10 border-green-500/30' },
+  3: { icon: <Swords className="h-5 w-5" />, label: 'Hard', type: 'Hard', color: 'text-yellow-400', bg: 'bg-yellow-500/10 border-yellow-500/30' },
+  4: { icon: <Crown className="h-5 w-5" />, label: 'Extreme', type: 'Extreme', color: 'text-red-400', bg: 'bg-red-500/10 border-red-500/30' },
+  5: { icon: <Skull className="h-5 w-5" />, label: 'Good', type: 'Good', color: 'text-purple-400', bg: 'bg-purple-500/10 border-purple-500/30' },
 };
 
 export function DifficultyPanel({ charData, originalFile, difficultyResult, onClassified, renameSlug }: DifficultyPanelProps) {
@@ -152,7 +152,7 @@ export function DifficultyPanel({ charData, originalFile, difficultyResult, onCl
             </div>
 
             <div className="flex flex-col gap-1">
-              <Badge variant="outline" className="w-fit">Lv{difficultyResult.level} — {difficultyResult.badge}</Badge>
+              <Badge variant="outline" className="w-fit">L{difficultyResult.level} — Tipo: {orderConfig.type}</Badge>
               <div className="flex items-center gap-2 text-sm">
                 <span className="text-muted-foreground">Confiança:</span>
                 <Badge variant={difficultyResult.confidence >= 80 ? 'default' : 'secondary'}>

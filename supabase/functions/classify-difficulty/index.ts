@@ -61,15 +61,15 @@ function buildHeuristicResult(input: DifficultyInput) {
   const badgeMap: Record<number, string> = {
     1: "Normal",
     3: "Hard",
-    4: "Burst",
-    5: "Unfightable",
+    4: "Extreme",
+    5: "Good",
   };
 
   const reasoningMap: Record<number, string> = {
     1: `Classificação heurística: os dados indicam um personagem dentro do padrão normal, com power ${power}, life ${life} e pressão ofensiva controlada.`,
     3: `Classificação heurística: o personagem já mostra sinais de ameaça acima da média, com power ${power}, dano máximo ${maxDamage} e recursos suficientes para funcionar como desafio forte.`,
-    4: `Classificação heurística: os números apontam perfil de chefe, com muita pressão ofensiva ou ferramentas injustas, exigindo order elevada para o select.def.`,
-    5: `Classificação heurística: os dados sugerem um personagem extremo/injogável, com atributos ou mecânicas muito acima do padrão competitivo.`,
+    4: `Classificação heurística: os números apontam perfil extremo, com muita pressão ofensiva ou ferramentas injustas, exigindo order elevada para o select.def.`,
+    5: `Classificação heurística: os dados sugerem um personagem não-enfrentável (good), com atributos ou mecânicas muito acima do padrão competitivo.`,
   };
 
   return {
@@ -83,7 +83,9 @@ function buildHeuristicResult(input: DifficultyInput) {
 
 function normalizeResult(raw: any, fallback: ReturnType<typeof buildHeuristicResult>) {
   const allowedOrders = [1, 3, 4, 5];
-  const order = allowedOrders.includes(raw?.order) ? raw.order : fallback.order;
+  let order = allowedOrders.includes(raw?.order) ? raw.order : fallback.order;
+  // AI cannot downgrade below heuristic floor
+  if (fallback.order > order) order = fallback.order;
   const level = Number.isFinite(raw?.level) ? clamp(Math.round(raw.level), 1, 5) : fallback.level;
   const badge = typeof raw?.badge === "string" && raw.badge.trim() ? raw.badge.trim() : fallback.badge;
   const reasoning = typeof raw?.reasoning === "string" && raw.reasoning.trim() ? raw.reasoning.trim() : fallback.reasoning;
@@ -136,7 +138,7 @@ ${(input.comments || []).slice(0, 8).join(" | ").slice(0, 2000) || "Nenhum comen
 Determine:
 1. ORDER final (1, 3, 4 ou 5)
 2. LEVEL (1-5)
-3. BADGE (Normal, Hard, Burst, God ou Unfightable)
+3. BADGE (Normal, Hard, Extreme ou Good)
 4. Explicação curta em português brasileiro
 5. Confiança de 0 a 100`;
 
@@ -163,7 +165,7 @@ Determine:
                 properties: {
                   order: { type: "integer", description: "Valor ORDER do select.def do MUGEN (1, 3, 4 ou 5)" },
                   level: { type: "integer", description: "Nível do badge do portrait (1 a 5)" },
-                  badge: { type: "string", description: "Nome do badge: Normal, Hard, Burst, God ou Unfightable" },
+                  badge: { type: "string", description: "Nome do badge: Normal, Hard, Extreme ou Good" },
                   reasoning: { type: "string", description: "Breve explicação em português brasileiro (2-3 frases)" },
                   confidence: { type: "number", description: "Confiança de 0 a 100" },
                 },

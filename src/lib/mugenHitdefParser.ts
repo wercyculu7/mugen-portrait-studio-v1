@@ -51,42 +51,80 @@ export function parseHitDefs(text: string): HitDefData[] {
   let inHitDef = false;
   let currentHitDef: Partial<HitDefData> = {};
 
+  let inStateBlock = false;
+  let stateBlockHasType = false;
+
   for (const rawLine of lines) {
     const line = rawLine.split(';')[0].trim();
     if (!line) continue;
 
     // Detect [Statedef X]
-    const statedefMatch = line.match(/^\[statedef\s+(\d+)\s*\]/i);
+    const statedefMatch = line.match(/^\[statedef\s+(-?\d+)\s*\]/i);
     if (statedefMatch) {
       currentStatedef = parseInt(statedefMatch[1]);
       if (inHitDef && currentHitDef.damage) {
         hitdefs.push(finalizeHitDef(currentHitDef, currentStatedef));
       }
       inHitDef = false;
+      inStateBlock = false;
+      stateBlockHasType = false;
       currentHitDef = {};
       continue;
     }
 
-    // Detect [State X, HitDef]
+    // Detect [State X, HitDef] (explicit header)
     const hitdefMatch = line.match(/^\[state\s+.*,\s*hitdef\s*\]/i);
     if (hitdefMatch) {
-      // Save previous hitdef if any
       if (inHitDef && currentHitDef.damage) {
         hitdefs.push(finalizeHitDef(currentHitDef, currentStatedef));
       }
       inHitDef = true;
+      inStateBlock = true;
+      stateBlockHasType = false;
       currentHitDef = { statedefId: currentStatedef };
       continue;
     }
 
-    // Detect any other [State] or [Statedef] section = end of hitdef
-    if (line.match(/^\[/i) && inHitDef) {
-      if (currentHitDef.damage) {
+    // Detect any other [State X, ...] block
+    const stateMatch = line.match(/^\[state\s/i);
+    if (stateMatch) {
+      if (inHitDef && currentHitDef.damage) {
         hitdefs.push(finalizeHitDef(currentHitDef, currentStatedef));
       }
       inHitDef = false;
+      inStateBlock = true;
+      stateBlockHasType = false;
       currentHitDef = {};
       continue;
+    }
+
+    // Detect any other section header = end of state block
+    if (line.match(/^\[/i)) {
+      if (inHitDef && currentHitDef.damage) {
+        hitdefs.push(finalizeHitDef(currentHitDef, currentStatedef));
+      }
+      inHitDef = false;
+      inStateBlock = false;
+      stateBlockHasType = false;
+      currentHitDef = {};
+      continue;
+    }
+
+    // Inside a [State] block, detect "type = HitDef" (inline type declaration)
+    if (inStateBlock && !inHitDef && !stateBlockHasType) {
+      const typeMatch = line.match(/^type\s*=\s*hitdef\s*$/i);
+      if (typeMatch) {
+        inHitDef = true;
+        stateBlockHasType = true;
+        currentHitDef = { statedefId: currentStatedef };
+        continue;
+      }
+      // Mark if we see any type = X (not hitdef), so we stop looking
+      const otherTypeMatch = line.match(/^type\s*=\s*\S+/i);
+      if (otherTypeMatch) {
+        stateBlockHasType = true;
+        continue;
+      }
     }
 
     if (!inHitDef) continue;
@@ -224,9 +262,9 @@ export function calculatePowerScore(hitdefs: HitDefData[], stats: StatsInput): P
   } else if (totalScore <= 55) {
     tier = 'semi-boss'; order = 3; level = 3; badge = 'Hard';
   } else if (totalScore <= 75) {
-    tier = 'boss'; order = 4; level = 4; badge = 'Burst';
+    tier = 'boss'; order = 4; level = 4; badge = 'Extreme';
   } else {
-    tier = 'unfightable'; order = 5; level = 5; badge = 'God';
+    tier = 'unfightable'; order = 5; level = 5; badge = 'Good';
   }
 
   return {
