@@ -122,6 +122,14 @@ export function StagingProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const addAILog = useCallback((charId: string, type: string, request: any, response: any) => {
+    setAIResults(prev => {
+      const existing = prev[charId] || {};
+      const logs = [...(existing.logs || []), { timestamp: Date.now(), type, request, response }];
+      return { ...prev, [charId]: { ...existing, logs } };
+    });
+  }, []);
+
   // AI Rename function
   const runAIRename = useCallback(async (charId: string) => {
     const char = characters.find(c => c.id === charId);
