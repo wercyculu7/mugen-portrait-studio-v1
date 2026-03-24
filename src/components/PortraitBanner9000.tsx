@@ -213,10 +213,10 @@ export function PortraitBanner9000({ characterImage, characterName, className, o
     return () => ro.disconnect();
   }, []);
 
-  // When nameImage changes, trim transparency
+  // When nameImage changes, trim only left+top transparency (keep right/bottom)
   useEffect(() => {
     if (!nameImage) { setNameTrimmed(null); return; }
-    const { canvas } = trimTransparency(nameImage);
+    const canvas = trimNameTransparency(nameImage);
     setNameTrimmed(canvas);
   }, [nameImage]);
 
