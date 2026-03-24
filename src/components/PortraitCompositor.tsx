@@ -927,9 +927,10 @@ interface PortraitCompositorProps {
   onCharacterImageChange?: (img: HTMLImageElement | null) => void;
   /** Called when any text field changes */
   onTextsChange?: (texts: Record<string, string>) => void;
+  bulkLocalFiles?: File[];
 }
 
-export function PortraitCompositor({ manifest, className, initialGameId, onCharacterImageChange, onTextsChange }: PortraitCompositorProps) {
+export function PortraitCompositor({ manifest, className, initialGameId, onCharacterImageChange, onTextsChange, bulkLocalFiles = [] }: PortraitCompositorProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const sharedCharacterInputRef = useRef<HTMLInputElement | null>(null);
@@ -1111,38 +1112,55 @@ export function PortraitCompositor({ manifest, className, initialGameId, onChara
       setError(null);
 
       try {
-        const { data: files, error: listErr } = await supabase.storage
-          .from(BUCKET)
-          .list(manifest.storagePath, { limit: 500 });
-
-        if (listErr) throw listErr;
-        if (!files || files.length === 0) {
-          setStatus('Nenhum asset encontrado — associe PNGs aos slots');
-          setLoading(false);
-          return;
-        }
-
         const loaded: ImageMap = {};
-        let count = 0;
 
-        await Promise.all(
-          files.map(async (file) => {
-            const layerId = file.name.replace(/\.png$/i, '');
-            const layerExists = manifest.layers.some(l => l.id === layerId);
-            if (!layerExists) return;
+        if (bulkLocalFiles.length > 0) {
+          await Promise.all(
+            bulkLocalFiles.map(async (file) => {
+              const layerId = file.name.replace(/\.png$/i, '');
+              const layerExists = manifest.layers.some(l => l.id === layerId);
+              if (!layerExists) return;
 
-            try {
-              const { data } = supabase.storage.from(BUCKET).getPublicUrl(`${manifest.storagePath}/${file.name}`);
-              const img = await loadImageFromUrl(data.publicUrl + '?t=' + Date.now());
-              if (!cancelled) {
-                loaded[layerId] = img;
-                count++;
+              try {
+                const img = await loadImageFromBlob(file);
+                if (!cancelled) {
+                  loaded[layerId] = img;
+                }
+              } catch {
+                // skip broken local file
               }
-            } catch {
-              // skip broken
-            }
-          }),
-        );
+            }),
+          );
+        } else {
+          const { data: files, error: listErr } = await supabase.storage
+            .from(BUCKET)
+            .list(manifest.storagePath, { limit: 500 });
+
+          if (listErr) throw listErr;
+          if (!files || files.length === 0) {
+            setStatus('Nenhum asset encontrado — associe PNGs aos slots');
+            setLoading(false);
+            return;
+          }
+
+          await Promise.all(
+            files.map(async (file) => {
+              const layerId = file.name.replace(/\.png$/i, '');
+              const layerExists = manifest.layers.some(l => l.id === layerId);
+              if (!layerExists) return;
+
+              try {
+                const { data } = supabase.storage.from(BUCKET).getPublicUrl(`${manifest.storagePath}/${file.name}`);
+                const img = await loadImageFromUrl(data.publicUrl + '?t=' + Date.now());
+                if (!cancelled) {
+                  loaded[layerId] = img;
+                }
+              } catch {
+                // skip broken
+              }
+            }),
+          );
+        }
 
         if (cancelled) return;
 
@@ -1159,7 +1177,6 @@ export function PortraitCompositor({ manifest, className, initialGameId, onChara
           setSharedCharacterContentBounds(null);
         }
 
-        // Share logo across both slots
         const sharedLoadedLogo = logoSlots
           .map(slot => loaded[slot.id])
           .find(Boolean);
@@ -1183,7 +1200,7 @@ export function PortraitCompositor({ manifest, className, initialGameId, onChara
     return () => {
       cancelled = true;
     };
-  }, [manifest, characterSlots, logoSlots]);
+  }, [manifest, characterSlots, logoSlots, bulkLocalFiles]);
 
   useEffect(() => {
     const el = containerRef.current;

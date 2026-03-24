@@ -9,9 +9,8 @@ import { PortraitFull9003 } from '@/components/PortraitFull9003';
 import { SffProcessor } from '@/components/SffProcessor';
 import { getManifest } from '@/lib/portraitManifest';
 import { Button } from '@/components/ui/button';
-import { supabase } from '@/integrations/supabase/client';
 
-const BUCKET = 'layer-pngs';
+
 
 export default function PortraitGeneratorPage() {
   const [searchParams] = useSearchParams();
@@ -28,6 +27,7 @@ export default function PortraitGeneratorPage() {
   const [bulkUploading, setBulkUploading] = useState(false);
   const [bulkProgress, setBulkProgress] = useState('');
   const [bulkDone, setBulkDone] = useState(false);
+  const [bulkLocalFiles, setBulkLocalFiles] = useState<File[]>([]);
 
   const handleCharChange = useCallback((img: HTMLImageElement | null) => {
     setSharedCharImg(img);
@@ -41,44 +41,17 @@ export default function PortraitGeneratorPage() {
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
+    const selectedFiles = Array.from(files).filter(file => file.name.toLowerCase().endsWith('.png'));
     setBulkUploading(true);
     setBulkDone(false);
-    setBulkProgress(`0 / ${files.length}`);
-
-    const storagePath = manifest9001?.storagePath ?? 'group-9001';
-    let uploaded = 0;
-    const errors: string[] = [];
-
-    for (const file of Array.from(files)) {
-      const fileName = file.name.toLowerCase().endsWith('.png') ? file.name : `${file.name}.png`;
-      const path = `${storagePath}/${fileName}`;
-
-      try {
-        const { error: upErr } = await supabase.storage
-          .from(BUCKET)
-          .upload(path, file, { upsert: true, contentType: 'image/png' });
-        if (upErr) throw upErr;
-        uploaded++;
-      } catch (err: any) {
-        console.error(`Upload falhou para ${file.name}:`, err);
-        errors.push(`${file.name}: ${err.message}`);
-      }
-      setBulkProgress(`${uploaded} / ${files.length}`);
-    }
-
-    setBulkUploading(false);
-    setBulkDone(true);
-    setBulkProgress(
-      errors.length > 0
-        ? `${uploaded} enviados, ${errors.length} erros`
-        : `${uploaded} arquivos enviados com sucesso!`
-    );
+    setBulkLocalFiles(selectedFiles);
+    setBulkProgress(`${selectedFiles.length} arquivos carregados localmente`);
 
     if (bulkInputRef.current) bulkInputRef.current.value = '';
 
-    // Auto-reload page after 2s so compositor picks up the new PNGs
-    setTimeout(() => window.location.reload(), 2000);
-  }, [manifest9001]);
+    setBulkUploading(false);
+    setBulkDone(true);
+  }, []);
 
   return (
     <MugenLayout>
@@ -134,6 +107,7 @@ export default function PortraitGeneratorPage() {
               initialGameId={gameId}
               onCharacterImageChange={handleCharChange}
               onTextsChange={handleTextsChange}
+              bulkLocalFiles={bulkLocalFiles}
             />
           </div>
         )}
