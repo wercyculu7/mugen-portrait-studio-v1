@@ -12,46 +12,46 @@ serve(async (req) => {
     const { name, displayname, stats, hitdefAnalysis, moveCount, comments } = await req.json();
 
     const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
-    if (!OPENAI_API_KEY) throw new Error("OPENAI_API_KEY is not configured");
+    if (!OPENAI_API_KEY) throw new Error("OPENAI_API_KEY não configurada");
 
-    const prompt = `You are a MUGEN fighting game character analyst. Based on the data below, refine the difficulty classification.
+    const prompt = `Você é um analista de dificuldade de personagens MUGEN. Com base nos dados abaixo, refine a classificação de dificuldade.
 
-CHARACTER: ${displayname || name}
+PERSONAGEM: ${displayname || name}
 
-BASE STATS:
-- Life: ${stats.life}
-- Power: ${stats.power}
-- Attack: ${stats.attack}
-- Defence: ${stats.defence}
+STATS BASE:
+- Life: ${stats?.life || 1000}
+- Power: ${stats?.power || 3000}
+- Attack: ${stats?.attack || 100}
+- Defence: ${stats?.defence || 100}
 
-HITDEF ANALYSIS (from parser):
-- Total HitDefs: ${hitdefAnalysis.hitdefCount}
-- Average Damage per hit: ${hitdefAnalysis.avgDamage}
-- Max Single Hit Damage: ${hitdefAnalysis.maxDamage}
-- Unblockable Moves: ${hitdefAnalysis.unblockableCount}
-- Knockdown Ratio: ${hitdefAnalysis.knockdownRatio * 100}%
-- Average Enemy Pausetime: ${hitdefAnalysis.avgPausetime} frames
-- Custom P2 States (combo traps): ${hitdefAnalysis.customStateCount}
-- Stats-based Score: ${hitdefAnalysis.statsScore}/30
-- Total Moves: ${moveCount}
+ANÁLISE DE HITDEF (do parser):
+- Total HitDefs: ${hitdefAnalysis?.hitdefCount || 0}
+- Dano Médio por golpe: ${hitdefAnalysis?.avgDamage || 0}
+- Dano Máximo em um golpe: ${hitdefAnalysis?.maxDamage || 0}
+- Golpes Imbloqueáveis: ${hitdefAnalysis?.unblockableCount || 0}
+- Taxa de Knockdown: ${((hitdefAnalysis?.knockdownRatio || 0) * 100).toFixed(1)}%
+- Pausetime Médio do Inimigo: ${hitdefAnalysis?.avgPausetime || 0} frames
+- Custom P2 States (armadilhas de combo): ${hitdefAnalysis?.customStateCount || 0}
+- Score baseado em stats: ${hitdefAnalysis?.statsScore || 0}/30
+- Total de Golpes: ${moveCount || 0}
 
-PARSER SCORE: ${hitdefAnalysis.totalScore}/100
+SCORE DO PARSER: ${hitdefAnalysis?.totalScore || 0}/100
 
-COMMENTS FROM FILES: ${(comments || []).slice(0, 10).join(' | ')}
+COMENTÁRIOS DOS ARQUIVOS: ${(comments || []).slice(0, 10).join(' | ')}
 
-Based on ALL this data, determine:
-1. The final ORDER (1, 3, 4, or 5) for the MUGEN select.def
-2. The LEVEL (1-5) for the portrait badge
-3. The BADGE name (Normal, Hard, Burst, God, Unfightable)
-4. A brief reasoning in Portuguese
+Com base em TODOS esses dados, determine:
+1. A ORDER final (1, 3, 4 ou 5) para o select.def do MUGEN
+2. O LEVEL (1-5) para o badge do portrait
+3. O BADGE (Normal, Hard, Burst, God, Unfightable)
+4. Uma breve explicação em português
 
-ORDER guide:
-- Order 1 (Lv1-2): Normal chars, balanced stats, fair damage
-- Order 3 (Lv3): Semi-boss, above average stats or damage, some cheap moves
-- Order 4 (Lv4): Boss, very high stats, lots of unblockables or high damage
-- Order 5 (Lv5): Unfightable, impossible to beat, extreme everything
+Guia de ORDER:
+- Order 1 (Lv1-2): Personagens normais, stats balanceados, dano justo
+- Order 3 (Lv3): Semi-boss, stats ou dano acima da média, alguns golpes baratos
+- Order 4 (Lv4): Boss, stats muito altos, muitos imbloqueáveis ou dano alto
+- Order 5 (Lv5): Injogável, impossível de vencer, tudo extremo
 
-IMPORTANT: The parser score is a starting point. Use your knowledge of fighting games to adjust. A char with 1000 life but 300 damage per hit is still dangerous. A char with 2000 life but 20 damage is tanky but not necessarily a boss.`;
+IMPORTANTE: O score do parser é um ponto de partida. Use seu conhecimento de jogos de luta para ajustar.`;
 
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
@@ -62,7 +62,7 @@ IMPORTANT: The parser score is a starting point. Use your knowledge of fighting 
       body: JSON.stringify({
         model: "gpt-4o-mini",
         messages: [
-          { role: "system", content: "You are a MUGEN character difficulty analyst. Always respond using the classify_difficulty tool." },
+          { role: "system", content: "Você é um analista de dificuldade de personagens MUGEN. Sempre responda usando a ferramenta classify_difficulty. Escreva o reasoning em português brasileiro." },
           { role: "user", content: prompt },
         ],
         tools: [
@@ -70,15 +70,15 @@ IMPORTANT: The parser score is a starting point. Use your knowledge of fighting 
             type: "function",
             function: {
               name: "classify_difficulty",
-              description: "Classify the character difficulty for MUGEN select.def",
+              description: "Classifica a dificuldade do personagem para o select.def do MUGEN",
               parameters: {
                 type: "object",
                 properties: {
-                  order: { type: "number", enum: [1, 3, 4, 5], description: "MUGEN select.def ORDER value" },
-                  level: { type: "number", enum: [1, 2, 3, 4, 5], description: "Portrait badge level" },
-                  badge: { type: "string", enum: ["Normal", "Hard", "Burst", "God", "Unfightable"], description: "Badge name" },
-                  reasoning: { type: "string", description: "Brief reasoning in Portuguese (2-3 sentences)" },
-                  confidence: { type: "number", description: "Confidence 0-100" },
+                  order: { type: "integer", description: "Valor ORDER do select.def do MUGEN (1, 3, 4 ou 5)" },
+                  level: { type: "integer", description: "Nível do badge do portrait (1 a 5)" },
+                  badge: { type: "string", description: "Nome do badge: Normal, Hard, Burst, God ou Unfightable" },
+                  reasoning: { type: "string", description: "Breve explicação em português brasileiro (2-3 frases)" },
+                  confidence: { type: "integer", description: "Confiança de 0 a 100" },
                 },
                 required: ["order", "level", "badge", "reasoning", "confidence"],
                 additionalProperties: false,
@@ -92,25 +92,25 @@ IMPORTANT: The parser score is a starting point. Use your knowledge of fighting 
 
     if (!response.ok) {
       if (response.status === 429) {
-        return new Response(JSON.stringify({ error: "Rate limit exceeded. Try again in a moment." }), {
+        return new Response(JSON.stringify({ error: "Limite de requisições excedido, tente novamente depois." }), {
           status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
       if (response.status === 402) {
-        return new Response(JSON.stringify({ error: "AI credits exhausted. Add funds at Settings > Workspace > Usage." }), {
+        return new Response(JSON.stringify({ error: "Pagamento necessário na sua conta OpenAI." }), {
           status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
       const t = await response.text();
       console.error("AI error:", response.status, t);
-      throw new Error(`AI gateway error: ${response.status}`);
+      throw new Error(`Erro no gateway de IA: ${response.status}`);
     }
 
     const aiData = await response.json();
     const toolCall = aiData.choices?.[0]?.message?.tool_calls?.[0];
 
     if (!toolCall?.function?.arguments) {
-      throw new Error("AI did not return structured output");
+      throw new Error("IA não retornou saída estruturada");
     }
 
     const result = JSON.parse(toolCall.function.arguments);
@@ -120,7 +120,7 @@ IMPORTANT: The parser score is a starting point. Use your knowledge of fighting 
     });
   } catch (e) {
     console.error("classify-difficulty error:", e);
-    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Unknown error" }), {
+    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Erro desconhecido" }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
