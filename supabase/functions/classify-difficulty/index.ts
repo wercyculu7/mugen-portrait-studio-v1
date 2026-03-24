@@ -27,6 +27,12 @@ type DifficultyInput = {
     statsScore?: number;
     totalScore?: number;
   };
+  aiAnalysis?: {
+    aiCommandCount?: number;
+    hasAIFile?: boolean;
+    aiChangeStateCount?: number;
+    aiTriggerComplexity?: number;
+  };
   moveCount?: number;
   comments?: string[];
 };
