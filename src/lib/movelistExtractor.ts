@@ -274,13 +274,21 @@ function convertCommand(raw: string): string {
     const dirTokens: string[] = [];
     const btnTokens: string[] = [];
     for (const token of allTokens) {
-      if (BUTTONS.has(token.toLowerCase())) {
+      const upper = token.toUpperCase();
+      const lower = token.toLowerCase();
+      // In MUGEN CMD format: uppercase = direction, lowercase = button
+      // 'B' = Back direction, 'b' = button B
+      // 'F' = Forward direction, 'f' = not standard but treat as button
+      if (DIRS.has(upper) && token === upper) {
+        dirTokens.push(upper);
+      } else if (BUTTONS.has(lower)) {
         btnTokens.push(token);
-      } else if (DIRS.has(token.toUpperCase())) {
-        dirTokens.push(token.toUpperCase());
+      } else if (DIRS.has(upper)) {
+        // Mixed case or lowercase direction — still treat as direction
+        dirTokens.push(upper);
       } else {
         // Unknown — could be direction abbreviation
-        dirTokens.push(token.toUpperCase());
+        dirTokens.push(upper);
       }
     }
 
@@ -677,9 +685,10 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
       if (EXCLUDED_NAMES.has(nameLower)) return false;
       if (SYSTEM_NAME_RE.test(rawName)) return false;
       const cleanedCmd = cmd.command.replace(/[~$/]/g, '');
-      const parts = cleanedCmd.split(/[,+]/).map(p => p.trim().toLowerCase()).filter(Boolean);
-      const hasButton = parts.some(p => BUTTONS.has(p));
-      const hasDir = parts.some(p => ['u','d','f','b','uf','ub','df','db'].includes(p));
+      const parts = cleanedCmd.split(/[,+]/).map(p => p.trim()).filter(Boolean);
+      // In MUGEN CMD: uppercase = direction, lowercase = button
+      const hasButton = parts.some(p => BUTTONS.has(p.toLowerCase()) && p === p.toLowerCase());
+      const hasDir = parts.some(p => ['U','D','F','B','UF','UB','DF','DB'].includes(p.toUpperCase()) && p === p.toUpperCase());
       return hasButton && hasDir;
     });
 

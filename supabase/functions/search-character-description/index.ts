@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
 /**
- * search-character-description v3 — PIPELINE: Perplexity (web) + OpenAI (cruzamento)
+ * search-character-description v3.1 — PIPELINE: Perplexity (web) + OpenAI (cruzamento)
  *
  * ETAPA 1: Dados locais chegam do frontend (localDescription, characterName, author)
  * ETAPA 2: Perplexity faz busca REAL na internet (SEMPRE, obrigatória)
