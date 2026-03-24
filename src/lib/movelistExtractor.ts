@@ -145,14 +145,24 @@ function convertUnderscoreDirs(text: string): string {
   });
 }
 
-/** Convert numpad notation: 236 A → ↓↘→ A */
+/** Convert numpad notation: 236 A → _QCF A */
 function convertNumpadDirs(text: string): string {
   let result = text.replace(/\b([1-46-9]{2,})\s+([ABCXYZabcxyz])\b/g, (_, nums, btn) => {
-    const arrows = (nums as string).split('').map((d: string) => NUMPAD_ARROW[d] || d).join('');
-    return `${arrows} ${btn}`;
+    const tokens = (nums as string).split('').map((d: string) => {
+      const dir = { '1': 'DB', '2': 'D', '3': 'DF', '4': 'B', '6': 'F', '7': 'UB', '8': 'U', '9': 'UF' }[d];
+      return dir || d;
+    });
+    // Try sequence match
+    for (const seq of SEQUENCE_MAP) {
+      if (seq.pattern.length === tokens.length && seq.pattern.every((p, i) => p === tokens[i])) {
+        return `${seq.notation} ${btn}`;
+      }
+    }
+    const notation = tokens.map((d: string) => NUMPAD_DIR[d] || `_${d}`).join('');
+    return `${notation} ${btn}`;
   });
   result = result.replace(/…\s*([1-46-9])\s+([ABCXYZabcxyz])/g, (_, num, btn) => {
-    return `…${NUMPAD_ARROW[num as string] || num} ${btn}`;
+    return `…${NUMPAD_DIR[num as string] || num} ${btn}`;
   });
   return result;
 }
