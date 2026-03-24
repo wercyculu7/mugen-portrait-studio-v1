@@ -1,6 +1,7 @@
 import { useRef, useState, useCallback, useEffect } from 'react';
 import { Download, Loader2, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
 
 import moldeDoNomePng from '@/assets/9000/molde_do_nome.png';
@@ -16,6 +17,21 @@ import portraitSlotPng from '@/assets/9000/portrait_slot.png';
 const CANVAS_W = 3840;
 const CANVAS_H = 476;
 
+// Portrait box size from PSD
+const PORTRAIT_W = 206;
+const PORTRAIT_H = 206;
+
+// PSD positions for portrait slots
+const PORTRAIT_1 = { x: 6, y: 0 };
+const PORTRAIT_2 = { x: 1926, y: 0 };
+
+// Name mold positions
+const NAME_1 = { x: 107, y: 252, w: 523, h: 143 };
+const NAME_2 = { x: 2027, y: 252, w: 523, h: 143 };
+
+// Default alignment for 206x206 portrait box
+const DEFAULT_CHAR_ALIGN = { scale: 1, offsetX: 0, offsetY: 0 };
+
 interface LayerDef {
   id: string;
   src: string;
@@ -25,7 +41,6 @@ interface LayerDef {
   h: number;
   order: number;
   hidden?: boolean;
-  mirror?: boolean;
 }
 
 const ALL_LAYERS: LayerDef[] = [
@@ -57,7 +72,7 @@ interface Props {
   className?: string;
 }
 
-export function PortraitBanner9000({ characterImage: _characterImage, characterName, className }: Props) {
+export function PortraitBanner9000({ characterImage, characterName, className }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const panRef = useRef<{ pid: number; sx: number; sy: number; sl: number; st: number } | null>(null);
@@ -69,9 +84,17 @@ export function PortraitBanner9000({ characterImage: _characterImage, characterN
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState('Carregando assets...');
 
+  // Character alignment for the 206x206 portrait box
+  const [charAlign, setCharAlign] = useState({ ...DEFAULT_CHAR_ALIGN });
+
+  // Name text input
+  const [nameText, setNameText] = useState('');
+
+  // Use shared name if provided
+  const displayName = nameText || characterName;
+
   useEffect(() => {
     let cancelled = false;
-
     async function load() {
       setLoading(true);
       try {
@@ -81,10 +104,9 @@ export function PortraitBanner9000({ characterImage: _characterImage, characterN
             return { img, def };
           }),
         );
-
         if (!cancelled) {
           setLoadedLayers(results.sort((a, b) => a.def.order - b.def.order));
-          setStatus(`Pronto · coordenadas PSD aplicadas · molde rosa oculto`);
+          setStatus(`Pronto · coordenadas PSD aplicadas`);
         }
       } catch {
         if (!cancelled) setStatus('Erro ao carregar assets');
@@ -92,111 +114,151 @@ export function PortraitBanner9000({ characterImage: _characterImage, characterN
         if (!cancelled) setLoading(false);
       }
     }
-
     void load();
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-
     const update = () => {
       const fit = Math.min(el.clientWidth / CANVAS_W, 1);
       setAutoFit(fit);
       setZoom((prev) => (prev === 0.35 ? fit : prev));
     };
-
     update();
     const ro = new ResizeObserver(update);
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
-  const drawScene = useCallback((ctx: CanvasRenderingContext2D) => {
+  /**
+   * Draw character image into a portrait box at the given PSD position.
+   * The character is drawn at its original size, aligned to the top, clipped to 206x206.
+   */
+  const drawCharInBox = useCallback((
+    ctx: CanvasRenderingContext2D,
+    boxX: number,
+    boxY: number,
+  ) => {
+    if (!characterImage) return;
+
+    const imgW = characterImage.naturalWidth;
+    const imgH = characterImage.naturalHeight;
+
+    // Scale: fit width to 206px by default, then apply user scale
+    const baseScale = PORTRAIT_W / imgW;
+    const finalScale = baseScale * charAlign.scale;
+
+    const drawW = imgW * finalScale;
+    const drawH = imgH * finalScale;
+
+    // Center horizontally within the box + user offsetX
+    const drawX = boxX + (PORTRAIT_W - drawW) / 2 + charAlign.offsetX;
+    // Align to top + user offsetY
+    const drawY = boxY + charAlign.offsetY;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(boxX, boxY, PORTRAIT_W, PORTRAIT_H);
+    ctx.clip();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(characterImage, drawX, drawY, drawW, drawH);
+    ctx.restore();
+  }, [characterImage, charAlign]);
+
+  const drawScene = useCallback((ctx: CanvasRenderingContext2D, forExport = false) => {
     ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
     ctx.imageSmoothingEnabled = false;
 
     for (const { img, def } of loadedLayers) {
       if (def.hidden) continue;
 
-      ctx.save();
-      if (def.mirror) {
-        ctx.translate(def.x + def.w, def.y);
-        ctx.scale(-1, 1);
-        ctx.drawImage(img, 0, 0, def.w, def.h);
-      } else {
-        ctx.drawImage(img, def.x, def.y, def.w, def.h);
+      // Skip portrait slot placeholders — we draw the real character instead
+      if (def.id === 'portrait-1' || def.id === 'portrait-2') {
+        if (!forExport) {
+          // Draw the red placeholder only if no character
+          if (!characterImage) {
+            ctx.drawImage(img, def.x, def.y, def.w, def.h);
+          }
+        }
+        continue;
       }
+
+      ctx.save();
+      ctx.drawImage(img, def.x, def.y, def.w, def.h);
       ctx.restore();
     }
 
-    if (characterName) {
+    // Draw character in both portrait boxes (same orientation, no mirror)
+    if (characterImage) {
+      drawCharInBox(ctx, PORTRAIT_1.x, PORTRAIT_1.y);
+      drawCharInBox(ctx, PORTRAIT_2.x, PORTRAIT_2.y);
+    }
+
+    // Draw name text
+    if (displayName) {
       ctx.save();
       ctx.imageSmoothingEnabled = true;
       ctx.font = '48px "GillSans-CondensedBold", Arial, sans-serif';
-      ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
 
-      const nameSlots = [
-        { x: 107, y: 252, w: 523, h: 143 },
-        { x: 2027, y: 252, w: 523, h: 143 },
-      ];
-
-      for (let i = 0; i < nameSlots.length; i += 1) {
-        const pos = nameSlots[i];
-        const cx = pos.x + pos.w / 2;
-        const cy = pos.y + pos.h / 2;
-
+      // Left name — normal, aligned to left edge (near ret2-lat at x:101)
+      {
+        const cx = NAME_1.x + NAME_1.w / 2;
+        const cy = NAME_1.y + NAME_1.h / 2;
         ctx.save();
-        if (i === 1) {
-          ctx.translate(cx, cy);
-          ctx.scale(-1, 1);
-          ctx.translate(-cx, -cy);
-        }
+        ctx.textAlign = 'center';
         ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
         ctx.lineWidth = 5;
         ctx.lineJoin = 'round';
-        ctx.strokeText(characterName, cx, cy);
+        ctx.strokeText(displayName, cx, cy);
         ctx.fillStyle = '#ffffff';
-        ctx.fillText(characterName, cx, cy);
+        ctx.fillText(displayName, cx, cy);
+        ctx.restore();
+      }
+
+      // Right name — mirrored (inverted text)
+      {
+        const cx = NAME_2.x + NAME_2.w / 2;
+        const cy = NAME_2.y + NAME_2.h / 2;
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.translate(cx, cy);
+        ctx.scale(-1, 1);
+        ctx.translate(-cx, -cy);
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+        ctx.lineWidth = 5;
+        ctx.lineJoin = 'round';
+        ctx.strokeText(displayName, cx, cy);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(displayName, cx, cy);
         ctx.restore();
       }
 
       ctx.restore();
     }
-  }, [loadedLayers, characterName]);
+  }, [loadedLayers, characterImage, displayName, drawCharInBox]);
 
   const render = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-
     canvas.width = CANVAS_W;
     canvas.height = CANVAS_H;
     const ctx = canvas.getContext('2d', { colorSpace: 'srgb' });
     if (!ctx) return;
-
     drawScene(ctx);
   }, [drawScene]);
 
-  useEffect(() => {
-    render();
-  }, [render]);
+  useEffect(() => { render(); }, [render]);
 
   const applyZoom = useCallback((next: number) => {
     const viewport = containerRef.current;
     const clamped = Math.max(0.05, Math.min(3, next));
-    if (!viewport) {
-      setZoom(clamped);
-      return;
-    }
-
+    if (!viewport) { setZoom(clamped); return; }
     const focusX = viewport.scrollLeft + viewport.clientWidth / 2;
     const canvasX = focusX / Math.max(zoom, 0.0001);
     setZoom(clamped);
-
     requestAnimationFrame(() => {
       const v = containerRef.current;
       if (v) v.scrollLeft = Math.max(canvasX * clamped - v.clientWidth / 2, 0);
@@ -239,13 +301,10 @@ export function PortraitBanner9000({ characterImage: _characterImage, characterN
     const out = document.createElement('canvas');
     out.width = CANVAS_W * SUPERSAMPLE;
     out.height = CANVAS_H * SUPERSAMPLE;
-
     const ctx = out.getContext('2d', { colorSpace: 'srgb' });
     if (!ctx) return;
-
     ctx.scale(SUPERSAMPLE, SUPERSAMPLE);
-    drawScene(ctx);
-
+    drawScene(ctx, true);
     out.toBlob((blob) => {
       if (!blob) return;
       const url = URL.createObjectURL(blob);
@@ -261,8 +320,12 @@ export function PortraitBanner9000({ characterImage: _characterImage, characterN
   const previewW = Math.max(Math.round(CANVAS_W * zoom), 1);
   const previewH = Math.max(Math.round(CANVAS_H * zoom), 1);
 
+  // Character preview for the controls panel (206x206 scaled down)
+  const CHAR_PREVIEW_SIZE = 206;
+
   return (
     <div className={cn('flex flex-col gap-4', className)}>
+      {/* Status + Export bar */}
       <div className="rounded-xl border border-border bg-card px-4 py-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
           {loading ? (
@@ -281,11 +344,12 @@ export function PortraitBanner9000({ characterImage: _characterImage, characterN
         </div>
       </div>
 
+      {/* Preview canvas */}
       <div className="rounded-xl border border-border bg-card overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-muted/30">
           <div>
             <h3 className="text-sm font-semibold text-foreground">Preview — Grupo 9000,0</h3>
-            <p className="text-[11px] text-muted-foreground">Sem padding interno · coordenadas exatas do PSD</p>
+            <p className="text-[11px] text-muted-foreground">Coordenadas exatas do PSD · {CANVAS_W}×{CANVAS_H}</p>
           </div>
           <div className="flex items-center gap-1">
             <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => applyZoom(zoom - 0.1)}>
@@ -334,6 +398,184 @@ export function PortraitBanner9000({ characterImage: _characterImage, characterN
               />
             </div>
           )}
+        </div>
+      </div>
+
+      {/* Controls: Character alignment + Name */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        {/* Character alignment container */}
+        <div className="rounded-xl border border-border bg-card overflow-hidden">
+          <div className="px-4 py-3 border-b border-border bg-muted/30">
+            <h3 className="text-sm font-semibold text-foreground">Personagem — Portrait 206×206</h3>
+            <p className="text-[11px] text-muted-foreground">Puxa automaticamente o PNG do compositor 9001</p>
+          </div>
+          <div className="p-4 space-y-4">
+            {/* Character preview */}
+            <div className="flex justify-center">
+              <div
+                className="relative rounded-lg border border-border overflow-hidden"
+                style={{
+                  width: CHAR_PREVIEW_SIZE,
+                  height: CHAR_PREVIEW_SIZE,
+                  background: 'repeating-conic-gradient(hsl(var(--muted)) 0% 25%, hsl(var(--background)) 0% 50%) 50% / 12px 12px',
+                }}
+              >
+                {characterImage ? (
+                  <canvas
+                    width={PORTRAIT_W}
+                    height={PORTRAIT_H}
+                    className="w-full h-full"
+                    style={{ imageRendering: 'pixelated' }}
+                    ref={(el) => {
+                      if (!el || !characterImage) return;
+                      const ctx = el.getContext('2d', { colorSpace: 'srgb' });
+                      if (!ctx) return;
+                      ctx.clearRect(0, 0, PORTRAIT_W, PORTRAIT_H);
+                      ctx.imageSmoothingEnabled = false;
+
+                      const imgW = characterImage.naturalWidth;
+                      const imgH = characterImage.naturalHeight;
+                      const baseScale = PORTRAIT_W / imgW;
+                      const finalScale = baseScale * charAlign.scale;
+                      const drawW = imgW * finalScale;
+                      const drawH = imgH * finalScale;
+                      const drawX = (PORTRAIT_W - drawW) / 2 + charAlign.offsetX;
+                      const drawY = charAlign.offsetY;
+
+                      ctx.beginPath();
+                      ctx.rect(0, 0, PORTRAIT_W, PORTRAIT_H);
+                      ctx.clip();
+                      ctx.drawImage(characterImage, drawX, drawY, drawW, drawH);
+                    }}
+                  />
+                ) : (
+                  <div className="flex items-center justify-center h-full text-xs text-muted-foreground">
+                    Sem personagem
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Alignment info */}
+            <div className="grid gap-2 grid-cols-3">
+              <div className="rounded-lg border border-border bg-muted/20 px-3 py-2">
+                <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Zoom</div>
+                <div className="text-sm font-medium text-foreground">{charAlign.scale.toFixed(2)}x</div>
+              </div>
+              <div className="rounded-lg border border-border bg-muted/20 px-3 py-2">
+                <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Offset X</div>
+                <div className="text-sm font-medium text-foreground">{Math.round(charAlign.offsetX)} px</div>
+              </div>
+              <div className="rounded-lg border border-border bg-muted/20 px-3 py-2">
+                <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Offset Y</div>
+                <div className="text-sm font-medium text-foreground">{Math.round(charAlign.offsetY)} px</div>
+              </div>
+            </div>
+
+            {/* Sliders */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <label className="text-sm font-medium text-foreground">Zoom</label>
+                <span className="text-xs text-muted-foreground">Aumenta ou diminui</span>
+              </div>
+              <Slider
+                min={0.5}
+                max={3}
+                step={0.01}
+                value={[charAlign.scale]}
+                onValueChange={([v]) => setCharAlign((prev) => ({ ...prev, scale: v ?? 1 }))}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <label className="text-sm font-medium text-foreground">Mover horizontalmente</label>
+                <span className="text-xs text-muted-foreground">Esquerda / direita</span>
+              </div>
+              <Slider
+                min={-150}
+                max={150}
+                step={1}
+                value={[charAlign.offsetX]}
+                onValueChange={([v]) => setCharAlign((prev) => ({ ...prev, offsetX: v ?? 0 }))}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <label className="text-sm font-medium text-foreground">Mover verticalmente</label>
+                <span className="text-xs text-muted-foreground">Cima / baixo</span>
+              </div>
+              <Slider
+                min={-200}
+                max={200}
+                step={1}
+                value={[charAlign.offsetY]}
+                onValueChange={([v]) => setCharAlign((prev) => ({ ...prev, offsetY: v ?? 0 }))}
+              />
+            </div>
+
+            {/* Buttons */}
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setCharAlign({ ...DEFAULT_CHAR_ALIGN })}
+              >
+                Centralizar
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCharAlign({ scale: 1, offsetX: 0, offsetY: 0 })}
+              >
+                Resetar posição
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        {/* Name container */}
+        <div className="rounded-xl border border-border bg-card overflow-hidden">
+          <div className="px-4 py-3 border-b border-border bg-muted/30">
+            <h3 className="text-sm font-semibold text-foreground">Nome do Personagem</h3>
+            <p className="text-[11px] text-muted-foreground">Esquerda normal · Direita invertido</p>
+          </div>
+          <div className="p-4 space-y-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-foreground">Nome</label>
+              <input
+                type="text"
+                value={nameText}
+                onChange={(e) => setNameText(e.target.value)}
+                placeholder={characterName || 'Digite o nome...'}
+                className="w-full rounded-lg border border-border bg-muted/20 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+              />
+            </div>
+
+            <div className="rounded-lg border border-border bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
+              O nome aparece dentro dos moldes azuis (523×143). No lado esquerdo fica normal, no lado direito o texto é invertido horizontalmente.
+            </div>
+
+            {/* Name preview */}
+            <div className="space-y-2">
+              <div className="text-xs text-muted-foreground font-medium">Preview dos nomes:</div>
+              <div className="flex gap-3">
+                <div className="flex-1 rounded-lg border border-border bg-muted/10 px-3 py-2 text-center">
+                  <div className="text-[10px] text-muted-foreground mb-1">Esquerdo (normal)</div>
+                  <div className="text-sm font-bold text-foreground truncate">
+                    {displayName || '—'}
+                  </div>
+                </div>
+                <div className="flex-1 rounded-lg border border-border bg-muted/10 px-3 py-2 text-center">
+                  <div className="text-[10px] text-muted-foreground mb-1">Direito (invertido)</div>
+                  <div className="text-sm font-bold text-foreground truncate" style={{ transform: 'scaleX(-1)' }}>
+                    {displayName || '—'}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
