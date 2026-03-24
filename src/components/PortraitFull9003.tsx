@@ -1,4 +1,4 @@
-import { useRef, useCallback, useState, useEffect } from 'react';
+import { useRef, useCallback, useState, useEffect, useMemo } from 'react';
 import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
@@ -10,14 +10,44 @@ interface Props {
   characterImage: HTMLImageElement | null;
 }
 
+/** Scan alpha to find bounding box of visible pixels (fractions 0-1) */
+function getContentBounds(img: HTMLImageElement) {
+  const w = Math.min(img.naturalWidth, 512);
+  const h = Math.round(w * (img.naturalHeight / img.naturalWidth));
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d')!;
+  ctx.drawImage(img, 0, 0, w, h);
+  const data = ctx.getImageData(0, 0, w, h).data;
+  let minY = h, maxY = 0, minX = w, maxX = 0;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (data[(y * w + x) * 4 + 3] > 10) {
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+      }
+    }
+  }
+  if (maxY < minY) return { top: 0, bottom: 1, left: 0, right: 1 };
+  return { top: minY / h, bottom: (maxY + 1) / h, left: minX / w, right: (maxX + 1) / w };
+}
+
 export function PortraitFull9003({ characterImage }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [localOffsetX, setLocalOffsetX] = useState(0);
   const [localOffsetY, setLocalOffsetY] = useState(0);
 
+  const bounds = useMemo(() => {
+    if (!characterImage) return null;
+    return getContentBounds(characterImage);
+  }, [characterImage]);
+
   const redraw = useCallback(() => {
     const el = canvasRef.current;
-    if (!el || !characterImage) return;
+    if (!el || !characterImage || !bounds) return;
     const ctx = el.getContext('2d', { colorSpace: 'srgb' });
     if (!ctx) return;
     ctx.clearRect(0, 0, W, H);
@@ -27,15 +57,21 @@ export function PortraitFull9003({ characterImage }: Props) {
     const imgW = characterImage.naturalWidth;
     const imgH = characterImage.naturalHeight;
 
-    // Fit character centered using content bounds
-    const scale = Math.min(W / imgW, H / imgH);
-    const drawW = imgW * scale;
-    const drawH = imgH * scale;
+    // Crop to content bounds
+    const srcX = Math.floor(bounds.left * imgW);
+    const srcY = Math.floor(bounds.top * imgH);
+    const srcW = Math.ceil((bounds.right - bounds.left) * imgW);
+    const srcH = Math.ceil((bounds.bottom - bounds.top) * imgH);
+
+    // Fit cropped content centered in canvas
+    const scale = Math.min(W / srcW, H / srcH);
+    const drawW = srcW * scale;
+    const drawH = srcH * scale;
     const drawX = (W - drawW) / 2 + localOffsetX;
     const drawY = (H - drawH) / 2 + localOffsetY;
 
-    ctx.drawImage(characterImage, drawX, drawY, drawW, drawH);
-  }, [characterImage, localOffsetX, localOffsetY]);
+    ctx.drawImage(characterImage, srcX, srcY, srcW, srcH, drawX, drawY, drawW, drawH);
+  }, [characterImage, bounds, localOffsetX, localOffsetY]);
 
   useEffect(() => {
     redraw();
