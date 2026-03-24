@@ -102,6 +102,12 @@ export function DifficultyPanel({ charData, originalFile, difficultyResult, onCl
             ...powerScore.breakdown,
             totalScore: powerScore.totalScore,
           },
+          aiAnalysis: {
+            aiCommandCount,
+            hasAIFile,
+            aiChangeStateCount,
+            aiTriggerComplexity,
+          },
           moveCount: charData.cmd?.commands.length || 0,
           comments: charData.def?.comments?.slice(0, 10),
         },
