@@ -430,7 +430,12 @@ export function StagingProvider({ children }: { children: ReactNode }) {
                 // Update knownAs from web search result
                 if (descData?.knownAs) {
                   setCharacters(prev => prev.map(c =>
-                    c.id === char.id ? { ...c, knownAs: descData.knownAs } : c
+                    c.id === char.id ? {
+                      ...c,
+                      knownAs: descData.knownAs,
+                      knownAsReason: descData.knownAsReason || '',
+                      knownAsTranslation: descData.knownAsTranslation || '',
+                    } : c
                   ));
                 }
                 addAILog(char.id, 'description-internet-found', {
