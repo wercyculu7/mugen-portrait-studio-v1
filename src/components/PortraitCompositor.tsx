@@ -1526,7 +1526,7 @@ export function PortraitCompositor({ manifest, className, initialGameId, onChara
       a.download = `portrait-${manifest.id}-export.png`;
       a.click();
       URL.revokeObjectURL(url);
-      setStatus(`PNG exportado em ${outW}×${outH}px (2× lossless)!`);
+      setStatus(`PNG exportado em ${manifest.canvasWidth}×${manifest.canvasHeight}px!`);
     }, 'image/png');
   }, [manifest.id, manifest.canvasWidth, manifest.canvasHeight, manifest.layers, images, texts, difficulty, moldeMaskImg, characterAlignments, overlayMoldImg, abilityIconImgs, sharedCharacterContentBounds]);
 
