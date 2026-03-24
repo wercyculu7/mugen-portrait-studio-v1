@@ -230,29 +230,26 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
 
     ctx.imageSmoothingEnabled = false;
 
-    // Left name — aligned to ret2-lat right edge (x:107) and ret1-topo bottom (y:252)
+    // Left name
     {
-      const drawX = NAME_1.x;
-      const drawY = NAME_1.y;
+      const drawX = NAME_1.x + nameOffsetL.x;
+      const drawY = NAME_1.y + nameOffsetL.y;
       ctx.save();
       ctx.drawImage(nameTrimmed, drawX, drawY, nw, nh);
       ctx.restore();
     }
 
-    // Right name — mirrored, aligned to ret2-lat2 left edge and ret1-topo
+    // Right name — mirrored
     {
-      // The right name should end at ret2-lat2 x position (x:2027 is NAME_2.x)
-      // Mirrored: we flip horizontally around the draw center
-      const drawX = NAME_2.x;
-      const drawY = NAME_2.y;
+      const drawX = NAME_2.x + nameOffsetR.x;
+      const drawY = NAME_2.y + nameOffsetR.y;
       ctx.save();
-      // Mirror: flip around the left edge of the name area
       ctx.translate(drawX + nw, drawY);
       ctx.scale(-1, 1);
       ctx.drawImage(nameTrimmed, 0, 0, nw, nh);
       ctx.restore();
     }
-  }, [nameTrimmed]);
+  }, [nameTrimmed, nameOffsetL, nameOffsetR]);
 
   // IDs of guide/decoration layers to skip on export
   const GUIDE_LAYER_IDS = new Set([
