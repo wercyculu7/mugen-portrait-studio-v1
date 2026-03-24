@@ -11,6 +11,8 @@ import { getManifest } from '@/lib/portraitManifest';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 
+const BUCKET = 'layer-pngs';
+
 export default function PortraitGeneratorPage() {
   const [searchParams] = useSearchParams();
   const gameId = searchParams.get('game') ?? undefined;
@@ -21,6 +23,12 @@ export default function PortraitGeneratorPage() {
   const [sharedTexts, setSharedTexts] = useState<Record<string, string>>({});
   const [bannerCharAlign, setBannerCharAlign] = useState({ scale: 2.40, offsetX: 0, offsetY: -75 });
 
+  // Bulk upload state
+  const bulkInputRef = useRef<HTMLInputElement>(null);
+  const [bulkUploading, setBulkUploading] = useState(false);
+  const [bulkProgress, setBulkProgress] = useState('');
+  const [bulkDone, setBulkDone] = useState(false);
+
   const handleCharChange = useCallback((img: HTMLImageElement | null) => {
     setSharedCharImg(img);
   }, []);
@@ -29,14 +37,88 @@ export default function PortraitGeneratorPage() {
     setSharedTexts(texts);
   }, []);
 
+  const handleBulkUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    setBulkUploading(true);
+    setBulkDone(false);
+    setBulkProgress(`0 / ${files.length}`);
+
+    const storagePath = manifest9001?.storagePath ?? 'group-9001';
+    let uploaded = 0;
+    const errors: string[] = [];
+
+    for (const file of Array.from(files)) {
+      const fileName = file.name.toLowerCase().endsWith('.png') ? file.name : `${file.name}.png`;
+      const path = `${storagePath}/${fileName}`;
+
+      try {
+        const { error: upErr } = await supabase.storage
+          .from(BUCKET)
+          .upload(path, file, { upsert: true, contentType: 'image/png' });
+        if (upErr) throw upErr;
+        uploaded++;
+      } catch (err: any) {
+        errors.push(`${file.name}: ${err.message}`);
+      }
+      setBulkProgress(`${uploaded} / ${files.length}`);
+    }
+
+    setBulkUploading(false);
+    setBulkDone(true);
+    setBulkProgress(
+      errors.length > 0
+        ? `${uploaded} enviados, ${errors.length} erros`
+        : `${uploaded} arquivos enviados com sucesso!`
+    );
+
+    if (bulkInputRef.current) bulkInputRef.current.value = '';
+
+    // Auto-reload page after 2s so compositor picks up the new PNGs
+    setTimeout(() => window.location.reload(), 2000);
+  }, [manifest9001]);
+
   return (
     <MugenLayout>
       <div className="p-8 max-w-6xl mx-auto">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-foreground">Gerador de Portraits</h1>
-          <p className="text-muted-foreground mt-1">
-            Compositor automático — associe o PNG do personagem, edite textos e exporte
-          </p>
+        <div className="mb-8 flex items-start justify-between">
+          <div>
+            <h1 className="text-3xl font-bold text-foreground">Gerador de Portraits</h1>
+            <p className="text-muted-foreground mt-1">
+              Compositor automático — associe o PNG do personagem, edite textos e exporte
+            </p>
+          </div>
+
+          {/* Bulk PNG upload */}
+          <div className="flex flex-col items-end gap-2">
+            <input
+              ref={bulkInputRef}
+              type="file"
+              accept=".png"
+              multiple
+              className="hidden"
+              onChange={handleBulkUpload}
+            />
+            <Button
+              variant="outline"
+              disabled={bulkUploading}
+              onClick={() => bulkInputRef.current?.click()}
+              className="gap-2"
+            >
+              {bulkUploading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : bulkDone ? (
+                <CheckCircle className="w-4 h-4 text-primary" />
+              ) : (
+                <FolderUp className="w-4 h-4" />
+              )}
+              Upload PNGs em lote (9001)
+            </Button>
+            {bulkProgress && (
+              <span className="text-xs text-muted-foreground">{bulkProgress}</span>
+            )}
+          </div>
         </div>
 
         {/* === Grupo 9001 — VS Screen === */}
