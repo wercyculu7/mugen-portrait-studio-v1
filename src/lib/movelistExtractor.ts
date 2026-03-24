@@ -418,19 +418,20 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
       }
       output += '\n- End of Commands -\n';
 
-    return {
-      movelistDat: output,
-      confidence: 50,
-      debug: {
-        txtFilesRead,
-        extractedMovesCount: 0,
-        extractedSections: [],
-        fallbackReason: txtDocs.length === 0
-          ? 'Nenhum arquivo .txt encontrado no ZIP.'
-          : 'Nenhuma seção de golpes reconhecida nos .txt.',
-        fallbackUsed: 'cmd',
-      },
-    };
+      return {
+        movelistDat: output,
+        confidence: 50,
+        debug: {
+          txtFilesRead,
+          extractedMovesCount: realMoves.length,
+          extractedSections: [],
+          fallbackReason: txtDocs.length === 0
+            ? 'Nenhum arquivo .txt encontrado no ZIP.'
+            : 'Nenhuma seção de golpes reconhecida nos .txt.',
+          fallbackUsed: 'cmd',
+        },
+      };
+    }
   }
 
   return {
