@@ -27,6 +27,7 @@ export interface StagingCharacter {
   originalDefName: string;
   originalDisplayName: string;
   originalZipFile: File;
+  targetParentFolder: string; // pasta escolhida pelo usuário no staging
 
   // Parsed data
   life: number;

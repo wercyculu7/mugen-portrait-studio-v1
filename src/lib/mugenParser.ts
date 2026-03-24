@@ -180,8 +180,9 @@ function isDocumentationFile(path: string): boolean {
   const fileName = lowerPath.split('/').pop() || lowerPath;
   const ext = fileName.split('.').pop() || '';
 
-  // Include DEF files as documentation too — they contain comments with aliases, author info, etc.
-  const docExtensions = new Set(['txt', 'md', 'nfo', 'diz', 'htm', 'html', 'url', 'log', 'ini', 'cfg', 'def', 'doc', 'rtf', 'lst', 'me']);
+  // Prioridade real do projeto: TXT/README/NFO/HTML/DEF/CNS primeiro.
+  // CMD continua fora daqui para ser usado apenas como fallback técnico.
+  const docExtensions = new Set(['txt', 'md', 'nfo', 'diz', 'htm', 'html', 'url', 'log', 'ini', 'cfg', 'def', 'cns', 'doc', 'rtf', 'lst', 'me']);
   const docKeywords = ['readme', 'about', 'info', 'history', 'changelog', 'move', 'movelist', 'author', 'install', 'update', 'bio', 'story', 'release', 'version', 'notes', 'thanks', 'credit', 'leiame', 'leia-me', 'leiam'];
 
   return docExtensions.has(ext) || docKeywords.some((keyword) => fileName.includes(keyword));
@@ -399,14 +400,15 @@ export async function processCharacterZip(file: File): Promise<MugenCharacterDat
       fileList.push({ name: path, type: 'other', size });
     }
 
-    // Read ALL text-like files as documentation (including .def, .cns, .cmd, .txt, .nfo, etc.)
+    // Read text documentation with priority for TXT/README/NFO/HTML/DEF/CNS.
+    // CMD is intentionally excluded here and used only as technical fallback later.
     if (isDocumentationFile(path) && size <= 500_000) {
       try {
         const content = normalizeDocumentationText(await zipEntry.async('string'));
         if (content && content.length > 10) {
           documentationFiles.push({
             name: path,
-            content: content.slice(0, 30000),
+            content: content.slice(0, 120000),
           });
         }
       } catch (error) {
