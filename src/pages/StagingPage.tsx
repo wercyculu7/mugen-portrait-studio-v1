@@ -485,10 +485,22 @@ function CharacterEditPanel({ char }: { char: StagingCharacter }) {
               </div>
             </div>
 
+            {/* Final Name (editable) */}
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Name (pasta/def)</label>
+              <Input value={char.finalName} onChange={e => ctx.updateCharacter(char.id, { finalName: e.target.value })} className="h-8 text-xs font-mono mt-1" />
+            </div>
+
             {/* Display name */}
             <div>
               <label className="text-xs font-medium text-muted-foreground">Display Name</label>
               <Input value={char.displayName} onChange={e => ctx.updateCharacter(char.id, { displayName: e.target.value })} className="h-8 text-xs mt-1" />
+            </div>
+
+            {/* Known As */}
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Conhecido como</label>
+              <Input value={char.knownAs} onChange={e => ctx.updateCharacter(char.id, { knownAs: e.target.value })} className="h-8 text-xs mt-1" placeholder="Ex: Crivon Hero, O Filho de Krypton" />
             </div>
 
             {/* Stats */}
