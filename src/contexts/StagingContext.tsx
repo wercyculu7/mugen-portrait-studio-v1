@@ -282,40 +282,36 @@ export function StagingProvider({ children }: { children: ReactNode }) {
 
     for (const char of newChars) {
       try {
+        // LOCAL deterministic rename — no Edge Function
         setAIResult(char.id, 'isRenaming', true);
-        const moveNames = char.parsedData.cmd?.commands.map(c => c.name) || [];
-        const { data: renameData, error: renameError } = await supabase.functions.invoke('rename-character', {
-          body: {
-            name: char.parsedData.def?.name,
-            displayname: char.parsedData.def?.displayname,
-            author: char.parsedData.def?.author,
-            folderName: char.originalFolderName,
-            comments: char.parsedData.def?.comments,
-            moveNames,
-            documentationFiles: char.parsedData.documentationFiles,
-          },
-        });
-        addAILog(char.id, 'rename-auto', { name: char.parsedData.def?.name, folderName: char.originalFolderName }, renameData);
-        if (!renameError && renameData && !renameData.error) {
-          const normalizedRename = normalizeRenameResult(renameData as RenameResult, {
-            name: char.parsedData.def?.name,
-            displayname: char.parsedData.def?.displayname,
-            folderName: char.originalFolderName,
-            comments: char.parsedData.def?.comments,
-            moveNames,
-            documentationFiles: char.parsedData.documentationFiles,
-          });
+        const identity = extractCharacterIdentity(char.parsedData);
 
-          setAIResult(char.id, 'rename', normalizedRename);
-          setCharacters(prev => prev.map(c =>
-            c.id === char.id ? {
-              ...c,
-              displayName: normalizedRename.displayName,
-              finalName: normalizedRename.folderName,
-              knownAs: normalizedRename.knownAs || c.knownAs,
-            } : c
-          ));
-        }
+        const renameResult: RenameResult = {
+          displayName: identity.displayName,
+          knownAs: identity.knownAs,
+          slug: identity.slug,
+          folderName: identity.folderName,
+          franchise: identity.franchise,
+          confidence: identity.confidence,
+          reasoning: identity.reasoning,
+        };
+
+        addAILog(char.id, 'rename-auto-local', {
+          name: char.parsedData.def?.name,
+          displayname: char.parsedData.def?.displayname,
+          folderName: char.originalFolderName,
+          method: 'LOCAL deterministic (no LLM)',
+        }, renameResult);
+
+        setAIResult(char.id, 'rename', renameResult);
+        setCharacters(prev => prev.map(c =>
+          c.id === char.id ? {
+            ...c,
+            displayName: renameResult.displayName,
+            finalName: renameResult.folderName,
+            knownAs: renameResult.knownAs || c.knownAs,
+          } : c
+        ));
         setAIResult(char.id, 'isRenaming', false);
 
         setAIResult(char.id, 'isClassifying', true);
