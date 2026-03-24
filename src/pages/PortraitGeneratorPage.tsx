@@ -3,6 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import { MugenLayout } from '@/components/MugenLayout';
 import { PortraitCompositor } from '@/components/PortraitCompositor';
 import { PortraitBanner9000 } from '@/components/PortraitBanner9000';
+import { PortraitSmall9002 } from '@/components/PortraitSmall9002';
+import { PortraitFull9003 } from '@/components/PortraitFull9003';
 import { SffProcessor } from '@/components/SffProcessor';
 import { getManifest } from '@/lib/portraitManifest';
 
@@ -12,9 +14,9 @@ export default function PortraitGeneratorPage() {
 
   const manifest9001 = getManifest('9001');
 
-  // Shared state synced from the 9001 compositor
   const [sharedCharImg, setSharedCharImg] = useState<HTMLImageElement | null>(null);
   const [sharedTexts, setSharedTexts] = useState<Record<string, string>>({});
+  const [bannerCharAlign, setBannerCharAlign] = useState({ scale: 2.40, offsetX: 0, offsetY: -75 });
 
   const handleCharChange = useCallback((img: HTMLImageElement | null) => {
     setSharedCharImg(img);
@@ -59,7 +61,26 @@ export default function PortraitGeneratorPage() {
           <PortraitBanner9000
             characterImage={sharedCharImg}
             characterName={sharedTexts['shared-name'] || ''}
+            onCharAlignChange={setBannerCharAlign}
           />
+        </div>
+
+        {/* === 9002 + 9003 lado a lado === */}
+        <div className="mb-10 grid grid-cols-2 gap-8">
+          <div>
+            <h2 className="text-xl font-semibold text-foreground mb-4">
+              Portrait 9000,2 — Ícone
+              <span className="text-sm font-normal text-muted-foreground ml-2">206×206</span>
+            </h2>
+            <PortraitSmall9002 characterImage={sharedCharImg} charAlign={bannerCharAlign} />
+          </div>
+          <div>
+            <h2 className="text-xl font-semibold text-foreground mb-4">
+              Portrait 9000,3 — Full
+              <span className="text-sm font-normal text-muted-foreground ml-2">768×1366</span>
+            </h2>
+            <PortraitFull9003 characterImage={sharedCharImg} />
+          </div>
         </div>
 
         {/* SFF Injector */}

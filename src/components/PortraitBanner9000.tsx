@@ -104,9 +104,10 @@ interface Props {
   characterImage: HTMLImageElement | null;
   characterName: string;
   className?: string;
+  onCharAlignChange?: (align: { scale: number; offsetX: number; offsetY: number }) => void;
 }
 
-export function PortraitBanner9000({ characterImage, characterName, className }: Props) {
+export function PortraitBanner9000({ characterImage, characterName, className, onCharAlignChange }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const panRef = useRef<{ pid: number; sx: number; sy: number; sl: number; st: number } | null>(null);
@@ -121,6 +122,11 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
 
   const [charAlign, setCharAlign] = useState({ ...DEFAULT_CHAR_ALIGN });
   const [showMoldeRosa, setShowMoldeRosa] = useState(true);
+
+  // Notify parent of charAlign changes
+  useEffect(() => {
+    onCharAlignChange?.(charAlign);
+  }, [charAlign, onCharAlignChange]);
 
   // Name offset per side
   const [nameOffsetL, setNameOffsetL] = useState({ x: 0, y: 0 });
