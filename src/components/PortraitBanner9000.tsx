@@ -5,6 +5,8 @@ import { cn } from '@/lib/utils';
 
 // Direct imports — all assets from the PSD
 import moldeDoNomePng from '@/assets/9000/molde_do_nome.png';
+import moldePreto from '@/assets/9000/molde_preto.png';
+import moldeRosa from '@/assets/9000/molde_rosa.png';
 import ret1TopoPng from '@/assets/9000/retangulo_1_topo.png';
 import ret2LateralPng from '@/assets/9000/retangulo_2_lateral.png';
 import ret2Lateral2Png from '@/assets/9000/retangulo_2_lateral_2.png';
