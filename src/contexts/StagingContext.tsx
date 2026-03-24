@@ -550,7 +550,9 @@ export function StagingProvider({ children }: { children: ReactNode }) {
             attack: char.attack,
             defence: char.defence,
           };
-          const powerScore = calculatePowerScore(allHitDefs, stats);
+          const powerScore = calculatePowerScore(allHitDefs, stats, {
+            aiCommandCount, hasAIFile, aiChangeStateCount, aiTriggerComplexity,
+          });
 
           const { data: diffData, error: diffError } = await supabase.functions.invoke('classify-difficulty', {
             body: {
