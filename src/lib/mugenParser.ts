@@ -74,11 +74,17 @@ export interface CmdData {
   allFields: Record<string, string>;
 }
 
+export interface CharacterDocumentationFile {
+  name: string;
+  content: string;
+}
+
 export interface MugenCharacterData {
   def: DefData | null;
   cns: CnsData | null;
   cmd: CmdData | null;
   files: { name: string; type: 'def' | 'cns' | 'cmd' | 'other'; size: number }[];
+  documentationFiles: CharacterDocumentationFile[];
   folderName: string;
 }
 
@@ -167,6 +173,27 @@ function translateCommand(cmd: string): string {
   });
 
   return translated.join(' ');
+}
+
+function isDocumentationFile(path: string): boolean {
+  const lowerPath = path.toLowerCase();
+  const fileName = lowerPath.split('/').pop() || lowerPath;
+  const ext = fileName.split('.').pop() || '';
+
+  const docExtensions = new Set(['txt', 'md', 'nfo', 'diz', 'htm', 'html', 'url']);
+  const docKeywords = ['readme', 'about', 'info', 'history', 'changelog', 'move', 'movelist', 'author', 'install', 'update'];
+
+  return docExtensions.has(ext) || docKeywords.some((keyword) => fileName.includes(keyword));
+}
+
+function normalizeDocumentationText(text: string): string {
+  return text
+    .replace(/\r/g, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
 }
 
 // ==================== PARSERS ====================
@@ -327,6 +354,7 @@ export async function processCharacterZip(file: File): Promise<MugenCharacterDat
 
   const entries = Object.keys(zip.files);
   const fileList: MugenCharacterData['files'] = [];
+  const documentationFiles: MugenCharacterData['documentationFiles'] = [];
 
   // Detect folder structure
   let rootPrefix = '';
@@ -350,7 +378,6 @@ export async function processCharacterZip(file: File): Promise<MugenCharacterDat
 
     if (ext === 'def') {
       fileList.push({ name: path, type: 'def', size });
-      // Parse main .def (usually same name as folder or first found)
       if (!defData) {
         const content = await zipEntry.async('string');
         defData = parseDef(content);
@@ -369,6 +396,20 @@ export async function processCharacterZip(file: File): Promise<MugenCharacterDat
       }
     } else {
       fileList.push({ name: path, type: 'other', size });
+
+      if (isDocumentationFile(path) && size <= 250_000) {
+        try {
+          const content = normalizeDocumentationText(await zipEntry.async('string'));
+          if (content) {
+            documentationFiles.push({
+              name: path,
+              content: content.slice(0, 12000),
+            });
+          }
+        } catch (error) {
+          console.warn(`Não foi possível ler documento ${path}:`, error);
+        }
+      }
     }
   }
 
@@ -377,6 +418,7 @@ export async function processCharacterZip(file: File): Promise<MugenCharacterDat
     cns: cnsData,
     cmd: cmdData,
     files: fileList,
+    documentationFiles,
     folderName,
   };
 }

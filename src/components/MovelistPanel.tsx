@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { Loader2, ScrollText, Download, Eye, EyeOff, Globe, FileText } from 'lucide-react';
+import { Loader2, ScrollText, Download, Globe, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -14,17 +14,40 @@ interface MoveEntry {
   input: string;
 }
 
+interface SiteData {
+  icon?: string;
+  title?: string;
+  author?: string;
+  releaseDate?: string;
+  version?: string;
+  platforms?: string[];
+  officialSite?: string;
+  installFolder?: string;
+  selectDefEntry?: string;
+  stageExample?: string;
+  about?: string;
+  controls?: MoveEntry[];
+  basicAttacks?: MoveEntry[];
+  specialAttacks?: MoveEntry[];
+  superMoves?: MoveEntry[];
+  extraTechniques?: MoveEntry[];
+  hyperMovesLevel1?: MoveEntry[];
+  hyperMovesLevel2?: MoveEntry[];
+  hyperMovesLevel3?: MoveEntry[];
+  exMotionsAndCounters?: string[];
+  extras?: string[] | MoveEntry[];
+  palettes?: string[];
+  updates?: string[];
+  trivia?: string[];
+  thanksMessage?: string;
+  footer?: string;
+  description?: string;
+  html?: string;
+}
+
 export interface MovelistResult {
   movelistDat: string;
-  siteData: {
-    description: string;
-    controls: MoveEntry[];
-    basicAttacks: MoveEntry[];
-    specialAttacks: MoveEntry[];
-    superMoves: MoveEntry[];
-    extraTechniques: MoveEntry[];
-    extras: MoveEntry[];
-  };
+  siteData: SiteData;
   confidence: number;
 }
 
@@ -34,6 +57,43 @@ interface MovelistPanelProps {
   onGenerated: (result: MovelistResult) => void;
 }
 
+function renderMoveSection(title: string, moves?: MoveEntry[]) {
+  if (!moves || moves.length === 0) return null;
+
+  return (
+    <div className="space-y-2">
+      <h4 className="text-sm font-semibold text-foreground">{title}</h4>
+      <div className="space-y-1">
+        {moves.map((move, index) => (
+          <div key={`${title}-${index}`} className="flex items-center justify-between gap-3 rounded-md border border-border bg-card px-3 py-2 text-sm">
+            <span className="text-foreground">{move.name}</span>
+            <Badge variant="secondary" className="font-mono text-xs">
+              {move.input}
+            </Badge>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function renderStringSection(title: string, items?: string[]) {
+  if (!items || items.length === 0) return null;
+
+  return (
+    <div className="space-y-2">
+      <h4 className="text-sm font-semibold text-foreground">{title}</h4>
+      <ul className="space-y-1 text-sm text-foreground">
+        {items.map((item, index) => (
+          <li key={`${title}-${index}`} className="rounded-md border border-border bg-card px-3 py-2">
+            {item}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function MovelistPanel({ charData, movelistResult, onGenerated }: MovelistPanelProps) {
   const [isGenerating, setIsGenerating] = useState(false);
   const [previewTab, setPreviewTab] = useState<string>('ingame');
@@ -41,6 +101,7 @@ export function MovelistPanel({ charData, movelistResult, onGenerated }: Movelis
   const handleGenerate = useCallback(async () => {
     if (!charData?.cmd) return;
     setIsGenerating(true);
+
     try {
       const { data, error } = await supabase.functions.invoke('generate-movelist', {
         body: {
@@ -50,6 +111,9 @@ export function MovelistPanel({ charData, movelistResult, onGenerated }: Movelis
           folderName: charData.folderName,
           comments: charData.def?.comments,
           commands: charData.cmd.commands,
+          versiondate: charData.def?.versiondate,
+          documentationFiles: charData.documentationFiles,
+          defFields: charData.def?.allFields,
         },
       });
 
@@ -57,7 +121,7 @@ export function MovelistPanel({ charData, movelistResult, onGenerated }: Movelis
       if (data?.error) throw new Error(data.error);
 
       onGenerated(data as MovelistResult);
-      toast.success('Movelist gerada com sucesso!');
+      toast.success('Movelist e ficha do site gerados com sucesso!');
     } catch (err: any) {
       console.error(err);
       toast.error(err.message || 'Erro ao gerar movelist');
@@ -78,28 +142,25 @@ export function MovelistPanel({ charData, movelistResult, onGenerated }: Movelis
     toast.success('movelist.dat baixado!');
   }, [movelistResult]);
 
-  const sectionConfig = [
-    { key: 'controls', emoji: '🎮', label: 'Controles' },
-    { key: 'basicAttacks', emoji: '⚔️', label: 'Golpes Básicos' },
-    { key: 'specialAttacks', emoji: '💥', label: 'Golpes Especiais' },
-    { key: 'superMoves', emoji: '⚡', label: 'Super Moves' },
-    { key: 'extraTechniques', emoji: '🔥', label: 'Técnicas Extras' },
-    { key: 'extras', emoji: '⚙️', label: 'Extras' },
-  ] as const;
+  const siteData = movelistResult?.siteData;
+  const richHtml = siteData?.html?.trim();
+  const normalizedExtras = Array.isArray(siteData?.extras)
+    ? siteData.extras.map((item) => (typeof item === 'string' ? item : `${item.name}${item.input ? ` — ${item.input}` : ''}`))
+    : [];
 
   return (
-    <Card className="p-5 space-y-4 border-primary/20 bg-muted/30">
+    <Card className="space-y-4 border-primary/20 bg-muted/30 p-5">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <ScrollText className="w-5 h-5 text-primary" />
-          <h3 className="font-semibold text-foreground">Movelist / Comandos (IA)</h3>
+          <ScrollText className="h-5 w-5 text-primary" />
+          <h3 className="font-semibold text-foreground">Movelist + ficha do site (IA)</h3>
         </div>
         {!movelistResult && (
           <Button onClick={handleGenerate} disabled={isGenerating || !charData?.cmd} size="sm">
             {isGenerating ? (
-              <><Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> Gerando...</>
+              <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> Gerando...</>
             ) : (
-              <><ScrollText className="w-4 h-4 mr-1.5" /> Gerar Movelist</>
+              <><ScrollText className="mr-1.5 h-4 w-4" /> Gerar agora</>
             )}
           </Button>
         )}
@@ -107,7 +168,7 @@ export function MovelistPanel({ charData, movelistResult, onGenerated }: Movelis
 
       {!movelistResult && !isGenerating && (
         <p className="text-sm text-muted-foreground">
-          A IA vai categorizar os golpes e gerar o <code className="text-xs bg-secondary px-1 py-0.5 rounded">movelist.dat</code> (inglês, in-game) + dados pro site (português).
+          Gera dois conteúdos separados: <code className="rounded bg-secondary px-1 py-0.5 text-xs">movelist.dat</code> do jogo + descrição HTML completa do site em PT-BR.
         </p>
       )}
 
@@ -116,27 +177,27 @@ export function MovelistPanel({ charData, movelistResult, onGenerated }: Movelis
           <div className="flex items-center gap-2">
             <Badge variant="default">{movelistResult.confidence}% confiança</Badge>
             <Button onClick={handleDownloadDat} size="sm" variant="outline">
-              <Download className="w-4 h-4 mr-1.5" /> movelist.dat
+              <Download className="mr-1.5 h-4 w-4" /> movelist.dat
             </Button>
             <Button onClick={handleGenerate} size="sm" variant="ghost" disabled={isGenerating}>
-              {isGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Refazer'}
+              {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Refazer'}
             </Button>
           </div>
 
           <Tabs value={previewTab} onValueChange={setPreviewTab}>
             <TabsList>
               <TabsTrigger value="ingame" className="gap-1.5">
-                <FileText className="w-3.5 h-3.5" /> In-Game (EN)
+                <FileText className="h-3.5 w-3.5" /> In-Game (EN)
               </TabsTrigger>
               <TabsTrigger value="site" className="gap-1.5">
-                <Globe className="w-3.5 h-3.5" /> Site (PT-BR)
+                <Globe className="h-3.5 w-3.5" /> Site (PT-BR)
               </TabsTrigger>
             </TabsList>
 
             <TabsContent value="ingame">
-              <Card className="p-0 overflow-hidden bg-black/90 border-border/50">
+              <Card className="overflow-hidden border-border bg-card p-0">
                 <ScrollArea className="max-h-[500px]">
-                  <pre className="p-4 text-xs font-mono text-green-400 whitespace-pre-wrap leading-relaxed">
+                  <pre className="whitespace-pre-wrap p-4 font-mono text-xs leading-relaxed text-foreground">
                     {movelistResult.movelistDat}
                   </pre>
                 </ScrollArea>
@@ -144,32 +205,39 @@ export function MovelistPanel({ charData, movelistResult, onGenerated }: Movelis
             </TabsContent>
 
             <TabsContent value="site">
-              <Card className="p-5 space-y-5">
-                <p className="text-sm text-muted-foreground italic">
-                  {movelistResult.siteData.description}
-                </p>
-
-                {sectionConfig.map(({ key, emoji, label }) => {
-                  const moves = movelistResult.siteData[key];
-                  if (!moves || moves.length === 0) return null;
-                  return (
-                    <div key={key} className="space-y-2">
-                      <h4 className="text-sm font-semibold text-foreground">
-                        {emoji} {label}
-                      </h4>
+              <Card className="space-y-5 p-5">
+                {richHtml ? (
+                  <ScrollArea className="max-h-[560px]">
+                    <div
+                      className="pr-4 text-sm leading-7 text-foreground [&_a]:text-primary [&_a]:underline [&_strong]:font-semibold"
+                      dangerouslySetInnerHTML={{ __html: richHtml }}
+                    />
+                  </ScrollArea>
+                ) : (
+                  <div className="space-y-5">
+                    {siteData?.title && (
                       <div className="space-y-1">
-                        {moves.map((m, i) => (
-                          <div key={i} className="flex justify-between items-center py-1 px-2 rounded text-sm hover:bg-muted/50">
-                            <span className="text-foreground">{m.name}</span>
-                            <Badge variant="secondary" className="font-mono text-xs">
-                              {m.input}
-                            </Badge>
-                          </div>
-                        ))}
+                        <h4 className="text-base font-semibold text-foreground">
+                          {siteData.icon ? `${siteData.icon} ` : ''}
+                          {siteData.title}
+                        </h4>
+                        {siteData.description && <p className="text-sm text-muted-foreground italic">{siteData.description}</p>}
+                        {siteData.about && <p className="text-sm text-foreground">{siteData.about}</p>}
                       </div>
-                    </div>
-                  );
-                })}
+                    )}
+
+                    {renderMoveSection('🕹️ Controles', siteData?.controls)}
+                    {renderMoveSection('⚔️ Golpes Especiais', siteData?.specialAttacks || siteData?.basicAttacks)}
+                    {renderMoveSection('💥 Hypers (Nível 1)', siteData?.hyperMovesLevel1)}
+                    {renderMoveSection('⚡ Hypers (Nível 2)', siteData?.hyperMovesLevel2)}
+                    {renderMoveSection('🚀 Hypers (Nível 3)', siteData?.hyperMovesLevel3 || siteData?.superMoves)}
+                    {renderStringSection('🔁 EX Motions e Counters', siteData?.exMotionsAndCounters)}
+                    {renderStringSection('👟 Extras', normalizedExtras)}
+                    {renderStringSection('🎨 Paletas de Cores', siteData?.palettes)}
+                    {renderStringSection('✅ Atualizações e Melhorias', siteData?.updates)}
+                    {renderStringSection('🧪 Curiosidades Técnicas', siteData?.trivia)}
+                  </div>
+                )}
               </Card>
             </TabsContent>
           </Tabs>
