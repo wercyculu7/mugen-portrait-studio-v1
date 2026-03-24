@@ -510,7 +510,7 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
 
   // ===== SMART FILE FILTERING =====
   // Skip files that are MUGEN engine internals (states, common, cns, config, AI, cmd)
-  const SKIP_FILE_RE = /\b(st\d+|common\d*|cns|config|ai|cmd)\b/i;
+  const SKIP_FILE_RE = /\b(st\d+|common\d*|cns|ai|cmd)\b/i;
   const isSkippableFile = (name: string) => {
     const fn = (name.split('/').pop() || '').toLowerCase();
     // Never skip files with "command", "move", "readme", "golpe", "manual" in the name
