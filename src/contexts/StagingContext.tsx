@@ -333,6 +333,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
             documentationFiles: char.parsedData.documentationFiles,
           },
         });
+        addAILog(char.id, 'classify-auto', { folderName: char.originalFolderName }, classifyData);
         if (!classifyError && classifyData && !classifyData.error) {
           const normalizedClassify = normalizeClassifyResult(classifyData as ClassifyResult, {
             name: char.parsedData.def?.name,
