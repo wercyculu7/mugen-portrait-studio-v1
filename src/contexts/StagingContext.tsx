@@ -113,17 +113,41 @@ function parseFolderToName(folderName: string): CharacterName {
 }
 
 function buildCharacterFolderName(parentFolderName: string, displayName: string, fallbackFolderName: string): string {
-  const parent = parentFolderName.trim();
-  // Convert display name to slug: remove spaces, lowercase, no special chars
-  const slug = (displayName || fallbackFolderName)
+  const parent = parentFolderName.trim().toLowerCase();
+  // Convert display name to slug: remove spaces, keep case for readability
+  const rawSlug = (displayName || fallbackFolderName)
     .trim()
     .replace(/\s+/g, '')      // "Shadow Blade" → "ShadowBlade"
     .replace(/[\\/.:]+/g, '')  // remove path chars
     .trim();
 
-  if (!parent) return slug || fallbackFolderName;
-  if (!slug) return parent;
-  return `${parent}-${slug}`;
+  if (!parent) return rawSlug || fallbackFolderName;
+  if (!rawSlug) return parent;
+
+  // ANTI-DUPLICATION: check if the slug already starts with the parent prefix
+  const slugLower = rawSlug.toLowerCase();
+  if (slugLower.startsWith(parent + '-') || slugLower.startsWith(parent)) {
+    // The slug already contains the parent, strip it
+    const stripped = rawSlug.slice(parent.length).replace(/^[-_]/, '');
+    if (stripped) return `${parent}-${stripped}`;
+    return parent;
+  }
+
+  // Also check common variations (originais vs originals, etc.)
+  const PARENT_VARIATIONS: Record<string, string[]> = {
+    'originais': ['originals', 'original'],
+    'originals': ['originais', 'original'],
+  };
+  const variations = PARENT_VARIATIONS[parent] || [];
+  for (const variant of variations) {
+    if (slugLower.startsWith(variant + '-') || slugLower.startsWith(variant)) {
+      const stripped = rawSlug.slice(variant.length).replace(/^[-_]/, '');
+      if (stripped) return `${parent}-${stripped}`;
+      return parent;
+    }
+  }
+
+  return `${parent}-${rawSlug}`;
 }
 
 export function StagingProvider({ children }: { children: ReactNode }) {
