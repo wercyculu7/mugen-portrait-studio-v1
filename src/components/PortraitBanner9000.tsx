@@ -3,7 +3,6 @@ import { Download, Loader2, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-// Direct imports — all assets from the PSD
 import moldeDoNomePng from '@/assets/9000/molde_do_nome.png';
 import moldePreto from '@/assets/9000/molde_preto.png';
 import moldeRosa from '@/assets/9000/molde_rosa.png';
@@ -17,12 +16,6 @@ import portraitSlotPng from '@/assets/9000/portrait_slot.png';
 const CANVAS_W = 3840;
 const CANVAS_H = 476;
 
-/**
- * All layers positioned exactly per PSD extraction.
- * Layers with pos (0,0) and 0×0 from PSD extractor are placed at (0,0)
- * using their actual pixel dimensions.
- * renderOrder: lower = drawn first (behind).
- */
 interface LayerDef {
   id: string;
   src: string;
@@ -31,36 +24,22 @@ interface LayerDef {
   w: number;
   h: number;
   order: number;
+  hidden?: boolean;
   mirror?: boolean;
 }
 
-// PSD layer order (bottom to top):
-// 1. molde rosa   (0, 0)  3840×285  — por cima de tudo (guia de recorte)
-// 2. molde preto   (0, 0)  3840×210
-// 3. MOLDE DO NOME (107, 252) and (2027, 252)  523×143
-// 4. Guide rectangles
-
 const ALL_LAYERS: LayerDef[] = [
-  // Bottom: molde preto (drawn at 0,0, original size)
-  { id: 'molde-preto', src: moldePreto,       x: 0,    y: 0,   w: 3840, h: 210, order: 1 },
-
-  // Portrait slots (206×206 guide squares)
-  { id: 'portrait-1',  src: portraitSlotPng,   x: 0,    y: 0,   w: 206,  h: 206, order: 2 },
-  { id: 'portrait-2',  src: portraitSlotPng,   x: 1920, y: 0,   w: 206,  h: 206, order: 2 },
-
-  // Name molds
-  { id: 'nome-1',      src: moldeDoNomePng,   x: 107,  y: 252, w: 523,  h: 143, order: 3 },
-  { id: 'nome-2',      src: moldeDoNomePng,   x: 2027, y: 252, w: 523,  h: 143, order: 3 },
-
-  // Guide rectangles
-  { id: 'ret3-img',    src: ret3ImagemPng,    x: 0,    y: 0,   w: 7,    h: 206, order: 4 },
-  { id: 'ret3-img2',   src: ret3Imagem2Png,   x: 0,    y: 0,   w: 7,    h: 206, order: 4 },
-  { id: 'ret1-topo',   src: ret1TopoPng,      x: 0,    y: 0,   w: 1920, h: 2,   order: 5 },
-  { id: 'ret2-lat',    src: ret2LateralPng,   x: 0,    y: 0,   w: 6,    h: 229, order: 5 },
-  { id: 'ret2-lat2',   src: ret2Lateral2Png,  x: 0,    y: 0,   w: 6,    h: 229, order: 5 },
-
-  // Top: molde rosa (overlay guide — on top of everything)
-  { id: 'molde-rosa',  src: moldeRosa,        x: 0,    y: 0,   w: 3840, h: 285, order: 10 },
+  { id: 'molde-preto', src: moldePreto, x: 0, y: 0, w: 3840, h: 210, order: 1 },
+  { id: 'ret3-img', src: ret3ImagemPng, x: 0, y: 0, w: 7, h: 206, order: 2 },
+  { id: 'portrait-1', src: portraitSlotPng, x: 6, y: 0, w: 206, h: 206, order: 3 },
+  { id: 'ret3-img2', src: ret3Imagem2Png, x: 1919, y: 0, w: 7, h: 206, order: 4 },
+  { id: 'portrait-2', src: portraitSlotPng, x: 1926, y: 0, w: 206, h: 206, order: 5 },
+  { id: 'ret2-lat', src: ret2LateralPng, x: 101, y: 247, w: 6, h: 241, order: 6 },
+  { id: 'ret1-topo', src: ret1TopoPng, x: 106, y: 247, w: 3734, h: 5, order: 7 },
+  { id: 'ret2-lat2', src: ret2Lateral2Png, x: 2021, y: 247, w: 6, h: 241, order: 8 },
+  { id: 'nome-1', src: moldeDoNomePng, x: 107, y: 252, w: 523, h: 143, order: 9 },
+  { id: 'nome-2', src: moldeDoNomePng, x: 2027, y: 252, w: 523, h: 143, order: 10 },
+  { id: 'molde-rosa', src: moldeRosa, x: 0, y: 0, w: 3840, h: 285, order: 11, hidden: true },
 ];
 
 function loadImg(src: string): Promise<HTMLImageElement> {
@@ -78,7 +57,7 @@ interface Props {
   className?: string;
 }
 
-export function PortraitBanner9000({ characterImage, characterName, className }: Props) {
+export function PortraitBanner9000({ characterImage: _characterImage, characterName, className }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const panRef = useRef<{ pid: number; sx: number; sy: number; sl: number; st: number } | null>(null);
@@ -90,9 +69,9 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState('Carregando assets...');
 
-  // Load all assets
   useEffect(() => {
     let cancelled = false;
+
     async function load() {
       setLoading(true);
       try {
@@ -102,9 +81,10 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
             return { img, def };
           }),
         );
+
         if (!cancelled) {
           setLoadedLayers(results.sort((a, b) => a.def.order - b.def.order));
-          setStatus(`Pronto · ${CANVAS_W}×${CANVAS_H}px · ${results.length} camadas`);
+          setStatus(`Pronto · coordenadas PSD aplicadas · molde rosa oculto`);
         }
       } catch {
         if (!cancelled) setStatus('Erro ao carregar assets');
@@ -112,52 +92,47 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
         if (!cancelled) setLoading(false);
       }
     }
+
     void load();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  // Auto-fit zoom
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
+
     const update = () => {
-      const cw = Math.max(el.clientWidth - 32, 1);
-      const fit = Math.min(cw / CANVAS_W, 1);
+      const fit = Math.min(el.clientWidth / CANVAS_W, 1);
       setAutoFit(fit);
-      setZoom(prev => prev === 0.35 ? fit : prev);
+      setZoom((prev) => (prev === 0.35 ? fit : prev));
     };
+
     update();
     const ro = new ResizeObserver(update);
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
-  // Draw
-  const render = useCallback(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    canvas.width = CANVAS_W;
-    canvas.height = CANVAS_H;
-    const ctx = canvas.getContext('2d', { colorSpace: 'srgb' });
-    if (!ctx) return;
-
+  const drawScene = useCallback((ctx: CanvasRenderingContext2D) => {
     ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
-    ctx.imageSmoothingEnabled = false; // pixel-perfect, no smoothing
+    ctx.imageSmoothingEnabled = false;
 
-    // Draw all layers in order (no scaling — original pixel size at PSD positions)
     for (const { img, def } of loadedLayers) {
+      if (def.hidden) continue;
+
       ctx.save();
       if (def.mirror) {
         ctx.translate(def.x + def.w, def.y);
         ctx.scale(-1, 1);
-        ctx.drawImage(img, 0, 0);
+        ctx.drawImage(img, 0, 0, def.w, def.h);
       } else {
-        ctx.drawImage(img, def.x, def.y);
+        ctx.drawImage(img, def.x, def.y, def.w, def.h);
       }
       ctx.restore();
     }
 
-    // Draw name text on top of name molds
     if (characterName) {
       ctx.save();
       ctx.imageSmoothingEnabled = true;
@@ -170,7 +145,7 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
         { x: 2027, y: 252, w: 523, h: 143 },
       ];
 
-      for (let i = 0; i < nameSlots.length; i++) {
+      for (let i = 0; i < nameSlots.length; i += 1) {
         const pos = nameSlots[i];
         const cx = pos.x + pos.w / 2;
         const cy = pos.y + pos.h / 2;
@@ -189,20 +164,39 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
         ctx.fillText(characterName, cx, cy);
         ctx.restore();
       }
+
       ctx.restore();
     }
-
   }, [loadedLayers, characterName]);
 
-  useEffect(() => { render(); }, [render]);
+  const render = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    canvas.width = CANVAS_W;
+    canvas.height = CANVAS_H;
+    const ctx = canvas.getContext('2d', { colorSpace: 'srgb' });
+    if (!ctx) return;
+
+    drawScene(ctx);
+  }, [drawScene]);
+
+  useEffect(() => {
+    render();
+  }, [render]);
 
   const applyZoom = useCallback((next: number) => {
     const viewport = containerRef.current;
     const clamped = Math.max(0.05, Math.min(3, next));
-    if (!viewport) { setZoom(clamped); return; }
+    if (!viewport) {
+      setZoom(clamped);
+      return;
+    }
+
     const focusX = viewport.scrollLeft + viewport.clientWidth / 2;
     const canvasX = focusX / Math.max(zoom, 0.0001);
     setZoom(clamped);
+
     requestAnimationFrame(() => {
       const v = containerRef.current;
       if (v) v.scrollLeft = Math.max(canvasX * clamped - v.clientWidth / 2, 0);
@@ -245,24 +239,14 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
     const out = document.createElement('canvas');
     out.width = CANVAS_W * SUPERSAMPLE;
     out.height = CANVAS_H * SUPERSAMPLE;
+
     const ctx = out.getContext('2d', { colorSpace: 'srgb' });
     if (!ctx) return;
+
     ctx.scale(SUPERSAMPLE, SUPERSAMPLE);
-    ctx.imageSmoothingEnabled = false;
+    drawScene(ctx);
 
-    for (const { img, def } of loadedLayers) {
-      ctx.save();
-      if (def.mirror) {
-        ctx.translate(def.x + def.w, def.y);
-        ctx.scale(-1, 1);
-        ctx.drawImage(img, 0, 0);
-      } else {
-        ctx.drawImage(img, def.x, def.y);
-      }
-      ctx.restore();
-    }
-
-    out.toBlob(blob => {
+    out.toBlob((blob) => {
       if (!blob) return;
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -270,9 +254,9 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
       a.download = 'portrait-9000-export.png';
       a.click();
       URL.revokeObjectURL(url);
-      setStatus(`PNG exportado em ${out.width}×${out.height}px (2× lossless)!`);
+      setStatus(`PNG exportado em ${out.width}×${out.height}px`);
     }, 'image/png');
-  }, [loadedLayers]);
+  }, [drawScene]);
 
   const previewW = Math.max(Math.round(CANVAS_W * zoom), 1);
   const previewH = Math.max(Math.round(CANVAS_H * zoom), 1);
@@ -301,7 +285,7 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
         <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-muted/30">
           <div>
             <h3 className="text-sm font-semibold text-foreground">Preview — Grupo 9000,0</h3>
-            <p className="text-[11px] text-muted-foreground">Todas as camadas nas posições do PSD · Ctrl/⌘ + scroll para zoom</p>
+            <p className="text-[11px] text-muted-foreground">Sem padding interno · coordenadas exatas do PSD</p>
           </div>
           <div className="flex items-center gap-1">
             <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => applyZoom(zoom - 0.1)}>
@@ -327,34 +311,29 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
           className="overflow-auto touch-none"
           onWheel={handleWheel}
           style={{
-            background: `repeating-conic-gradient(#c8c8c8 0% 25%, #e8e8e8 0% 50%) 50% / 16px 16px`,
+            background: 'repeating-conic-gradient(#c8c8c8 0% 25%, #e8e8e8 0% 50%) 50% / 16px 16px',
             minHeight: 160,
-            height: Math.max(previewH + 32, 160),
+            height: Math.max(previewH, 160),
           }}
         >
-          <div className="min-h-full min-w-full p-4">
-            {loading ? (
-              <div className="flex min-h-[160px] flex-col items-center justify-center gap-3 text-muted-foreground">
-                <Loader2 className="w-8 h-8 animate-spin text-primary" />
-                <span className="text-sm">Carregando assets...</span>
-              </div>
-            ) : (
-              <div className="relative overflow-hidden" style={{ width: previewW, height: previewH }}>
-                <canvas
-                  ref={canvasRef}
-                  className={cn(
-                    'block origin-top-left select-none',
-                    isPanning ? 'cursor-grabbing' : 'cursor-grab',
-                  )}
-                  style={{ width: previewW, height: previewH, imageRendering: 'auto' }}
-                  onPointerDown={handlePointerDown}
-                  onPointerMove={handlePointerMove}
-                  onPointerUp={handlePointerEnd}
-                  onPointerCancel={handlePointerEnd}
-                />
-              </div>
-            )}
-          </div>
+          {loading ? (
+            <div className="flex min-h-[160px] flex-col items-center justify-center gap-3 text-muted-foreground">
+              <Loader2 className="w-8 h-8 animate-spin text-primary" />
+              <span className="text-sm">Carregando assets...</span>
+            </div>
+          ) : (
+            <div className="relative" style={{ width: previewW, height: previewH }}>
+              <canvas
+                ref={canvasRef}
+                className={cn('block origin-top-left select-none', isPanning ? 'cursor-grabbing' : 'cursor-grab')}
+                style={{ width: previewW, height: previewH, imageRendering: 'pixelated' }}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerEnd}
+                onPointerCancel={handlePointerEnd}
+              />
+            </div>
+          )}
         </div>
       </div>
     </div>
