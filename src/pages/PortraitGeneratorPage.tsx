@@ -60,6 +60,7 @@ export default function PortraitGeneratorPage() {
         if (upErr) throw upErr;
         uploaded++;
       } catch (err: any) {
+        console.error(`Upload falhou para ${file.name}:`, err);
         errors.push(`${file.name}: ${err.message}`);
       }
       setBulkProgress(`${uploaded} / ${files.length}`);
