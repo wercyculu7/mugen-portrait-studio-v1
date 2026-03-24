@@ -16,6 +16,8 @@ export interface MovelistResult {
     extractedSections: string[];
     fallbackReason: string;
     fallbackUsed: 'none' | 'cmd' | 'empty';
+    descriptionSource: 'local' | 'internet' | 'none';
+    descriptionDetails: string;
   };
 }
 
