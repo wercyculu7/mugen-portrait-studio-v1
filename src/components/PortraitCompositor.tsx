@@ -1114,6 +1114,7 @@ export function PortraitCompositor({ manifest, className, initialGameId, onChara
 
       try {
         const loaded: ImageMap = {};
+        const localMap = manifest.id === '9001' ? LOCAL_LAYER_ASSETS_9001 : null;
 
         if (bulkLocalFiles.length > 0) {
           await Promise.all(
@@ -1121,15 +1122,23 @@ export function PortraitCompositor({ manifest, className, initialGameId, onChara
               const layerId = file.name.replace(/\.png$/i, '');
               const layerExists = manifest.layers.some(l => l.id === layerId);
               if (!layerExists) return;
-
               try {
                 const img = await loadImageFromBlob(file);
-                if (!cancelled) {
-                  loaded[layerId] = img;
-                }
-              } catch {
-                // skip broken local file
-              }
+                if (!cancelled) loaded[layerId] = img;
+              } catch { /* skip */ }
+            }),
+          );
+        } else if (localMap) {
+          // Group 9001: load from bundled local assets (no Supabase storage needed)
+          const imageLayers = manifest.layers.filter(l => l.kind === 'image');
+          await Promise.all(
+            imageLayers.map(async (layer) => {
+              const url = localMap[layer.id];
+              if (!url) return;
+              try {
+                const img = await loadImageFromUrl(url);
+                if (!cancelled) loaded[layer.id] = img;
+              } catch { /* skip */ }
             }),
           );
         } else {
@@ -1149,16 +1158,11 @@ export function PortraitCompositor({ manifest, className, initialGameId, onChara
               const layerId = file.name.replace(/\.png$/i, '');
               const layerExists = manifest.layers.some(l => l.id === layerId);
               if (!layerExists) return;
-
               try {
                 const { data } = supabase.storage.from(BUCKET).getPublicUrl(`${manifest.storagePath}/${file.name}`);
                 const img = await loadImageFromUrl(data.publicUrl + '?t=' + Date.now());
-                if (!cancelled) {
-                  loaded[layerId] = img;
-                }
-              } catch {
-                // skip broken
-              }
+                if (!cancelled) loaded[layerId] = img;
+              } catch { /* skip */ }
             }),
           );
         }
