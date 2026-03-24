@@ -85,7 +85,7 @@ async function runWebResearch(apiKey: string, context: { displayname?: string; n
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model: "gpt-4o-mini",
+      model: "gpt-4.1",
       input: `Pesquise na web informações reais e úteis sobre este personagem MUGEN. Busque nome correto, autor, data de lançamento, versão, plataformas compatíveis, site oficial do autor/projeto e uma descrição factual do personagem.\n\nConsulta base: ${query}\n\nResponda em português brasileiro, separando os pontos importantes em linhas curtas.`,
       tools: [{ type: "web_search" }],
     }),
