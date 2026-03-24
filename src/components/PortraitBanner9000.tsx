@@ -31,8 +31,7 @@ const RET2_LAT = { x: 101, y: 247 };
 const RET2_LAT2 = { x: 2021, y: 247 };
 const RET1_TOPO_Y = 247;
 
-const DEFAULT_CHAR_ALIGN = { scale: 1.60, offsetX: 0, offsetY: -50 };
-const RESET_CHAR_ALIGN = { scale: 1, offsetX: 0, offsetY: 0 };
+const DEFAULT_CHAR_ALIGN = { scale: 2.40, offsetX: 0, offsetY: -75 };
 
 interface LayerDef {
   id: string;
