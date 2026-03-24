@@ -21,8 +21,65 @@ import { supabase } from '@/integrations/supabase/client';
 import { CharacterTypePanel, type ClassifyResult } from '@/components/CharacterTypePanel';
 import { MovelistPanel, type MovelistResult } from '@/components/MovelistPanel';
 import { DifficultyPanel, type DifficultyResult } from '@/components/DifficultyPanel';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
+import { Progress } from '@/components/ui/progress';
 
-// Power icons map
+function ClearButton({ onClear }: { onClear: () => void }) {
+  const [confirmed, setConfirmed] = useState(false);
+  const [countdown, setCountdown] = useState(3);
+
+  useEffect(() => {
+    if (!confirmed) return;
+    if (countdown <= 0) {
+      onClear();
+      setConfirmed(false);
+      setCountdown(3);
+      return;
+    }
+    const t = setTimeout(() => setCountdown(c => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [confirmed, countdown, onClear]);
+
+  if (confirmed) {
+    return (
+      <div className="flex items-center gap-2">
+        <Progress value={((3 - countdown) / 3) * 100} className="w-20 h-2" />
+        <span className="text-xs text-destructive font-medium">Limpando em {countdown}s...</span>
+        <Button size="sm" variant="outline" onClick={() => { setConfirmed(false); setCountdown(3); }}>
+          <X className="w-3 h-3 mr-1" /> Cancelar
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button variant="destructive" size="sm">
+          <Trash2 className="w-3.5 h-3.5 mr-1" /> Limpar
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Tem certeza que deseja limpar?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Todos os personagens e dados de IA serão apagados. Essa ação não pode ser desfeita.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancelar</AlertDialogCancel>
+          <AlertDialogAction onClick={() => setConfirmed(true)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+            Limpar tudo
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 const powerIcons: Record<string, any> = {
   'Fogo': Flame, 'Gelo': Snowflake, 'Vento': Wind, 'Água': Droplets,
   'Trevas': Moon, 'Luz': Sun, 'Veneno': Skull, 'Psíquico': Brain,
