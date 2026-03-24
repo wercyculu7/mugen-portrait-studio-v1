@@ -1,5 +1,6 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { FolderUp, CheckCircle, Loader2 } from 'lucide-react';
 import { MugenLayout } from '@/components/MugenLayout';
 import { PortraitCompositor } from '@/components/PortraitCompositor';
 import { PortraitBanner9000 } from '@/components/PortraitBanner9000';
@@ -7,6 +8,8 @@ import { PortraitSmall9002 } from '@/components/PortraitSmall9002';
 import { PortraitFull9003 } from '@/components/PortraitFull9003';
 import { SffProcessor } from '@/components/SffProcessor';
 import { getManifest } from '@/lib/portraitManifest';
+import { Button } from '@/components/ui/button';
+import { supabase } from '@/integrations/supabase/client';
 
 export default function PortraitGeneratorPage() {
   const [searchParams] = useSearchParams();
