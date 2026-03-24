@@ -14,6 +14,13 @@ export interface HitDefData {
   statedefId: number;     // which statedef this belongs to
 }
 
+export interface AIAggressiveness {
+  aiCommandCount: number;
+  hasAIFile: boolean;
+  aiChangeStateCount: number;
+  aiTriggerComplexity: number;
+}
+
 export interface PowerScore {
   totalScore: number;
   tier: 'normal' | 'semi-boss' | 'boss' | 'unfightable';
@@ -30,6 +37,7 @@ export interface PowerScore {
     lowCostSuperCount: number;
     hitdefCount: number;
     statsScore: number;
+    aiScore: number;
   };
 }
 
@@ -188,10 +196,23 @@ function finalizeHitDef(partial: Partial<HitDefData>, statedefId: number): HitDe
  * Calculate a "power score" from parsed HitDefs + character stats.
  * Higher score = more overpowered.
  */
-export function calculatePowerScore(hitdefs: HitDefData[], stats: StatsInput): PowerScore {
+export function calculatePowerScore(
+  hitdefs: HitDefData[],
+  stats: StatsInput,
+  aiData?: AIAggressiveness
+): PowerScore {
   const hitdefCount = hitdefs.length;
+  const ai = aiData || { aiCommandCount: 0, hasAIFile: false, aiChangeStateCount: 0, aiTriggerComplexity: 0 };
 
-  if (hitdefCount === 0) {
+  // AI aggressiveness score (0-30 points)
+  let aiScore = 0;
+  if (ai.hasAIFile) aiScore += 10;
+  aiScore += Math.min(ai.aiCommandCount / 5, 8);        // up to 8pts for AI commands
+  aiScore += Math.min(ai.aiChangeStateCount / 5, 6);     // up to 6pts for ChangeStates
+  aiScore += Math.min(ai.aiTriggerComplexity / 8, 6);    // up to 6pts for smart triggers
+  aiScore = Math.round(aiScore);
+
+  if (hitdefCount === 0 && aiScore === 0) {
     return {
       totalScore: 0,
       tier: 'normal',
@@ -201,25 +222,25 @@ export function calculatePowerScore(hitdefs: HitDefData[], stats: StatsInput): P
       breakdown: {
         avgDamage: 0, maxDamage: 0, unblockableCount: 0,
         knockdownRatio: 0, avgPausetime: 0, customStateCount: 0,
-        lowCostSuperCount: 0, hitdefCount: 0, statsScore: 0,
+        lowCostSuperCount: 0, hitdefCount: 0, statsScore: 0, aiScore: 0,
       },
     };
   }
 
   // Calculate metrics
   const damages = hitdefs.map(h => h.damage[0] || 0);
-  const avgDamage = damages.reduce((a, b) => a + b, 0) / hitdefCount;
-  const maxDamage = Math.max(...damages);
+  const avgDamage = hitdefCount > 0 ? damages.reduce((a, b) => a + b, 0) / hitdefCount : 0;
+  const maxDamage = hitdefCount > 0 ? Math.max(...damages) : 0;
 
   const unblockableCount = hitdefs.filter(h => !h.guardflag || h.guardflag === '').length;
   const knockdownCount = hitdefs.filter(h => h.fall).length;
-  const knockdownRatio = knockdownCount / hitdefCount;
+  const knockdownRatio = hitdefCount > 0 ? knockdownCount / hitdefCount : 0;
 
   const pausetimes = hitdefs.map(h => (h.pausetime[1] || 0));
-  const avgPausetime = pausetimes.reduce((a, b) => a + b, 0) / hitdefCount;
+  const avgPausetime = hitdefCount > 0 ? pausetimes.reduce((a, b) => a + b, 0) / hitdefCount : 0;
 
   const customStateCount = hitdefs.filter(h => h.p2stateno !== null).length;
-  const lowCostSuperCount = 0; // placeholder, would need trigger parsing
+  const lowCostSuperCount = 0;
 
   // Stats-based score (0-30 points)
   let statsScore = 0;
@@ -245,9 +266,9 @@ export function calculatePowerScore(hitdefs: HitDefData[], stats: StatsInput): P
   // Custom state abuse (0-15 points)
   const customStateScore = Math.min(customStateCount * 3, 15);
 
-  const totalScore = Math.round(
-    statsScore + damageScore + unblockableScore + knockdownScore + pauseScore + customStateScore
-  );
+  const totalScore = Math.min(100, Math.round(
+    statsScore + damageScore + unblockableScore + knockdownScore + pauseScore + customStateScore + aiScore
+  ));
 
   // Determine tier
   let tier: PowerScore['tier'];
@@ -283,6 +304,7 @@ export function calculatePowerScore(hitdefs: HitDefData[], stats: StatsInput): P
       lowCostSuperCount,
       hitdefCount,
       statsScore: Math.round(statsScore),
+      aiScore,
     },
   };
 }
