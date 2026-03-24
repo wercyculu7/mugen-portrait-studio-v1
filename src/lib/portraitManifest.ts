@@ -315,7 +315,7 @@ export const PORTRAIT_MANIFESTS: Record<string, PortraitManifest> = {
   },
   '9001': {
     id: '9001',
-    label: 'Grupo 9001',
+    label: 'Grupo 9000,1',
     description: 'Portrait pequeno (VS screen) — 3840×1080',
     canvasWidth: 3840,
     canvasHeight: 1080,
