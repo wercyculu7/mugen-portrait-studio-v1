@@ -238,6 +238,28 @@ function convertLine(line: string): string {
 }
 
 /** Standard controls block added to movelists without movelist.dat */
+
+/** Word-wrap text to fit MUGEN's movelist.dat display (max ~58 chars per line) */
+function wordWrap(text: string, maxWidth = 58): string {
+  const paragraphs = text.split('\n');
+  const result: string[] = [];
+  for (const paragraph of paragraphs) {
+    if (!paragraph.trim()) { result.push(''); continue; }
+    const words = paragraph.split(/\s+/);
+    let currentLine = '';
+    for (const word of words) {
+      if (currentLine.length + word.length + 1 > maxWidth && currentLine.length > 0) {
+        result.push(currentLine);
+        currentLine = word;
+      } else {
+        currentLine = currentLine ? `${currentLine} ${word}` : word;
+      }
+    }
+    if (currentLine) result.push(currentLine);
+  }
+  return result.join('\n');
+}
+
 const STANDARD_CONTROLS = `<#f0f000>:Controles:</>
 
 Soco Fraco          ^X
