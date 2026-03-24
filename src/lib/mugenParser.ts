@@ -397,19 +397,20 @@ export async function processCharacterZip(file: File): Promise<MugenCharacterDat
       }
     } else {
       fileList.push({ name: path, type: 'other', size });
+    }
 
-      if (isDocumentationFile(path) && size <= 350_000) {
-        try {
-          const content = normalizeDocumentationText(await zipEntry.async('string'));
-          if (content) {
-            documentationFiles.push({
-              name: path,
-              content: content.slice(0, 20000),
-            });
-          }
-        } catch (error) {
-          console.warn(`Não foi possível ler documento ${path}:`, error);
+    // Read ALL text-like files as documentation (including .def, .cns, .cmd, .txt, .nfo, etc.)
+    if (isDocumentationFile(path) && size <= 500_000) {
+      try {
+        const content = normalizeDocumentationText(await zipEntry.async('string'));
+        if (content && content.length > 10) {
+          documentationFiles.push({
+            name: path,
+            content: content.slice(0, 30000),
+          });
         }
+      } catch (error) {
+        console.warn(`Não foi possível ler documento ${path}:`, error);
       }
     }
   }
