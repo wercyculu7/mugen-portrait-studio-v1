@@ -274,13 +274,21 @@ function convertCommand(raw: string): string {
     const dirTokens: string[] = [];
     const btnTokens: string[] = [];
     for (const token of allTokens) {
-      if (BUTTONS.has(token.toLowerCase())) {
+      const upper = token.toUpperCase();
+      const lower = token.toLowerCase();
+      // In MUGEN CMD format: uppercase = direction, lowercase = button
+      // 'B' = Back direction, 'b' = button B
+      // 'F' = Forward direction, 'f' = not standard but treat as button
+      if (DIRS.has(upper) && token === upper) {
+        dirTokens.push(upper);
+      } else if (BUTTONS.has(lower)) {
         btnTokens.push(token);
-      } else if (DIRS.has(token.toUpperCase())) {
-        dirTokens.push(token.toUpperCase());
+      } else if (DIRS.has(upper)) {
+        // Mixed case or lowercase direction — still treat as direction
+        dirTokens.push(upper);
       } else {
         // Unknown — could be direction abbreviation
-        dirTokens.push(token.toUpperCase());
+        dirTokens.push(upper);
       }
     }
 
