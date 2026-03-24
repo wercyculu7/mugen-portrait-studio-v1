@@ -14,6 +14,13 @@ export interface HitDefData {
   statedefId: number;     // which statedef this belongs to
 }
 
+export interface AIAggressiveness {
+  aiCommandCount: number;
+  hasAIFile: boolean;
+  aiChangeStateCount: number;
+  aiTriggerComplexity: number;
+}
+
 export interface PowerScore {
   totalScore: number;
   tier: 'normal' | 'semi-boss' | 'boss' | 'unfightable';
@@ -30,6 +37,7 @@ export interface PowerScore {
     lowCostSuperCount: number;
     hitdefCount: number;
     statsScore: number;
+    aiScore: number;
   };
 }
 
