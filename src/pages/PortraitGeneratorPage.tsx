@@ -65,11 +65,11 @@ export default function PortraitGeneratorPage() {
               <span className="text-sm font-normal text-muted-foreground ml-2">3840×1080</span>
             </h2>
             <PortraitCompositor
+              key={clearKey}
               manifest={manifest9001}
               initialGameId={gameId}
               onCharacterImageChange={handleCharChange}
               onTextsChange={handleTextsChange}
-              bulkLocalFiles={bulkLocalFiles}
             />
           </div>
         )}
