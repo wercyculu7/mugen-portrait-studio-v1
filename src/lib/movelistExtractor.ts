@@ -807,19 +807,12 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
  * Inject an internet-sourced description into an existing movelist result.
  */
 export function injectInternetDescription(result: MovelistResult, description: string, source: string): MovelistResult {
-  const lines = result.movelistDat.split('\n');
-  // Insert description BEFORE "- End of Commands -" so commands come first
-  let insertIdx = lines.length;
-  for (let i = lines.length - 1; i >= 0; i--) {
-    if (lines[i].trim() === '- End of Commands -') { insertIdx = i; break; }
-  }
-
   const wrappedDesc = wordWrap(description);
+  let cleanedLines = result.movelistDat.split('\n');
+
   // Remove existing local description section if present (web version replaces it)
-  let cleanedLines = [...lines];
   const existingDescIdx = cleanedLines.findIndex(l => l.includes('<#f0f000>:Description / Story:</>'));
   if (existingDescIdx !== -1) {
-    // Find how far the existing description goes (until next section or end-of-commands)
     let endIdx = existingDescIdx + 1;
     while (endIdx < cleanedLines.length && !cleanedLines[endIdx].includes('<#f0f000>') && cleanedLines[endIdx].trim() !== '- End of Commands -') {
       endIdx++;
@@ -828,13 +821,13 @@ export function injectInternetDescription(result: MovelistResult, description: s
   }
 
   // Find insert point (before "- End of Commands -")
-  let insertIdx = cleanedLines.length;
+  let insertPoint = cleanedLines.length;
   for (let i = cleanedLines.length - 1; i >= 0; i--) {
-    if (cleanedLines[i].trim() === '- End of Commands -') { insertIdx = i; break; }
+    if (cleanedLines[i].trim() === '- End of Commands -') { insertPoint = i; break; }
   }
 
   const descBlock = `\n<#f0f000>:Description / Story:</>\n\n${wrappedDesc}\n`;
-  cleanedLines.splice(insertIdx, 0, descBlock);
+  cleanedLines.splice(insertPoint, 0, descBlock);
 
   return {
     ...result,
