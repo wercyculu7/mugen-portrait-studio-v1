@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Image, Users, FileText, Download, Settings, Home, Layers, Upload, Bot, Gamepad2, ChevronDown, ChevronRight, Trash2 } from 'lucide-react';
+import { Image, Users, FileText, Download, Settings, Home, Layers, Upload, Bot, Gamepad2, ChevronDown, ChevronRight, Trash2, ClipboardList } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { loadGamePresets, type GamePreset } from '@/components/PortraitCompositor';
 
