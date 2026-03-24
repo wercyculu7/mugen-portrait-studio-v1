@@ -930,7 +930,7 @@ interface PortraitCompositorProps {
   bulkLocalFiles?: File[];
 }
 
-export function PortraitCompositor({ manifest, className, initialGameId, onCharacterImageChange, onTextsChange }: PortraitCompositorProps) {
+export function PortraitCompositor({ manifest, className, initialGameId, onCharacterImageChange, onTextsChange, bulkLocalFiles = [] }: PortraitCompositorProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const sharedCharacterInputRef = useRef<HTMLInputElement | null>(null);
