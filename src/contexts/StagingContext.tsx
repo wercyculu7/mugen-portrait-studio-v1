@@ -19,6 +19,7 @@ import { normalizeClassifyResult, normalizeRenameResult } from '@/lib/aiReasonin
 
 interface RenameResult {
   displayName: string;
+  knownAs?: string;
   slug: string;
   folderName: string;
   franchise: string;
