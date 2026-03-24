@@ -11,8 +11,8 @@ serve(async (req) => {
   try {
     const { name, displayname, stats, hitdefAnalysis, moveCount, comments } = await req.json();
 
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
+    const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
+    if (!OPENAI_API_KEY) throw new Error("OPENAI_API_KEY is not configured");
 
     const prompt = `You are a MUGEN fighting game character analyst. Based on the data below, refine the difficulty classification.
 
