@@ -27,6 +27,16 @@ export interface MovelistResult {
   debug: MovelistDebugInfo;
   /** If description was not found locally, this flag tells the caller to search the internet */
   needsInternetDescription?: boolean;
+  /** Debug info from the web search pipeline (Perplexity + OpenAI) */
+  webSearchDebug?: {
+    perplexityUsed: boolean;
+    perplexityError: string | null;
+    webContentLength: number;
+    webCitationsCount: number;
+    webCitations?: string[];
+    documentUrlsSent?: string[];
+    queriesSent?: string[];
+  };
 }
 
 // ==================== COMMAND CONVERSION ====================

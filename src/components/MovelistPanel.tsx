@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { Loader2, ScrollText, Download } from 'lucide-react';
+import { Loader2, ScrollText, Download, Globe, Link2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -7,9 +7,20 @@ import { toast } from 'sonner';
 import type { MugenCharacterData } from '@/lib/mugenParser';
 import { extractMovelist } from '@/lib/movelistExtractor';
 
+export interface WebSearchDebug {
+  perplexityUsed: boolean;
+  perplexityError: string | null;
+  webContentLength: number;
+  webCitationsCount: number;
+  webCitations?: string[];
+  documentUrlsSent?: string[];
+  queriesSent?: string[];
+}
+
 export interface MovelistResult {
   movelistDat: string;
   confidence: number;
+  webSearchDebug?: WebSearchDebug;
   debug?: {
     txtFilesRead: Array<{ name: string; length: number; preview: string }>;
     extractedMovesCount: number;
@@ -136,6 +147,52 @@ export function MovelistPanel({ charData, movelistResult, onGenerated, displayNa
                   </details>
                 ))}
               </div>
+            </Card>
+          )}
+
+          {movelistResult.webSearchDebug && (
+            <Card className="space-y-3 border-border bg-muted/20 p-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Globe className="h-4 w-4 text-primary" />
+                  <p className="text-sm font-semibold text-foreground">Debug da busca web (Perplexity + OpenAI)</p>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Perplexity: {movelistResult.webSearchDebug.perplexityUsed ? '✅ Usado' : '❌ Não usado'}
+                  {movelistResult.webSearchDebug.perplexityError && ` · Erro: ${movelistResult.webSearchDebug.perplexityError}`}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Conteúdo web: {movelistResult.webSearchDebug.webContentLength} chars · Citações: {movelistResult.webSearchDebug.webCitationsCount}
+                </p>
+              </div>
+
+              {movelistResult.webSearchDebug.documentUrlsSent && movelistResult.webSearchDebug.documentUrlsSent.length > 0 && (
+                <details className="rounded-md border border-border bg-card p-3">
+                  <summary className="cursor-pointer text-xs font-medium text-foreground">
+                    <Link2 className="mr-1 inline h-3 w-3" />
+                    URLs dos arquivos enviadas ({movelistResult.webSearchDebug.documentUrlsSent.length})
+                  </summary>
+                  <ul className="mt-2 space-y-0.5">
+                    {movelistResult.webSearchDebug.documentUrlsSent.map((url, i) => (
+                      <li key={i} className="text-[10px] text-muted-foreground break-all">{url}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+
+              {movelistResult.webSearchDebug.webCitations && movelistResult.webSearchDebug.webCitations.length > 0 && (
+                <details className="rounded-md border border-border bg-card p-3">
+                  <summary className="cursor-pointer text-xs font-medium text-foreground">
+                    <Globe className="mr-1 inline h-3 w-3" />
+                    Citações web encontradas ({movelistResult.webSearchDebug.webCitations.length})
+                  </summary>
+                  <ul className="mt-2 space-y-0.5">
+                    {movelistResult.webSearchDebug.webCitations.map((url, i) => (
+                      <li key={i} className="text-[10px] text-muted-foreground break-all">{url}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
             </Card>
           )}
 

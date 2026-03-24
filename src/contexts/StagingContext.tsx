@@ -421,6 +421,10 @@ export function StagingProvider({ children }: { children: ReactNode }) {
               });
 
               if (!descError && descData?.found && descData?.description) {
+                // Store web search debug info
+                if (descData._debug) {
+                  movelistResultData = { ...movelistResultData, webSearchDebug: descData._debug };
+                }
                 movelistResultData = injectInternetDescription(movelistResultData, descData.description, descData.source || 'internet');
                 setAIResult(char.id, 'movelist', movelistResultData);
                 if (descData?.author && !char.knownAs) {
@@ -438,6 +442,11 @@ export function StagingProvider({ children }: { children: ReactNode }) {
                   author: descData.author || null,
                 });
               } else {
+                // Store debug even when description not found
+                if (descData?._debug) {
+                  movelistResultData = { ...movelistResultData, webSearchDebug: descData._debug };
+                  setAIResult(char.id, 'movelist', movelistResultData);
+                }
                 addAILog(char.id, 'description-internet-notfound', {
                   characterName: movelistName,
                   error: descError?.message || descData?.error || 'Não encontrado',
