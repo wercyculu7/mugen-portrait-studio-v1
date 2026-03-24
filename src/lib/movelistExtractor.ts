@@ -106,22 +106,38 @@ function splitDirToken(token: string): string[] | null {
   return result.length > 0 ? result : null;
 }
 
-/** Convert _F_DF_D_DB_B_ underscore notation to arrows →↘↓↙← */
+/** Convert _F_DF_D_DB_B_ underscore notation to QCF/QCB shorthand */
 function convertUnderscoreDirs(text: string): string {
   return text.replace(/_([A-Z]+(?:_[A-Z]+)*)_/g, (match) => {
     const tokens = match.split('_').filter(Boolean);
+    // Try to match the full sequence against SEQUENCE_MAP
+    for (const seq of SEQUENCE_MAP) {
+      if (seq.pattern.length === tokens.length && seq.pattern.every((p, i) => p === tokens[i])) {
+        return seq.notation;
+      }
+    }
+    // Fallback: convert each token individually
     let result = '';
     for (const token of tokens) {
-      if (DIR_ARROW[token]) {
-        result += DIR_ARROW[token];
+      if (DIR_NOTATION[token]) {
+        result += DIR_NOTATION[token];
       } else if (token === 'AIR') {
-        result += '(ar)';
+        result += ' (ar)';
       } else {
         const split = splitDirToken(token);
         if (split) {
-          result += split.map(d => DIR_ARROW[d]!).join('');
+          // Try matching split tokens against sequences
+          for (const seq of SEQUENCE_MAP) {
+            if (seq.pattern.length === split.length && seq.pattern.every((p, i) => p === split[i])) {
+              result += seq.notation;
+              break;
+            }
+          }
+          if (!result.endsWith(split.map(d => DIR_NOTATION[d] || `_${d}`).join(''))) {
+            result += split.map(d => DIR_NOTATION[d] || `_${d}`).join('');
+          }
         } else {
-          return match;
+          return match; // can't parse, keep original
         }
       }
     }
