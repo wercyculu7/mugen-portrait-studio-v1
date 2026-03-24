@@ -26,6 +26,7 @@ import {
 import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
+import { LOCAL_LAYER_ASSETS_9001 } from '@/lib/localAssets9001';
 import {
   type PortraitManifest,
   type ManifestLayer,
