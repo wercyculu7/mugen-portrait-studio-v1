@@ -41,6 +41,8 @@ export interface StagingCharacter {
   finalName: string; // derived from nameStructure
   displayName: string;
   knownAs: string; // "conhecido como" — alias/título épico separado do nome
+  knownAsReason?: string; // razão pela qual o título foi escolhido
+  knownAsTranslation?: string; // tradução do título para PT-BR
   
   // Classification
   classification: 'normal' | 'hard' | 'extreme' | 'god';
