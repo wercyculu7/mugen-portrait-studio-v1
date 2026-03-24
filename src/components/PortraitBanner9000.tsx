@@ -1,5 +1,5 @@
 import { useRef, useState, useCallback, useEffect } from 'react';
-import { Download, Loader2, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
+import { Download, Loader2, ZoomIn, ZoomOut, RotateCcw, Upload, Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
@@ -17,19 +17,20 @@ import portraitSlotPng from '@/assets/9000/portrait_slot.png';
 const CANVAS_W = 3840;
 const CANVAS_H = 476;
 
-// Portrait box size from PSD
 const PORTRAIT_W = 206;
 const PORTRAIT_H = 206;
 
-// PSD positions for portrait slots
 const PORTRAIT_1 = { x: 6, y: 0 };
 const PORTRAIT_2 = { x: 1926, y: 0 };
 
-// Name mold positions
 const NAME_1 = { x: 107, y: 252, w: 523, h: 143 };
 const NAME_2 = { x: 2027, y: 252, w: 523, h: 143 };
 
-// Default alignment for 206x206 portrait box
+// Ret2 lateral positions (name PNG aligns to these edges)
+const RET2_LAT = { x: 101, y: 247 };
+const RET2_LAT2 = { x: 2021, y: 247 };
+const RET1_TOPO_Y = 247;
+
 const DEFAULT_CHAR_ALIGN = { scale: 1.60, offsetX: 0, offsetY: -50 };
 const RESET_CHAR_ALIGN = { scale: 1, offsetX: 0, offsetY: 0 };
 
@@ -67,6 +68,39 @@ function loadImg(src: string): Promise<HTMLImageElement> {
   });
 }
 
+/** Trim transparent pixels from an image, returns the trimmed region as a new canvas */
+function trimTransparency(img: HTMLImageElement): { canvas: HTMLCanvasElement; tx: number; ty: number } {
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth;
+  c.height = img.naturalHeight;
+  const ctx = c.getContext('2d')!;
+  ctx.drawImage(img, 0, 0);
+  const data = ctx.getImageData(0, 0, c.width, c.height).data;
+
+  let top = c.height, left = c.width, right = 0, bottom = 0;
+  for (let y = 0; y < c.height; y++) {
+    for (let x = 0; x < c.width; x++) {
+      if (data[(y * c.width + x) * 4 + 3] > 0) {
+        if (y < top) top = y;
+        if (y > bottom) bottom = y;
+        if (x < left) left = x;
+        if (x > right) right = x;
+      }
+    }
+  }
+
+  if (right < left) return { canvas: c, tx: 0, ty: 0 };
+
+  const tw = right - left + 1;
+  const th = bottom - top + 1;
+  const trimmed = document.createElement('canvas');
+  trimmed.width = tw;
+  trimmed.height = th;
+  const tctx = trimmed.getContext('2d')!;
+  tctx.drawImage(c, left, top, tw, th, 0, 0, tw, th);
+  return { canvas: trimmed, tx: left, ty: top };
+}
+
 interface Props {
   characterImage: HTMLImageElement | null;
   characterName: string;
@@ -77,6 +111,7 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const panRef = useRef<{ pid: number; sx: number; sy: number; sl: number; st: number } | null>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
 
   const [zoom, setZoom] = useState(0.35);
   const [autoFit, setAutoFit] = useState(0.35);
@@ -85,15 +120,14 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState('Carregando assets...');
 
-  // Character alignment for the 206x206 portrait box
   const [charAlign, setCharAlign] = useState({ ...DEFAULT_CHAR_ALIGN });
+  const [showMoldeRosa, setShowMoldeRosa] = useState(false);
 
-  // Name text input
-  const [nameText, setNameText] = useState('');
+  // Name PNG image
+  const [nameImage, setNameImage] = useState<HTMLImageElement | null>(null);
+  const [nameTrimmed, setNameTrimmed] = useState<HTMLCanvasElement | null>(null);
 
-  // Use shared name if provided
-  const displayName = nameText || characterName;
-
+  // Load layers
   useEffect(() => {
     let cancelled = false;
     async function load() {
@@ -107,7 +141,7 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
         );
         if (!cancelled) {
           setLoadedLayers(results.sort((a, b) => a.def.order - b.def.order));
-          setStatus(`Pronto · coordenadas PSD aplicadas`);
+          setStatus('Pronto · coordenadas PSD aplicadas');
         }
       } catch {
         if (!cancelled) setStatus('Erro ao carregar assets');
@@ -119,6 +153,7 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
     return () => { cancelled = true; };
   }, []);
 
+  // Auto-fit zoom
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -133,10 +168,26 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
     return () => ro.disconnect();
   }, []);
 
-  /**
-   * Draw character image into a portrait box at the given PSD position.
-   * The character is drawn at its original size, aligned to the top, clipped to 206x206.
-   */
+  // When nameImage changes, trim transparency
+  useEffect(() => {
+    if (!nameImage) { setNameTrimmed(null); return; }
+    const { canvas } = trimTransparency(nameImage);
+    setNameTrimmed(canvas);
+  }, [nameImage]);
+
+  const handleNameUpload = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => setNameImage(img);
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  }, []);
+
   const drawCharInBox = useCallback((
     ctx: CanvasRenderingContext2D,
     boxX: number,
@@ -146,17 +197,11 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
 
     const imgW = characterImage.naturalWidth;
     const imgH = characterImage.naturalHeight;
-
-    // Scale: fit width to 206px by default, then apply user scale
     const baseScale = PORTRAIT_W / imgW;
     const finalScale = baseScale * charAlign.scale;
-
     const drawW = imgW * finalScale;
     const drawH = imgH * finalScale;
-
-    // Center horizontally within the box + user offsetX
     const drawX = boxX + (PORTRAIT_W - drawW) / 2 + charAlign.offsetX;
-    // Align to top + user offsetY
     const drawY = boxY + charAlign.offsetY;
 
     ctx.save();
@@ -168,78 +213,99 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
     ctx.restore();
   }, [characterImage, charAlign]);
 
+  /**
+   * Draw the name PNG aligned to the guide edges.
+   * Left side: normal, touching ret2-lateral right edge (x:107) and ret1-topo (y:252 = NAME_1.y)
+   * Right side: mirrored, touching ret2-lateral2 left edge (x:2021+6=2027 right edge) and ret1-topo
+   */
+  const drawNamePng = useCallback((ctx: CanvasRenderingContext2D) => {
+    if (!nameTrimmed) return;
+
+    const nw = nameTrimmed.width;
+    const nh = nameTrimmed.height;
+
+    ctx.imageSmoothingEnabled = false;
+
+    // Left name — aligned to ret2-lat right edge (x:107) and ret1-topo bottom (y:252)
+    {
+      const drawX = NAME_1.x;
+      const drawY = NAME_1.y;
+      ctx.save();
+      ctx.drawImage(nameTrimmed, drawX, drawY, nw, nh);
+      ctx.restore();
+    }
+
+    // Right name — mirrored, aligned to ret2-lat2 left edge and ret1-topo
+    {
+      // The right name should end at ret2-lat2 x position (x:2027 is NAME_2.x)
+      // Mirrored: we flip horizontally around the draw center
+      const drawX = NAME_2.x;
+      const drawY = NAME_2.y;
+      ctx.save();
+      // Mirror: flip around the left edge of the name area
+      ctx.translate(drawX + nw, drawY);
+      ctx.scale(-1, 1);
+      ctx.drawImage(nameTrimmed, 0, 0, nw, nh);
+      ctx.restore();
+    }
+  }, [nameTrimmed]);
+
   const drawScene = useCallback((ctx: CanvasRenderingContext2D, forExport = false) => {
     ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
     ctx.imageSmoothingEnabled = false;
 
-    for (const { img, def } of loadedLayers) {
-      if (def.hidden) continue;
+    // Find the molde rosa layer image for masking
+    const moldeRosaLayer = loadedLayers.find(l => l.def.id === 'molde-rosa');
 
-      // Skip portrait slot placeholders — we draw the real character instead
+    for (const { img, def } of loadedLayers) {
+      // Skip molde rosa in normal draw — we handle it separately
+      if (def.id === 'molde-rosa') continue;
+
+      // Skip portrait slot placeholders if we have a real character
       if (def.id === 'portrait-1' || def.id === 'portrait-2') {
-        if (!forExport) {
-          // Draw the red placeholder only if no character
-          if (!characterImage) {
-            ctx.drawImage(img, def.x, def.y, def.w, def.h);
-          }
+        if (!characterImage) {
+          ctx.drawImage(img, def.x, def.y, def.w, def.h);
         }
         continue;
       }
+
+      // Skip nome placeholders if we have a name PNG
+      if ((def.id === 'nome-1' || def.id === 'nome-2') && nameTrimmed) continue;
 
       ctx.save();
       ctx.drawImage(img, def.x, def.y, def.w, def.h);
       ctx.restore();
     }
 
-    // Draw character in both portrait boxes (same orientation, no mirror)
+    // Draw characters
     if (characterImage) {
       drawCharInBox(ctx, PORTRAIT_1.x, PORTRAIT_1.y);
       drawCharInBox(ctx, PORTRAIT_2.x, PORTRAIT_2.y);
     }
 
-    // Draw name text
-    if (displayName) {
-      ctx.save();
-      ctx.imageSmoothingEnabled = true;
-      ctx.font = '48px "GillSans-CondensedBold", Arial, sans-serif';
-      ctx.textBaseline = 'middle';
-
-      // Left name — normal, aligned to left edge (near ret2-lat at x:101)
-      {
-        const cx = NAME_1.x + NAME_1.w / 2;
-        const cy = NAME_1.y + NAME_1.h / 2;
-        ctx.save();
-        ctx.textAlign = 'center';
-        ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
-        ctx.lineWidth = 5;
-        ctx.lineJoin = 'round';
-        ctx.strokeText(displayName, cx, cy);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(displayName, cx, cy);
-        ctx.restore();
-      }
-
-      // Right name — mirrored (inverted text)
-      {
-        const cx = NAME_2.x + NAME_2.w / 2;
-        const cy = NAME_2.y + NAME_2.h / 2;
-        ctx.save();
-        ctx.textAlign = 'center';
-        ctx.translate(cx, cy);
-        ctx.scale(-1, 1);
-        ctx.translate(-cx, -cy);
-        ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
-        ctx.lineWidth = 5;
-        ctx.lineJoin = 'round';
-        ctx.strokeText(displayName, cx, cy);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(displayName, cx, cy);
-        ctx.restore();
-      }
-
-      ctx.restore();
+    // Draw name PNG
+    if (nameTrimmed) {
+      drawNamePng(ctx);
     }
-  }, [loadedLayers, characterImage, displayName, drawCharInBox]);
+
+    // Apply molde rosa mask (clip effect): erase where pink is opaque
+    if (moldeRosaLayer) {
+      // For export: always apply the mask to cut the shape
+      // For preview: only show overlay if toggle is on
+      if (forExport) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.drawImage(moldeRosaLayer.img, 0, 0, CANVAS_W, moldeRosaLayer.def.h);
+        ctx.restore();
+      } else if (showMoldeRosa) {
+        // Show as semi-transparent overlay so user can see the cut areas
+        ctx.save();
+        ctx.globalAlpha = 0.6;
+        ctx.drawImage(moldeRosaLayer.img, 0, 0, CANVAS_W, moldeRosaLayer.def.h);
+        ctx.restore();
+      }
+    }
+  }, [loadedLayers, characterImage, nameTrimmed, drawCharInBox, drawNamePng, showMoldeRosa]);
 
   const render = useCallback(() => {
     const canvas = canvasRef.current;
@@ -320,8 +386,6 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
 
   const previewW = Math.max(Math.round(CANVAS_W * zoom), 1);
   const previewH = Math.max(Math.round(CANVAS_H * zoom), 1);
-
-  // Character preview for the controls panel (206x206 scaled down)
   const CHAR_PREVIEW_SIZE = 206;
 
   return (
@@ -402,7 +466,7 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
         </div>
       </div>
 
-      {/* Controls: Character alignment + Name */}
+      {/* Controls: Character alignment + Name PNG */}
       <div className="grid gap-4 lg:grid-cols-2">
         {/* Character alignment container */}
         <div className="rounded-xl border border-border bg-card overflow-hidden">
@@ -413,7 +477,6 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
           <div className="p-4 space-y-4">
             {/* Character preview + info side by side */}
             <div className="flex gap-4">
-              {/* Square preview on the left */}
               <div
                 className="relative shrink-0 rounded-lg border border-border overflow-hidden"
                 style={{
@@ -434,7 +497,6 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
                       if (!ctx) return;
                       ctx.clearRect(0, 0, PORTRAIT_W, PORTRAIT_H);
                       ctx.imageSmoothingEnabled = false;
-
                       const imgW = characterImage.naturalWidth;
                       const imgH = characterImage.naturalHeight;
                       const baseScale = PORTRAIT_W / imgW;
@@ -443,7 +505,6 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
                       const drawH = imgH * finalScale;
                       const drawX = (PORTRAIT_W - drawW) / 2 + charAlign.offsetX;
                       const drawY = charAlign.offsetY;
-
                       ctx.beginPath();
                       ctx.rect(0, 0, PORTRAIT_W, PORTRAIT_H);
                       ctx.clip();
@@ -457,7 +518,6 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
                 )}
               </div>
 
-              {/* Info boxes stacked vertically on the right */}
               <div className="flex flex-col gap-2 flex-1 justify-center">
                 <div className="rounded-lg border border-border bg-muted/20 px-3 py-2">
                   <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Zoom</div>
@@ -480,102 +540,101 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
                 <label className="text-sm font-medium text-foreground">Zoom</label>
                 <span className="text-xs text-muted-foreground">Aumenta ou diminui</span>
               </div>
-              <Slider
-                min={0.5}
-                max={3}
-                step={0.01}
-                value={[charAlign.scale]}
-                onValueChange={([v]) => setCharAlign((prev) => ({ ...prev, scale: v ?? 1 }))}
-              />
+              <Slider min={0.5} max={3} step={0.01} value={[charAlign.scale]}
+                onValueChange={([v]) => setCharAlign((prev) => ({ ...prev, scale: v ?? 1 }))} />
             </div>
-
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-3">
                 <label className="text-sm font-medium text-foreground">Mover horizontalmente</label>
                 <span className="text-xs text-muted-foreground">Esquerda / direita</span>
               </div>
-              <Slider
-                min={-150}
-                max={150}
-                step={1}
-                value={[charAlign.offsetX]}
-                onValueChange={([v]) => setCharAlign((prev) => ({ ...prev, offsetX: v ?? 0 }))}
-              />
+              <Slider min={-150} max={150} step={1} value={[charAlign.offsetX]}
+                onValueChange={([v]) => setCharAlign((prev) => ({ ...prev, offsetX: v ?? 0 }))} />
             </div>
-
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-3">
                 <label className="text-sm font-medium text-foreground">Mover verticalmente</label>
                 <span className="text-xs text-muted-foreground">Cima / baixo</span>
               </div>
-              <Slider
-                min={-200}
-                max={200}
-                step={1}
-                value={[charAlign.offsetY]}
-                onValueChange={([v]) => setCharAlign((prev) => ({ ...prev, offsetY: v ?? 0 }))}
-              />
+              <Slider min={-200} max={200} step={1} value={[charAlign.offsetY]}
+                onValueChange={([v]) => setCharAlign((prev) => ({ ...prev, offsetY: v ?? 0 }))} />
             </div>
 
             {/* Buttons */}
             <div className="flex flex-wrap gap-2 pt-1">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setCharAlign({ ...DEFAULT_CHAR_ALIGN })}
-              >
+              <Button variant="secondary" size="sm" onClick={() => setCharAlign({ ...DEFAULT_CHAR_ALIGN })}>
                 Centralizar
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setCharAlign({ ...RESET_CHAR_ALIGN })}
-              >
+              <Button variant="outline" size="sm" onClick={() => setCharAlign({ ...RESET_CHAR_ALIGN })}>
                 Resetar posição
+              </Button>
+              <Button
+                variant={showMoldeRosa ? 'default' : 'outline'}
+                size="sm"
+                className="gap-1.5"
+                onClick={() => setShowMoldeRosa((prev) => !prev)}
+              >
+                {showMoldeRosa ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                Molde Rosa
               </Button>
             </div>
           </div>
         </div>
 
-        {/* Name container */}
+        {/* Name PNG upload container */}
         <div className="rounded-xl border border-border bg-card overflow-hidden">
           <div className="px-4 py-3 border-b border-border bg-muted/30">
-            <h3 className="text-sm font-semibold text-foreground">Nome do Personagem</h3>
-            <p className="text-[11px] text-muted-foreground">Esquerda normal · Direita invertido</p>
+            <h3 className="text-sm font-semibold text-foreground">Nome do Personagem (PNG)</h3>
+            <p className="text-[11px] text-muted-foreground">Suba o PNG do nome · Esquerda normal · Direita invertido</p>
           </div>
           <div className="p-4 space-y-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-foreground">Nome</label>
-              <input
-                type="text"
-                value={nameText}
-                onChange={(e) => setNameText(e.target.value)}
-                placeholder={characterName || 'Digite o nome...'}
-                className="w-full rounded-lg border border-border bg-muted/20 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
-              />
+            {/* Upload area */}
+            <div className="flex gap-4 items-start">
+              {nameTrimmed ? (
+                <div
+                  className="relative shrink-0 rounded-lg border border-border overflow-hidden"
+                  style={{
+                    maxWidth: 300,
+                    background: 'repeating-conic-gradient(hsl(var(--muted)) 0% 25%, hsl(var(--background)) 0% 50%) 50% / 12px 12px',
+                  }}
+                >
+                  <img
+                    src={nameTrimmed.toDataURL('image/png')}
+                    alt="Nome"
+                    className="block max-w-[300px] h-auto"
+                    style={{ imageRendering: 'pixelated' }}
+                  />
+                </div>
+              ) : (
+                <div
+                  className="flex items-center justify-center rounded-lg border-2 border-dashed border-border bg-muted/10 text-muted-foreground text-xs"
+                  style={{ width: 200, height: 80 }}
+                >
+                  Sem nome PNG
+                </div>
+              )}
+
+              <div className="flex flex-col gap-2">
+                <input ref={nameInputRef} type="file" accept="image/png" className="hidden" onChange={handleNameUpload} />
+                <Button variant="secondary" size="sm" className="gap-1.5" onClick={() => nameInputRef.current?.click()}>
+                  <Upload className="w-3.5 h-3.5" />
+                  {nameImage ? 'Trocar PNG' : 'Subir PNG'}
+                </Button>
+                {nameImage && (
+                  <Button variant="outline" size="sm" onClick={() => { setNameImage(null); setNameTrimmed(null); }}>
+                    Remover
+                  </Button>
+                )}
+                {nameTrimmed && (
+                  <div className="text-[10px] text-muted-foreground">
+                    {nameTrimmed.width}×{nameTrimmed.height}px
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="rounded-lg border border-border bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
-              O nome aparece dentro dos moldes azuis (523×143). No lado esquerdo fica normal, no lado direito o texto é invertido horizontalmente.
-            </div>
-
-            {/* Name preview */}
-            <div className="space-y-2">
-              <div className="text-xs text-muted-foreground font-medium">Preview dos nomes:</div>
-              <div className="flex gap-3">
-                <div className="flex-1 rounded-lg border border-border bg-muted/10 px-3 py-2 text-center">
-                  <div className="text-[10px] text-muted-foreground mb-1">Esquerdo (normal)</div>
-                  <div className="text-sm font-bold text-foreground truncate">
-                    {displayName || '—'}
-                  </div>
-                </div>
-                <div className="flex-1 rounded-lg border border-border bg-muted/10 px-3 py-2 text-center">
-                  <div className="text-[10px] text-muted-foreground mb-1">Direito (invertido)</div>
-                  <div className="text-sm font-bold text-foreground truncate" style={{ transform: 'scaleX(-1)' }}>
-                    {displayName || '—'}
-                  </div>
-                </div>
-              </div>
+              O PNG do nome é posicionado encostado nos retângulos guia (ret2-lateral + ret1-topo). No lado direito o nome é invertido horizontalmente.
             </div>
           </div>
         </div>
