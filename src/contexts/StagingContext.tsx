@@ -132,54 +132,49 @@ export function StagingProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  // AI Rename function
+  // LOCAL deterministic rename — no Edge Function, no LLM
   const runAIRename = useCallback(async (charId: string) => {
     const char = characters.find(c => c.id === charId);
-    if (!char?.parsedData.def) return;
+    if (!char?.parsedData) return;
 
     setAIResult(charId, 'isRenaming', true);
     try {
-      const moveNames = char.parsedData.cmd?.commands.map(c => c.name) || [];
-      const { data, error } = await supabase.functions.invoke('rename-character', {
-        body: {
-          name: char.parsedData.def.name,
-          displayname: char.parsedData.def.displayname,
-          author: char.parsedData.def.author,
-          folderName: char.originalFolderName,
-          comments: char.parsedData.def.comments,
-          moveNames,
-          documentationFiles: char.parsedData.documentationFiles,
-        },
-      });
-      addAILog(charId, 'rename', { name: char.parsedData.def.name, displayname: char.parsedData.def.displayname, author: char.parsedData.def.author, folderName: char.originalFolderName }, data);
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
+      // 100% local — reads .def, folder, documentation files
+      const identity = extractCharacterIdentity(char.parsedData);
 
-      const normalizedRename = normalizeRenameResult(data as RenameResult, {
-        name: char.parsedData.def.name,
-        displayname: char.parsedData.def.displayname,
+      const renameResult: RenameResult = {
+        displayName: identity.displayName,
+        knownAs: identity.knownAs,
+        slug: identity.slug,
+        folderName: identity.folderName,
+        franchise: identity.franchise,
+        confidence: identity.confidence,
+        reasoning: identity.reasoning,
+      };
+
+      addAILog(charId, 'rename-local', {
+        name: char.parsedData.def?.name,
+        displayname: char.parsedData.def?.displayname,
         folderName: char.originalFolderName,
-        comments: char.parsedData.def.comments,
-        moveNames,
-        documentationFiles: char.parsedData.documentationFiles,
-      });
+        method: 'LOCAL deterministic (no LLM)',
+      }, renameResult);
 
-      setAIResult(charId, 'rename', normalizedRename);
+      setAIResult(charId, 'rename', renameResult);
       setCharacters(prev => prev.map(c =>
         c.id === charId ? {
           ...c,
-          displayName: normalizedRename.displayName,
-          finalName: normalizedRename.folderName,
-          knownAs: normalizedRename.knownAs || c.knownAs,
+          displayName: renameResult.displayName,
+          finalName: renameResult.folderName,
+          knownAs: renameResult.knownAs || c.knownAs,
         } : c
       ));
     } catch (err: any) {
       console.error(err);
-      toast.error(err.message || 'Erro ao renomear com IA');
+      toast.error(err.message || 'Erro ao extrair identidade');
     } finally {
       setAIResult(charId, 'isRenaming', false);
     }
-  }, [characters, setAIResult]);
+  }, [characters, setAIResult, addAILog]);
 
   // AI Classify function
   const runAIClassify = useCallback(async (charId: string) => {
