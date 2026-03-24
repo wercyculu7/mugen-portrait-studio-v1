@@ -217,7 +217,8 @@ export function PortraitBanner9000({ characterImage, characterName, className, o
     ctx.beginPath();
     ctx.rect(boxX, boxY, PORTRAIT_W, PORTRAIT_H);
     ctx.clip();
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(characterImage, drawX, drawY, drawW, drawH);
     ctx.restore();
   }, [characterImage, charAlign]);
@@ -504,7 +505,8 @@ export function PortraitBanner9000({ characterImage, characterName, className, o
                       const ctx = el.getContext('2d', { colorSpace: 'srgb' });
                       if (!ctx) return;
                       ctx.clearRect(0, 0, PORTRAIT_W, PORTRAIT_H);
-                      ctx.imageSmoothingEnabled = false;
+                      ctx.imageSmoothingEnabled = true;
+                      ctx.imageSmoothingQuality = 'high';
                       const imgW = characterImage.naturalWidth;
                       const imgH = characterImage.naturalHeight;
                       const baseScale = PORTRAIT_W / imgW;
