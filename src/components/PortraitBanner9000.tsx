@@ -250,55 +250,59 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
     }
   }, [nameTrimmed]);
 
+  // IDs of guide/decoration layers to skip on export
+  const GUIDE_LAYER_IDS = new Set([
+    'molde-preto', 'molde-rosa',
+    'ret3-img', 'ret3-img2',
+    'ret2-lat', 'ret2-lat2', 'ret1-topo',
+    'nome-1', 'nome-2',
+    'portrait-1', 'portrait-2',
+  ]);
+
   const drawScene = useCallback((ctx: CanvasRenderingContext2D, forExport = false) => {
     ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
     ctx.imageSmoothingEnabled = false;
 
-    // Find the molde rosa layer image for masking
     const moldeRosaLayer = loadedLayers.find(l => l.def.id === 'molde-rosa');
 
-    for (const { img, def } of loadedLayers) {
-      // Skip molde rosa in normal draw — we handle it separately
-      if (def.id === 'molde-rosa') continue;
+    if (!forExport) {
+      // Preview: draw all visible layers (guides, molds, etc.)
+      for (const { img, def } of loadedLayers) {
+        if (def.id === 'molde-rosa') continue;
 
-      // Skip portrait slot placeholders if we have a real character
-      if (def.id === 'portrait-1' || def.id === 'portrait-2') {
-        if (!characterImage) {
-          ctx.drawImage(img, def.x, def.y, def.w, def.h);
+        if (def.id === 'portrait-1' || def.id === 'portrait-2') {
+          if (!characterImage) ctx.drawImage(img, def.x, def.y, def.w, def.h);
+          continue;
         }
-        continue;
+
+        if ((def.id === 'nome-1' || def.id === 'nome-2') && nameTrimmed) continue;
+
+        ctx.save();
+        ctx.drawImage(img, def.x, def.y, def.w, def.h);
+        ctx.restore();
       }
-
-      // Skip nome placeholders if we have a name PNG
-      if ((def.id === 'nome-1' || def.id === 'nome-2') && nameTrimmed) continue;
-
-      ctx.save();
-      ctx.drawImage(img, def.x, def.y, def.w, def.h);
-      ctx.restore();
     }
 
-    // Draw characters
+    // Draw characters (both preview and export)
     if (characterImage) {
       drawCharInBox(ctx, PORTRAIT_1.x, PORTRAIT_1.y);
       drawCharInBox(ctx, PORTRAIT_2.x, PORTRAIT_2.y);
     }
 
-    // Draw name PNG
+    // Draw name PNG (both preview and export)
     if (nameTrimmed) {
       drawNamePng(ctx);
     }
 
-    // Apply molde rosa mask (clip effect): erase where pink is opaque
+    // Molde rosa handling
     if (moldeRosaLayer) {
-      // For export: always apply the mask to cut the shape
-      // For preview: only show overlay if toggle is on
       if (forExport) {
+        // Export: use molde rosa as mask — erase where pink is opaque
         ctx.save();
         ctx.globalCompositeOperation = 'destination-out';
         ctx.drawImage(moldeRosaLayer.img, 0, 0, CANVAS_W, moldeRosaLayer.def.h);
         ctx.restore();
       } else if (showMoldeRosa) {
-        // Show as semi-transparent overlay so user can see the cut areas
         ctx.save();
         ctx.globalAlpha = 0.6;
         ctx.drawImage(moldeRosaLayer.img, 0, 0, CANVAS_W, moldeRosaLayer.def.h);
