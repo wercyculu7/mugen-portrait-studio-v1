@@ -28,6 +28,7 @@ export default function PortraitGeneratorPage() {
   const [bulkUploading, setBulkUploading] = useState(false);
   const [bulkProgress, setBulkProgress] = useState('');
   const [bulkDone, setBulkDone] = useState(false);
+  const [bulkLocalFiles, setBulkLocalFiles] = useState<File[]>([]);
 
   const handleCharChange = useCallback((img: HTMLImageElement | null) => {
     setSharedCharImg(img);
