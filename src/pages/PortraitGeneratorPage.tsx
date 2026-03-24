@@ -1,6 +1,6 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { FolderUp, CheckCircle, Loader2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { MugenLayout } from '@/components/MugenLayout';
 import { PortraitCompositor } from '@/components/PortraitCompositor';
 import { PortraitBanner9000 } from '@/components/PortraitBanner9000';
@@ -9,8 +9,6 @@ import { PortraitFull9003 } from '@/components/PortraitFull9003';
 import { SffProcessor } from '@/components/SffProcessor';
 import { getManifest } from '@/lib/portraitManifest';
 import { Button } from '@/components/ui/button';
-
-
 
 export default function PortraitGeneratorPage() {
   const [searchParams] = useSearchParams();
@@ -21,13 +19,7 @@ export default function PortraitGeneratorPage() {
   const [sharedCharImg, setSharedCharImg] = useState<HTMLImageElement | null>(null);
   const [sharedTexts, setSharedTexts] = useState<Record<string, string>>({});
   const [bannerCharAlign, setBannerCharAlign] = useState({ scale: 2.40, offsetX: 0, offsetY: -75 });
-
-  // Bulk upload state
-  const bulkInputRef = useRef<HTMLInputElement>(null);
-  const [bulkUploading, setBulkUploading] = useState(false);
-  const [bulkProgress, setBulkProgress] = useState('');
-  const [bulkDone, setBulkDone] = useState(false);
-  const [bulkLocalFiles, setBulkLocalFiles] = useState<File[]>([]);
+  const [clearKey, setClearKey] = useState(0);
 
   const handleCharChange = useCallback((img: HTMLImageElement | null) => {
     setSharedCharImg(img);
@@ -37,20 +29,10 @@ export default function PortraitGeneratorPage() {
     setSharedTexts(texts);
   }, []);
 
-  const handleBulkUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-
-    const selectedFiles = Array.from(files).filter(file => file.name.toLowerCase().endsWith('.png'));
-    setBulkUploading(true);
-    setBulkDone(false);
-    setBulkLocalFiles(selectedFiles);
-    setBulkProgress(`${selectedFiles.length} arquivos carregados localmente`);
-
-    if (bulkInputRef.current) bulkInputRef.current.value = '';
-
-    setBulkUploading(false);
-    setBulkDone(true);
+  const handleClearCharacter = useCallback(() => {
+    setSharedCharImg(null);
+    setSharedTexts({});
+    setClearKey(k => k + 1);
   }, []);
 
   return (
@@ -64,35 +46,14 @@ export default function PortraitGeneratorPage() {
             </p>
           </div>
 
-          {/* Bulk PNG upload */}
-          <div className="flex flex-col items-end gap-2">
-            <input
-              ref={bulkInputRef}
-              type="file"
-              accept=".png"
-              multiple
-              className="hidden"
-              onChange={handleBulkUpload}
-            />
-            <Button
-              variant="outline"
-              disabled={bulkUploading}
-              onClick={() => bulkInputRef.current?.click()}
-              className="gap-2"
-            >
-              {bulkUploading ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : bulkDone ? (
-                <CheckCircle className="w-4 h-4 text-primary" />
-              ) : (
-                <FolderUp className="w-4 h-4" />
-              )}
-              Upload PNGs em lote (9001)
-            </Button>
-            {bulkProgress && (
-              <span className="text-xs text-muted-foreground">{bulkProgress}</span>
-            )}
-          </div>
+          <Button
+            variant="outline"
+            onClick={handleClearCharacter}
+            className="gap-2"
+          >
+            <Trash2 className="w-4 h-4" />
+            Limpar Personagem
+          </Button>
         </div>
 
         {/* === Grupo 9001 — VS Screen === */}
@@ -103,11 +64,11 @@ export default function PortraitGeneratorPage() {
               <span className="text-sm font-normal text-muted-foreground ml-2">3840×1080</span>
             </h2>
             <PortraitCompositor
+              key={clearKey}
               manifest={manifest9001}
               initialGameId={gameId}
               onCharacterImageChange={handleCharChange}
               onTextsChange={handleTextsChange}
-              bulkLocalFiles={bulkLocalFiles}
             />
           </div>
         )}
