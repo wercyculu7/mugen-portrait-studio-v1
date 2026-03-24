@@ -268,53 +268,13 @@ function extractMovesFromDocumentation(docs: CharacterDocumentationFile[]): Docu
   return moves;
 }
 
-/**
- * Try to parse a move name + command from a documentation line
- */
-function parseMoveFromLine(line: string): { name: string; command: string } | null {
-  // Skip lines that are just navigation commands (Move Forward/Backward etc)
-  if (/^[_^]?[FBUDLR]\s*[/\\]\s*[_^]?[FBUDLR]/i.test(line)) return null;
-
-  // Pattern 1: "Move Name          _QCF + ^A / ^B" (MUGEN doc format with _ and ^ prefixes)
-  const mugenDocMatch = line.match(/^(.+?)\s{2,}([_^].+)$/);
-  if (mugenDocMatch) {
-    const name = mugenDocMatch[1].trim();
-    const command = mugenDocMatch[2].trim();
-    if (name.length > 1 && name.length < 50 && hasCommandNotation(command)) {
-      return { name: cleanMoveName(name), command: formatCommand(command) };
-    }
-  }
-
-  // Pattern 2: "Move Name = D, DF, F + P" 
-  const eqMatch = line.match(/^(.+?)\s*[=:]\s*(.+)$/);
-  if (eqMatch) {
-    const name = eqMatch[1].trim();
-    const command = eqMatch[2].trim();
-    if (name.length > 1 && name.length < 50 && hasCommandNotation(command)) {
-      return { name: cleanMoveName(name), command: formatCommand(command) };
-    }
-  }
-
-  return null;
-}
+// Legacy single-line parser kept for reference but block parser above handles everything now
 
 function cleanMoveName(name: string): string {
   return name
-    .replace(/^[-*•·▸►→]+\s*/, '')  // remove list markers
+    .replace(/^[-*•·▸►→®]+\s*/, '')
     .replace(/\s*[-*•·▸►→]+\s*$/, '')
-    .replace(/\(.*?\)/, '')  // remove parenthetical like (Lv1)
     .trim();
-}
-
-/**
- * Check if a string contains MUGEN command notation
- */
-function hasCommandNotation(str: string): boolean {
-  return /[_^]/.test(str) ||  // MUGEN prefixes
-         /(?:QCF|QCB|HCF|HCB|DSF|DP)/i.test(str) ||
-         /[↓↑→←↘↙↗↖]/.test(str) ||
-         /[DFUB]\s*[,+]\s*[DFUB]/i.test(str) ||
-         /\+\s*(?:LP|LK|HP|HK|MP|MK|[ABCXYZ])\b/i.test(str);
 }
 
 /**
