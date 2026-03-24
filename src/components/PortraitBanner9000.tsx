@@ -192,14 +192,6 @@ export function PortraitBanner9000({ characterImage, characterName, className }:
       ctx.restore();
     }
 
-    // Placeholder labels for missing layers
-    ctx.save();
-    ctx.font = '24px Arial';
-    ctx.fillStyle = 'rgba(255, 0, 0, 0.5)';
-    ctx.textAlign = 'center';
-    ctx.fillText('⚠ FALTA: molde_preto.png (3840×210)', CANVAS_W / 2, 105);
-    ctx.fillText('⚠ FALTA: molde_rosa.png (3840×285) — vai por cima de tudo', CANVAS_W / 2, 430);
-    ctx.restore();
   }, [loadedLayers, characterName]);
 
   useEffect(() => { render(); }, [render]);
