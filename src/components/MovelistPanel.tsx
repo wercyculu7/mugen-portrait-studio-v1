@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { Loader2, ScrollText, Download } from 'lucide-react';
+import { Loader2, ScrollText, Download, Globe, Link2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -7,9 +7,20 @@ import { toast } from 'sonner';
 import type { MugenCharacterData } from '@/lib/mugenParser';
 import { extractMovelist } from '@/lib/movelistExtractor';
 
+export interface WebSearchDebug {
+  perplexityUsed: boolean;
+  perplexityError: string | null;
+  webContentLength: number;
+  webCitationsCount: number;
+  webCitations?: string[];
+  documentUrlsSent?: string[];
+  queriesSent?: string[];
+}
+
 export interface MovelistResult {
   movelistDat: string;
   confidence: number;
+  webSearchDebug?: WebSearchDebug;
   debug?: {
     txtFilesRead: Array<{ name: string; length: number; preview: string }>;
     extractedMovesCount: number;
