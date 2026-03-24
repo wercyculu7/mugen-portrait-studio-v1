@@ -677,9 +677,10 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
       if (EXCLUDED_NAMES.has(nameLower)) return false;
       if (SYSTEM_NAME_RE.test(rawName)) return false;
       const cleanedCmd = cmd.command.replace(/[~$/]/g, '');
-      const parts = cleanedCmd.split(/[,+]/).map(p => p.trim().toLowerCase()).filter(Boolean);
-      const hasButton = parts.some(p => BUTTONS.has(p));
-      const hasDir = parts.some(p => ['u','d','f','b','uf','ub','df','db'].includes(p));
+      const parts = cleanedCmd.split(/[,+]/).map(p => p.trim()).filter(Boolean);
+      // In MUGEN CMD: uppercase = direction, lowercase = button
+      const hasButton = parts.some(p => BUTTONS.has(p.toLowerCase()) && p === p.toLowerCase());
+      const hasDir = parts.some(p => ['U','D','F','B','UF','UB','DF','DB'].includes(p.toUpperCase()) && p === p.toUpperCase());
       return hasButton && hasDir;
     });
 
