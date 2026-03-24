@@ -928,10 +928,11 @@ interface PortraitCompositorProps {
   onCharacterImageChange?: (img: HTMLImageElement | null) => void;
   /** Called when any text field changes */
   onTextsChange?: (texts: Record<string, string>) => void;
-  bulkLocalFiles?: File[];
 }
 
-export function PortraitCompositor({ manifest, className, initialGameId, onCharacterImageChange, onTextsChange, bulkLocalFiles = [] }: PortraitCompositorProps) {
+const EMPTY_FILES: File[] = [];
+
+export function PortraitCompositor({ manifest, className, initialGameId, onCharacterImageChange, onTextsChange, bulkLocalFiles = EMPTY_FILES }: PortraitCompositorProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const sharedCharacterInputRef = useRef<HTMLInputElement | null>(null);
