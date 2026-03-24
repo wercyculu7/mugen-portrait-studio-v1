@@ -53,8 +53,8 @@ export const LOCAL_LAYER_ASSETS_9001: Record<string, string> = {
   'layer-1': Fundo2,
   'layer-8': FrenteDoFundo2, // P1 reuses same PNG
   'layer-2': FrenteDoFundo2,
-  'layer-10': Tracado1,
-  'layer-4': Tracado1, // P2 reuses same traçado
+  // layer-10 and layer-4 (Traçado / character slots) are NOT mapped here
+  // — they get filled by the user-uploaded character PNG at runtime
   'layer-9': MoldePrata1,
   'layer-3': MoldePrata2,
   'layer-11': BoxDoNome1,
