@@ -46,34 +46,14 @@ export default function PortraitGeneratorPage() {
             </p>
           </div>
 
-          {/* Bulk PNG upload */}
-          <div className="flex flex-col items-end gap-2">
-            <input
-              ref={bulkInputRef}
-              type="file"
-              accept=".png"
-              multiple
-              className="hidden"
-              onChange={handleBulkUpload}
-            />
-            <Button
+          <Button
               variant="outline"
-              disabled={bulkUploading}
-              onClick={() => bulkInputRef.current?.click()}
+              onClick={handleClearCharacter}
               className="gap-2"
             >
-              {bulkUploading ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : bulkDone ? (
-                <CheckCircle className="w-4 h-4 text-primary" />
-              ) : (
-                <FolderUp className="w-4 h-4" />
-              )}
-              Upload PNGs em lote (9001)
+              <Trash2 className="w-4 h-4" />
+              Limpar Personagem
             </Button>
-            {bulkProgress && (
-              <span className="text-xs text-muted-foreground">{bulkProgress}</span>
-            )}
           </div>
         </div>
 
