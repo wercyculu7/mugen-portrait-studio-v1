@@ -163,7 +163,7 @@ Determine:
                 properties: {
                   order: { type: "integer", description: "Valor ORDER do select.def do MUGEN (1, 3, 4 ou 5)" },
                   level: { type: "integer", description: "Nível do badge do portrait (1 a 5)" },
-                  badge: { type: "string", description: "Nome do badge: Normal, Hard, Burst, God ou Unfightable" },
+                  badge: { type: "string", description: "Nome do badge: Normal, Hard, Extreme ou Good" },
                   reasoning: { type: "string", description: "Breve explicação em português brasileiro (2-3 frases)" },
                   confidence: { type: "number", description: "Confiança de 0 a 100" },
                 },

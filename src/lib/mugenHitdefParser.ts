@@ -262,9 +262,9 @@ export function calculatePowerScore(hitdefs: HitDefData[], stats: StatsInput): P
   } else if (totalScore <= 55) {
     tier = 'semi-boss'; order = 3; level = 3; badge = 'Hard';
   } else if (totalScore <= 75) {
-    tier = 'boss'; order = 4; level = 4; badge = 'Burst';
+    tier = 'boss'; order = 4; level = 4; badge = 'Extreme';
   } else {
-    tier = 'unfightable'; order = 5; level = 5; badge = 'God';
+    tier = 'unfightable'; order = 5; level = 5; badge = 'Good';
   }
 
   return {
