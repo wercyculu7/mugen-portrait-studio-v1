@@ -298,6 +298,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
             documentationFiles: char.parsedData.documentationFiles,
           },
         });
+        addAILog(char.id, 'rename-auto', { name: char.parsedData.def?.name, folderName: char.originalFolderName }, renameData);
         if (!renameError && renameData && !renameData.error) {
           const normalizedRename = normalizeRenameResult(renameData as RenameResult, {
             name: char.parsedData.def?.name,
