@@ -3,9 +3,9 @@ import { Loader2, ScrollText, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import type { MugenCharacterData } from '@/lib/mugenParser';
+import { extractMovelist } from '@/lib/movelistExtractor';
 
 export interface MovelistResult {
   movelistDat: string;
@@ -16,42 +16,30 @@ interface MovelistPanelProps {
   charData: MugenCharacterData;
   movelistResult: MovelistResult | null;
   onGenerated: (result: MovelistResult) => void;
+  displayName?: string;
+  knownAs?: string;
 }
 
-export function MovelistPanel({ charData, movelistResult, onGenerated }: MovelistPanelProps) {
+export function MovelistPanel({ charData, movelistResult, onGenerated, displayName, knownAs }: MovelistPanelProps) {
   const [isGenerating, setIsGenerating] = useState(false);
 
   const handleGenerate = useCallback(async () => {
-    if (!charData?.cmd) return;
+    if (!charData) return;
     setIsGenerating(true);
 
     try {
-      const { data, error } = await supabase.functions.invoke('generate-movelist', {
-        body: {
-          name: charData.def?.name,
-          displayname: charData.def?.displayname,
-          author: charData.def?.author,
-          folderName: charData.folderName,
-          comments: charData.def?.comments,
-          commands: charData.cmd.commands,
-          versiondate: charData.def?.versiondate,
-          documentationFiles: charData.documentationFiles,
-          defFields: charData.def?.allFields,
-        },
-      });
-
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-
-      onGenerated(data as MovelistResult);
-      toast.success('Movelist gerado com sucesso!');
+      // 100% LOCAL — no Edge Function, no LLM
+      const name = displayName || charData.def?.displayname || charData.def?.name || charData.folderName;
+      const result = extractMovelist(charData, name, knownAs || '');
+      onGenerated(result);
+      toast.success('Movelist gerado com sucesso! (local, sem IA)');
     } catch (err: any) {
       console.error(err);
       toast.error(err.message || 'Erro ao gerar movelist');
     } finally {
       setIsGenerating(false);
     }
-  }, [charData, onGenerated]);
+  }, [charData, onGenerated, displayName, knownAs]);
 
   const handleDownloadDat = useCallback(() => {
     if (!movelistResult) return;
