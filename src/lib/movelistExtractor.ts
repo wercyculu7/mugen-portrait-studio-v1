@@ -441,9 +441,12 @@ function extractMovesFromDocs(docs: CharacterDocumentationFile[]): ExtractedMove
 
       // Capitalized line that could be a new move name (without ® prefix)
       // Only if next line is a command or variation
-      if (/^[A-ZÀ-Ú]/.test(trimmed) && trimmed.length > 2 && trimmed.length < 60 && !isCommandLine(trimmed)) {
+      // NEVER treat known variation words as move names
+      const VARIATION_WORDS = /^(curto|médio|medio|longo|forte|fraco|moderado|perto|longe)(\s+alcance)?$/i;
+      if (/^[A-ZÀ-Ú]/.test(trimmed) && trimmed.length > 2 && trimmed.length < 60 
+          && !isCommandLine(trimmed) && !VARIATION_WORDS.test(trimmed)) {
         const nextLine = (lines[i + 1] || '').trim();
-        if (isCommandLine(nextLine) || /^(curto|médio|medio|longo|forte|fraco|moderado|perto|longe)/i.test(nextLine)) {
+        if (isCommandLine(nextLine) || VARIATION_WORDS.test(nextLine)) {
           currentMoveName = trimmed.replace(/^[-*•·▸►→]+\s*/, '').trim();
           currentVariation = '';
         }
