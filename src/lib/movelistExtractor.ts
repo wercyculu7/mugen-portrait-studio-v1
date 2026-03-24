@@ -429,20 +429,21 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
       'recovery',
     ]);
     const AI_NAME_RE = /^AI_?\d+$/i;
-    const DIRECTIONAL_RE = /[UDFB]/; // Must contain at least one directional
+    const SYSTEM_NAME_RE = /^(FF|BB|GC_\w+)$/i;
+    const BUTTONS = new Set(['a','b','c','x','y','z','s']);
 
     const realMoves = charData.cmd.commands.filter(cmd => {
       if (!cmd.command || !cmd.name) return false;
       const nameLower = cmd.name.toLowerCase().trim();
-      // Exclude AI commands
       if (AI_NAME_RE.test(cmd.name.trim())) return false;
-      // Exclude basic/system commands
       if (EXCLUDED_NAMES.has(nameLower)) return false;
-      // Exclude commands like "FF", "BB" (just dashes)
-      if (/^(FF|BB)$/i.test(cmd.name.trim())) return false;
-      // Must have a directional input (D, DF, F, B, etc.) in the command string
-      const parts = cmd.command.replace(/[~$\/]/g, '').split(/[,+]/);
-      return parts.some(p => DIRECTIONAL_RE.test(p.trim().toUpperCase()) && p.trim().length <= 2);
+      if (SYSTEM_NAME_RE.test(cmd.name.trim())) return false;
+      // Parse command tokens — must have at least one button (a-z) paired with a directional
+      const cleaned = cmd.command.replace(/[~$/]/g, '');
+      const parts = cleaned.split(/[,+]/).map(p => p.trim().toLowerCase()).filter(Boolean);
+      const hasButton = parts.some(p => BUTTONS.has(p));
+      const hasDir = parts.some(p => ['u','d','f','b','uf','ub','df','db'].includes(p));
+      return hasButton && hasDir;
     });
 
     if (realMoves.length > 0) {
