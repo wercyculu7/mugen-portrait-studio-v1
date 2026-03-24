@@ -6,7 +6,7 @@ import {
   Upload, Search, Check, AlertTriangle, Clock, Filter, FileText, Trash2,
   ChevronUp, ChevronDown, Loader2, Shield, Heart, Zap, Swords, Flame,
   Snowflake, Wind, Droplets, Moon, Sun, Skull, Brain, Sparkles, Eye,
-  Wand2, Download, ScrollText
+  Wand2, Download, ScrollText, Terminal, X
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -52,6 +52,7 @@ function StagingPageContent() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [parentFolder, setParentFolder] = useState('originais');
   const [dragOver, setDragOver] = useState(false);
+  const [logCharId, setLogCharId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const filteredChars = ctx.getFilteredCharacters(filter);
@@ -235,10 +236,19 @@ function StagingPageContent() {
                               >
                                 <TableCell className="font-mono text-xs text-muted-foreground">{char.order}</TableCell>
                                 <TableCell>
-                                  <div>
+                                  <div className="flex items-center gap-1">
                                     <span className="font-medium text-sm">{char.finalName}</span>
                                     {isAIWorking && (
-                                      <Loader2 className="w-3 h-3 inline-block ml-1.5 animate-spin text-primary" />
+                                      <Loader2 className="w-3 h-3 inline-block animate-spin text-primary" />
+                                    )}
+                                    {aiData?.logs && aiData.logs.length > 0 && (
+                                      <button
+                                        onClick={(e) => { e.stopPropagation(); setLogCharId(char.id); }}
+                                        className="ml-1 p-0.5 rounded hover:bg-muted"
+                                        title="Ver logs da IA"
+                                      >
+                                        <Terminal className="w-3 h-3 text-muted-foreground hover:text-primary" />
+                                      </button>
                                     )}
                                   </div>
                                   <div className="text-xs text-muted-foreground">
@@ -361,6 +371,48 @@ function StagingPageContent() {
             </TabsContent>
           </Tabs>
         )}
+
+        {/* AI Log Viewer */}
+        {logCharId && (() => {
+          const logChar = ctx.characters.find(c => c.id === logCharId);
+          const logs = ctx.aiResults[logCharId]?.logs || [];
+          return (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={() => setLogCharId(null)}>
+              <div className="w-full max-w-2xl max-h-[80vh] bg-card border border-border rounded-xl shadow-2xl overflow-hidden" onClick={e => e.stopPropagation()}>
+                <div className="flex items-center justify-between p-4 border-b border-border">
+                  <div className="flex items-center gap-2">
+                    <Terminal className="w-4 h-4 text-primary" />
+                    <h3 className="font-semibold text-foreground text-sm">Logs da IA — {logChar?.displayName || logChar?.finalName}</h3>
+                  </div>
+                  <button onClick={() => setLogCharId(null)} className="p-1 rounded hover:bg-muted">
+                    <X className="w-4 h-4 text-muted-foreground" />
+                  </button>
+                </div>
+                <div className="overflow-auto max-h-[70vh] p-4 space-y-4">
+                  {logs.length === 0 && (
+                    <p className="text-sm text-muted-foreground">Nenhum log registrado.</p>
+                  )}
+                  {logs.map((log, i) => (
+                    <div key={i} className="space-y-2 border border-border rounded-lg p-3">
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="text-[10px]">{log.type}</Badge>
+                        <span className="text-[10px] text-muted-foreground">{new Date(log.timestamp).toLocaleTimeString('pt-BR')}</span>
+                      </div>
+                      <details className="text-xs">
+                        <summary className="cursor-pointer text-muted-foreground hover:text-foreground">Request enviado</summary>
+                        <pre className="mt-1 p-2 bg-muted rounded text-[10px] font-mono overflow-auto max-h-40 whitespace-pre-wrap">{JSON.stringify(log.request, null, 2)}</pre>
+                      </details>
+                      <details open className="text-xs">
+                        <summary className="cursor-pointer text-muted-foreground hover:text-foreground">Response recebida</summary>
+                        <pre className="mt-1 p-2 bg-muted rounded text-[10px] font-mono overflow-auto max-h-60 whitespace-pre-wrap">{JSON.stringify(log.response, null, 2)}</pre>
+                      </details>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </div>
     </MugenLayout>
   );

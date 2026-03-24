@@ -27,6 +27,13 @@ interface RenameResult {
   reasoning: string;
 }
 
+interface AILogEntry {
+  timestamp: number;
+  type: string;
+  request: any;
+  response: any;
+}
+
 interface AIResults {
   rename?: RenameResult;
   classify?: ClassifyResult;
@@ -34,6 +41,7 @@ interface AIResults {
   difficulty?: DifficultyResult;
   isRenaming?: boolean;
   isClassifying?: boolean;
+  logs?: AILogEntry[];
 }
 
 interface StagingContextType {
@@ -114,6 +122,14 @@ export function StagingProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const addAILog = useCallback((charId: string, type: string, request: any, response: any) => {
+    setAIResults(prev => {
+      const existing = prev[charId] || {};
+      const logs = [...(existing.logs || []), { timestamp: Date.now(), type, request, response }];
+      return { ...prev, [charId]: { ...existing, logs } };
+    });
+  }, []);
+
   // AI Rename function
   const runAIRename = useCallback(async (charId: string) => {
     const char = characters.find(c => c.id === charId);
@@ -133,6 +149,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
           documentationFiles: char.parsedData.documentationFiles,
         },
       });
+      addAILog(charId, 'rename', { name: char.parsedData.def.name, displayname: char.parsedData.def.displayname, author: char.parsedData.def.author, folderName: char.originalFolderName }, data);
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
 
@@ -181,6 +198,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
           documentationFiles: char.parsedData.documentationFiles,
         },
       });
+      addAILog(charId, 'classify', { name: char.parsedData.def.name, folderName: char.originalFolderName }, data);
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
 
@@ -280,6 +298,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
             documentationFiles: char.parsedData.documentationFiles,
           },
         });
+        addAILog(char.id, 'rename-auto', { name: char.parsedData.def?.name, folderName: char.originalFolderName }, renameData);
         if (!renameError && renameData && !renameData.error) {
           const normalizedRename = normalizeRenameResult(renameData as RenameResult, {
             name: char.parsedData.def?.name,
@@ -314,6 +333,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
             documentationFiles: char.parsedData.documentationFiles,
           },
         });
+        addAILog(char.id, 'classify-auto', { folderName: char.originalFolderName }, classifyData);
         if (!classifyError && classifyData && !classifyData.error) {
           const normalizedClassify = normalizeClassifyResult(classifyData as ClassifyResult, {
             name: char.parsedData.def?.name,
