@@ -427,8 +427,11 @@ export function StagingProvider({ children }: { children: ReactNode }) {
                 }
                 movelistResultData = injectInternetDescription(movelistResultData, descData.description, descData.source || 'internet');
                 setAIResult(char.id, 'movelist', movelistResultData);
-                if (descData?.author && !char.knownAs) {
-                  setCharacters(prev => prev.map(c => c.id === char.id ? { ...c, knownAs: c.knownAs, displayName: c.displayName } : c));
+                // Update knownAs from web search result
+                if (descData?.knownAs) {
+                  setCharacters(prev => prev.map(c =>
+                    c.id === char.id ? { ...c, knownAs: descData.knownAs } : c
+                  ));
                 }
                 addAILog(char.id, 'description-internet-found', {
                   characterName: movelistName,
