@@ -164,10 +164,17 @@ export function StagingProvider({ children }: { children: ReactNode }) {
         c.id === charId ? {
           ...c,
           displayName: renameResult.displayName,
-          finalName: renameResult.folderName,
           knownAs: renameResult.knownAs || c.knownAs,
         } : c
       ));
+
+      // Also re-extract movelist with updated name
+      try {
+        const movelistResultData = extractMovelist(char.parsedData, renameResult.displayName, renameResult.knownAs || '');
+        setAIResult(charId, 'movelist', movelistResultData);
+      } catch (moveErr) {
+        console.error('Movelist re-extraction failed:', moveErr);
+      }
     } catch (err: any) {
       console.error(err);
       toast.error(err.message || 'Erro ao extrair identidade');
