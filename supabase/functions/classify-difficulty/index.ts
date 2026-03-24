@@ -44,6 +44,7 @@ function clamp(value: number, min: number, max: number) {
 function buildHeuristicResult(input: DifficultyInput) {
   const stats = input.stats || {};
   const analysis = input.hitdefAnalysis || {};
+  const ai = input.aiAnalysis || {};
 
   const life = stats.life || 1000;
   const power = stats.power || 3000;
@@ -53,13 +54,20 @@ function buildHeuristicResult(input: DifficultyInput) {
   const maxDamage = analysis.maxDamage || 0;
   const unblockables = analysis.unblockableCount || 0;
   const customStates = analysis.customStateCount || 0;
+  const aiCmds = ai.aiCommandCount || 0;
+  const hasAIFile = ai.hasAIFile || false;
+  const aiChanges = ai.aiChangeStateCount || 0;
+  const aiTriggers = ai.aiTriggerComplexity || 0;
+
+  // AI aggressiveness score: dedicated AI file with many triggers = very aggressive
+  const aiScore = (hasAIFile ? 15 : 0) + Math.min(aiCmds, 20) + Math.min(aiChanges / 3, 10) + Math.min(aiTriggers / 5, 10);
 
   let order = 1;
-  if (totalScore >= 75 || power >= 9000 || life >= 6000 || unblockables >= 5 || maxDamage >= 320) {
+  if (totalScore >= 75 || power >= 9000 || life >= 6000 || unblockables >= 5 || maxDamage >= 320 || aiScore >= 40) {
     order = 5;
-  } else if (totalScore >= 55 || power >= 5000 || life >= 3500 || unblockables >= 3 || maxDamage >= 220 || customStates >= 4) {
+  } else if (totalScore >= 55 || power >= 5000 || life >= 3500 || unblockables >= 3 || maxDamage >= 220 || customStates >= 4 || aiScore >= 25) {
     order = 4;
-  } else if (totalScore >= 28 || power >= 3000 || life >= 1800 || attack >= 140 || defence >= 140 || maxDamage >= 150) {
+  } else if (totalScore >= 28 || power >= 3000 || life >= 1800 || attack >= 140 || defence >= 140 || maxDamage >= 150 || aiScore >= 15) {
     order = 3;
   }
 
@@ -71,11 +79,13 @@ function buildHeuristicResult(input: DifficultyInput) {
     5: "Good",
   };
 
+  const aiNote = hasAIFile ? ` IA dedicada com ${aiChanges} ChangeStates e ${aiTriggers} triggers inteligentes.` : "";
+
   const reasoningMap: Record<number, string> = {
-    1: `Classificação heurística: os dados indicam um personagem dentro do padrão normal, com power ${power}, life ${life} e pressão ofensiva controlada.`,
-    3: `Classificação heurística: o personagem já mostra sinais de ameaça acima da média, com power ${power}, dano máximo ${maxDamage} e recursos suficientes para funcionar como desafio forte.`,
-    4: `Classificação heurística: os números apontam perfil extremo, com muita pressão ofensiva ou ferramentas injustas, exigindo order elevada para o select.def.`,
-    5: `Classificação heurística: os dados sugerem um personagem não-enfrentável (good), com atributos ou mecânicas muito acima do padrão competitivo.`,
+    1: `Classificação heurística: os dados indicam um personagem dentro do padrão normal, com power ${power}, life ${life} e pressão ofensiva controlada.${aiNote}`,
+    3: `Classificação heurística: o personagem já mostra sinais de ameaça acima da média, com power ${power}, dano máximo ${maxDamage} e recursos suficientes para funcionar como desafio forte.${aiNote}`,
+    4: `Classificação heurística: os números apontam perfil extremo, com muita pressão ofensiva ou ferramentas injustas, exigindo order elevada para o select.def.${aiNote}`,
+    5: `Classificação heurística: os dados sugerem um personagem não-enfrentável (good), com atributos ou mecânicas muito acima do padrão competitivo.${aiNote}`,
   };
 
   return {
