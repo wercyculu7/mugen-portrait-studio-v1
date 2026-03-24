@@ -487,6 +487,7 @@ export function extractMovelist(charData: MugenCharacterData, displayName: strin
       output += `<#f0f000>:Descrição:</>\n\n`;
       output += `${descResult.text}\n\n`;
     }
+    output += STANDARD_CONTROLS + '\n\n';
     output += convertedContent + '\n\n';
     if (!output.includes('- End of Commands -')) {
       output += '- End of Commands -\n';
