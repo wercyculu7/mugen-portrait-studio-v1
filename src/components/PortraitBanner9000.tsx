@@ -217,7 +217,8 @@ export function PortraitBanner9000({ characterImage, characterName, className, o
     ctx.beginPath();
     ctx.rect(boxX, boxY, PORTRAIT_W, PORTRAIT_H);
     ctx.clip();
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(characterImage, drawX, drawY, drawW, drawH);
     ctx.restore();
   }, [characterImage, charAlign]);
