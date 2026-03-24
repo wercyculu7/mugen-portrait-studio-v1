@@ -1485,19 +1485,11 @@ export function PortraitCompositor({ manifest, className, initialGameId, onChara
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    // Supersampling: render at 2x and export at 2x (NO downscale) for maximum quality
-    const SUPERSAMPLE = 2;
-    const outW = manifest.canvasWidth * SUPERSAMPLE;
-    const outH = manifest.canvasHeight * SUPERSAMPLE;
-
     const outCanvas = document.createElement('canvas');
-    outCanvas.width = outW;
-    outCanvas.height = outH;
+    outCanvas.width = manifest.canvasWidth;
+    outCanvas.height = manifest.canvasHeight;
     const outCtx = outCanvas.getContext('2d', { colorSpace: 'srgb' });
     if (!outCtx) return;
-
-    // Scale up so drawToCanvas paints at 2x
-    outCtx.scale(SUPERSAMPLE, SUPERSAMPLE);
 
     const exportAbilityTexts = [
       texts['shared-ability-0'] || '',
