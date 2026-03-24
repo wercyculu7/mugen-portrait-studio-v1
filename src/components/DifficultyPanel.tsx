@@ -91,7 +91,9 @@ export function DifficultyPanel({ charData, originalFile, difficultyResult, onCl
         defence: charData.cns.stats.defence,
       };
 
-      const powerScore = calculatePowerScore(allHitDefs, stats);
+      const powerScore = calculatePowerScore(allHitDefs, stats, {
+        aiCommandCount, hasAIFile, aiChangeStateCount, aiTriggerComplexity,
+      });
 
       const { data, error } = await supabase.functions.invoke('classify-difficulty', {
         body: {
