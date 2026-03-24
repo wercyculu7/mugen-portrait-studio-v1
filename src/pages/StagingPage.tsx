@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef } from 'react';
 import { MugenLayout } from '@/components/MugenLayout';
-import { StagingProvider, useStagingContext } from '@/contexts/StagingContext';
+import { useStagingContext } from '@/contexts/StagingContext';
 import { type StagingCharacter, type StagingStatus, type CharacterName, buildFinalName } from '@/types/staging';
 import {
   Upload, Search, Check, AlertTriangle, Clock, Filter, FileText, Trash2,
@@ -45,15 +45,6 @@ const statusColors: Record<StagingStatus, string> = {
   aprovado: 'bg-green-500/20 text-green-400 border-green-500/30',
   ajustar: 'bg-red-500/20 text-red-400 border-red-500/30',
 };
-
-interface RenameResult {
-  displayName: string;
-  slug: string;
-  folderName: string;
-  franchise: string;
-  confidence: number;
-  reasoning: string;
-}
 
 function StagingPageContent() {
   const ctx = useStagingContext();
@@ -234,6 +225,8 @@ function StagingPageContent() {
                         <TableBody>
                           {filteredChars.map(char => {
                             const StatusIcon = statusIcons[char.status];
+                            const aiData = ctx.aiResults[char.id];
+                            const isAIWorking = aiData?.isRenaming || aiData?.isClassifying;
                             return (
                               <TableRow
                                 key={char.id}
@@ -244,8 +237,14 @@ function StagingPageContent() {
                                 <TableCell>
                                   <div>
                                     <span className="font-medium text-sm">{char.finalName}</span>
+                                    {isAIWorking && (
+                                      <Loader2 className="w-3 h-3 inline-block ml-1.5 animate-spin text-primary" />
+                                    )}
+                                  </div>
+                                  <div className="text-xs text-muted-foreground">
+                                    {char.displayName}
                                     {char.originalFolderName !== char.finalName && (
-                                      <span className="text-xs text-muted-foreground ml-2 line-through">{char.originalFolderName}</span>
+                                      <span className="ml-2 line-through">{char.originalFolderName}</span>
                                     )}
                                   </div>
                                   {char.detectedPowers.length > 0 && (
@@ -367,11 +366,7 @@ function StagingPageContent() {
 /** Detail/edit panel for a single character — includes AI functions */
 function CharacterEditPanel({ char }: { char: StagingCharacter }) {
   const ctx = useStagingContext();
-  const [renameResult, setRenameResult] = useState<RenameResult | null>(null);
-  const [classifyResult, setClassifyResult] = useState<ClassifyResult | null>(null);
-  const [movelistResult, setMovelistResult] = useState<MovelistResult | null>(null);
-  const [difficultyResult, setDifficultyResult] = useState<DifficultyResult | null>(null);
-  const [isRenaming, setIsRenaming] = useState(false);
+  const aiData = ctx.aiResults[char.id] || {};
   const [isDownloading, setIsDownloading] = useState(false);
   const [activeTab, setActiveTab] = useState('edit');
 
@@ -379,39 +374,6 @@ function CharacterEditPanel({ char }: { char: StagingCharacter }) {
     const updated = { ...char.nameStructure, [field]: value };
     ctx.updateCharacterName(char.id, updated);
   };
-
-  // AI Rename
-  const handleAIRename = useCallback(async () => {
-    if (!char.parsedData.def) return;
-    setIsRenaming(true);
-    try {
-      const moveNames = char.parsedData.cmd?.commands.map(c => c.name) || [];
-      const { data, error } = await supabase.functions.invoke('rename-character', {
-        body: {
-          name: char.parsedData.def.name,
-          displayname: char.parsedData.def.displayname,
-          author: char.parsedData.def.author,
-          folderName: char.originalFolderName,
-          comments: char.parsedData.def.comments,
-          moveNames,
-        },
-      });
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-      setRenameResult(data as RenameResult);
-      // Apply AI name to staging
-      ctx.updateCharacter(char.id, {
-        displayName: data.displayName,
-        finalName: data.folderName,
-      });
-      toast.success(`IA identificou: ${data.displayName} (${data.franchise})`);
-    } catch (err: any) {
-      console.error(err);
-      toast.error(err.message || 'Erro ao renomear com IA');
-    } finally {
-      setIsRenaming(false);
-    }
-  }, [char, ctx]);
 
   // Download renamed ZIP
   const handleDownloadRenamed = useCallback(async () => {
@@ -469,7 +431,12 @@ function CharacterEditPanel({ char }: { char: StagingCharacter }) {
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="w-full grid grid-cols-4">
           <TabsTrigger value="edit" className="text-xs">Editar</TabsTrigger>
-          <TabsTrigger value="ai" className="text-xs">IA</TabsTrigger>
+          <TabsTrigger value="ai" className="text-xs">
+            IA
+            {(aiData.isRenaming || aiData.isClassifying) && (
+              <Loader2 className="w-3 h-3 ml-1 animate-spin" />
+            )}
+          </TabsTrigger>
           <TabsTrigger value="moves" className="text-xs">Golpes</TabsTrigger>
           <TabsTrigger value="diff" className="text-xs">Dificuldade</TabsTrigger>
         </TabsList>
@@ -615,37 +582,42 @@ function CharacterEditPanel({ char }: { char: StagingCharacter }) {
                 <Wand2 className="w-4 h-4 text-primary" />
                 <h3 className="font-semibold text-sm text-foreground">Renomeação (IA)</h3>
               </div>
-              <Button onClick={handleAIRename} disabled={isRenaming} size="sm" variant="outline" className="text-xs h-7">
-                {isRenaming ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <><Wand2 className="w-3.5 h-3.5 mr-1" /> Identificar</>}
+              <Button onClick={() => ctx.runAIRename(char.id)} disabled={!!aiData.isRenaming} size="sm" variant="outline" className="text-xs h-7">
+                {aiData.isRenaming ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <><Wand2 className="w-3.5 h-3.5 mr-1" /> {aiData.rename ? 'Re-identificar' : 'Identificar'}</>}
               </Button>
             </div>
-            {renameResult && (
+            {aiData.rename && (
               <div className="space-y-2 text-xs">
                 <div className="flex items-center gap-2">
                   <span className="text-muted-foreground">Nome IA:</span>
-                  <Badge className="font-semibold">{renameResult.displayName}</Badge>
+                  <Badge className="font-semibold">{aiData.rename.displayName}</Badge>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-muted-foreground">Franquia:</span>
-                  <Badge variant="secondary">{renameResult.franchise}</Badge>
+                  <Badge variant="secondary">{aiData.rename.franchise}</Badge>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-muted-foreground">Confiança:</span>
-                  <Badge variant={renameResult.confidence >= 80 ? "default" : "secondary"}>{renameResult.confidence}%</Badge>
+                  <Badge variant={aiData.rename.confidence >= 80 ? "default" : "secondary"}>{aiData.rename.confidence}%</Badge>
                 </div>
-                <p className="text-muted-foreground italic">{renameResult.reasoning}</p>
+                <p className="text-muted-foreground italic">{aiData.rename.reasoning}</p>
               </div>
             )}
-            {!renameResult && !isRenaming && (
-              <p className="text-xs text-muted-foreground">A IA identifica o personagem e sugere o nome padronizado.</p>
+            {!aiData.rename && !aiData.isRenaming && (
+              <p className="text-xs text-muted-foreground">A IA identifica o personagem automaticamente ao processar. Clique para re-identificar.</p>
+            )}
+            {aiData.isRenaming && (
+              <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                <Loader2 className="w-3 h-3 animate-spin" /> Identificando personagem...
+              </p>
             )}
           </Card>
 
           {/* Type Classification */}
           <CharacterTypePanel
             charData={char.parsedData}
-            classifyResult={classifyResult}
-            onClassified={setClassifyResult}
+            classifyResult={aiData.classify || null}
+            onClassified={(result) => ctx.setAIResult(char.id, 'classify', result)}
           />
         </TabsContent>
 
@@ -653,8 +625,8 @@ function CharacterEditPanel({ char }: { char: StagingCharacter }) {
         <TabsContent value="moves">
           <MovelistPanel
             charData={char.parsedData}
-            movelistResult={movelistResult}
-            onGenerated={setMovelistResult}
+            movelistResult={aiData.movelist || null}
+            onGenerated={(result) => ctx.setAIResult(char.id, 'movelist', result)}
           />
         </TabsContent>
 
@@ -663,8 +635,8 @@ function CharacterEditPanel({ char }: { char: StagingCharacter }) {
           <DifficultyPanel
             charData={char.parsedData}
             originalFile={char.originalZipFile}
-            difficultyResult={difficultyResult}
-            onClassified={setDifficultyResult}
+            difficultyResult={aiData.difficulty || null}
+            onClassified={(result) => ctx.setAIResult(char.id, 'difficulty', result)}
             renameSlug={char.finalName}
           />
         </TabsContent>
@@ -674,9 +646,5 @@ function CharacterEditPanel({ char }: { char: StagingCharacter }) {
 }
 
 export default function StagingPage() {
-  return (
-    <StagingProvider>
-      <StagingPageContent />
-    </StagingProvider>
-  );
+  return <StagingPageContent />;
 }
