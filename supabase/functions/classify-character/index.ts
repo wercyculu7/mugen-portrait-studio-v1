@@ -14,43 +14,47 @@ serve(async (req) => {
     const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
     if (!OPENAI_API_KEY) throw new Error("OPENAI_API_KEY not configured");
 
-    const systemPrompt = `You are a MUGEN fighting game character analyst. Your job is to classify a character's elemental/combat type based on their move names, character name, and metadata.
+    const systemPrompt = `Você é um analista de personagens de luta MUGEN. Sua tarefa é classificar o tipo elemental/combate de um personagem com base nos nomes dos golpes, nome do personagem e metadados.
 
-Available types (pick 1 primary, optionally 1 secondary):
-- fire: Fire attacks, explosions, flames (e.g. Hadouken, Fire Ball, Inferno)
-- ice: Ice/freeze attacks (e.g. Ice Beam, Frozen, Blizzard, Sub-Zero)
-- thunder: Electric/lightning (e.g. Thunder, Spark, Lightning, Raiden)
-- wind: Wind/aerial (e.g. Tornado, Hurricane, Gale, Fujin)
-- aqua: Water attacks (e.g. Tsunami, Tidal, Water, Aqua)
-- dark: Dark/shadow/demon (e.g. Shadow, Dark, Demon, Hell, Nightmare)
-- light: Light/holy/divine (e.g. Holy, Divine, Sacred, Angel, Flash)
-- necro: Death/poison/curse (e.g. Poison, Death, Skull, Curse, Plague)
-- blade: Weapon/sword user (e.g. Slash, Cut, Blade, Sword, Katana)
-- gunner: Firearms/projectiles (e.g. Shoot, Gun, Bullet, Missile, Bomb)
-- brawler: Pure melee fighter, martial arts (e.g. Punch, Kick, Uppercut - default for most fighters)
-- psycho: Psychic/telekinesis/magic (e.g. Psycho, Mind, Teleport, Magic, Soul)
-- speed: Speed/rush fighter (e.g. Rush, Dash, Flash, Rapid, Blitz)
-- guard: Defensive/tank (e.g. Shield, Counter, Block, Reflect, Armor)
-- chaos: Unpredictable/random/multi-element (e.g. Random, Wild, Morph, Copy)
+Tipos disponíveis (escolha 1 primário, opcionalmente 1 secundário):
+- fire: Ataques de fogo, explosões, chamas (ex: Hadouken, Fire Ball, Inferno)
+- ice: Ataques de gelo/congelamento (ex: Ice Beam, Frozen, Blizzard, Sub-Zero)
+- thunder: Elétrico/raio (ex: Thunder, Spark, Lightning, Raiden)
+- wind: Vento/aéreo (ex: Tornado, Hurricane, Gale, Fujin)
+- aqua: Ataques de água (ex: Tsunami, Tidal, Water, Aqua)
+- dark: Trevas/sombra/demônio (ex: Shadow, Dark, Demon, Hell, Nightmare)
+- light: Luz/sagrado/divino (ex: Holy, Divine, Sacred, Angel, Flash)
+- necro: Morte/veneno/maldição (ex: Poison, Death, Skull, Curse, Plague)
+- blade: Usuário de arma/espada (ex: Slash, Cut, Blade, Sword, Katana)
+- gunner: Armas de fogo/projéteis (ex: Shoot, Gun, Bullet, Missile, Bomb)
+- brawler: Lutador corpo a corpo puro, artes marciais (ex: Punch, Kick, Uppercut)
+- psycho: Psíquico/telecinese/magia (ex: Psycho, Mind, Teleport, Magic, Soul)
+- speed: Velocidade/rush (ex: Rush, Dash, Flash, Rapid, Blitz)
+- guard: Defensivo/tanque (ex: Shield, Counter, Block, Reflect, Armor)
+- chaos: Imprevisível/aleatório/multi-elemento (ex: Random, Wild, Morph, Copy)
+- tech: Robótico/tecnológico/mecânico (ex: Robot, Mecha, Cyber, Missile, Laser, Beam, Voltekka)
 
-Rules:
-1. Every character MUST have a primary type.
-2. Secondary type is optional - only add if clearly supported by moves.
-3. "brawler" is the default if the character is a generic melee fighter with no clear element.
-4. Look at move names first (strongest signal), then character name, then comments.
-5. Known characters: use your knowledge (e.g. Ryu = fire+brawler, Sub-Zero = ice, Scorpion = fire, Ragna = dark+blade).
+Regras:
+1. Todo personagem DEVE ter um tipo primário.
+2. Tipo secundário é opcional - adicione apenas se claramente suportado pelos golpes.
+3. "brawler" é o padrão se o personagem é um lutador genérico sem elemento claro.
+4. Olhe os nomes dos golpes primeiro (sinal mais forte), depois nome do personagem, depois comentários.
+5. Personagens conhecidos: use seu conhecimento (ex: Ryu = fire+brawler, Sub-Zero = ice, Scorpion = fire, Ragna = dark+blade).
+6. Personagens robóticos/mecânicos com lasers, mísseis, etc. devem ser classificados como "tech".
 
-You MUST respond using the provided tool.`;
+IMPORTANTE: O campo reasoning DEVE ser escrito em português brasileiro.
 
-    const userPrompt = `Classify this MUGEN character:
+Você DEVE responder usando a ferramenta fornecida.`;
 
-- Name: "${displayname || name}"
-- Author: "${author || 'unknown'}"
-- Folder: "${folderName}"
-- Comments: ${comments?.slice(0, 10)?.join(" | ") || "none"}
-- Move names (from .cmd): ${moveNames?.slice(0, 30)?.join(", ") || "none"}
+    const userPrompt = `Classifique este personagem MUGEN:
 
-Determine the primary type and optional secondary type.`;
+- Nome: "${displayname || name}"
+- Autor: "${author || 'desconhecido'}"
+- Pasta: "${folderName}"
+- Comentários: ${comments?.slice(0, 10)?.join(" | ") || "nenhum"}
+- Nomes dos golpes (do .cmd): ${moveNames?.slice(0, 30)?.join(", ") || "nenhum"}
+
+Determine o tipo primário e o tipo secundário opcional.`;
 
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
@@ -69,27 +73,27 @@ Determine the primary type and optional secondary type.`;
             type: "function",
             function: {
               name: "set_character_type",
-              description: "Set the character's combat/elemental type classification",
+              description: "Define a classificação de tipo elemental/combate do personagem",
               parameters: {
                 type: "object",
                 properties: {
                   primaryType: {
                     type: "string",
-                    enum: ["fire", "ice", "thunder", "wind", "aqua", "dark", "light", "necro", "blade", "gunner", "brawler", "psycho", "speed", "guard", "chaos"],
-                    description: "The primary combat type of the character",
+                    enum: ["fire", "ice", "thunder", "wind", "aqua", "dark", "light", "necro", "blade", "gunner", "brawler", "psycho", "speed", "guard", "chaos", "tech"],
+                    description: "O tipo primário de combate do personagem",
                   },
                   secondaryType: {
                     type: "string",
-                    enum: ["fire", "ice", "thunder", "wind", "aqua", "dark", "light", "necro", "blade", "gunner", "brawler", "psycho", "speed", "guard", "chaos", "none"],
-                    description: "Optional secondary type, or 'none' if not applicable",
+                    enum: ["fire", "ice", "thunder", "wind", "aqua", "dark", "light", "necro", "blade", "gunner", "brawler", "psycho", "speed", "guard", "chaos", "tech", "none"],
+                    description: "Tipo secundário opcional, ou 'none' se não aplicável",
                   },
                   confidence: {
                     type: "number",
-                    description: "Confidence level 0-100 in the classification",
+                    description: "Nível de confiança 0-100 na classificação",
                   },
                   reasoning: {
                     type: "string",
-                    description: "Brief explanation of why these types were chosen, citing specific move names or character knowledge",
+                    description: "Breve explicação em português de por que esses tipos foram escolhidos, citando nomes de golpes específicos ou conhecimento do personagem",
                   },
                 },
                 required: ["primaryType", "secondaryType", "confidence", "reasoning"],
@@ -104,25 +108,25 @@ Determine the primary type and optional secondary type.`;
 
     if (!response.ok) {
       if (response.status === 429) {
-        return new Response(JSON.stringify({ error: "Rate limit exceeded, try again later." }), {
+        return new Response(JSON.stringify({ error: "Limite de requisições excedido, tente novamente depois." }), {
           status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
       if (response.status === 402) {
-        return new Response(JSON.stringify({ error: "Payment required." }), {
+        return new Response(JSON.stringify({ error: "Pagamento necessário." }), {
           status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
       const t = await response.text();
       console.error("AI error:", response.status, t);
-      throw new Error("AI gateway error");
+      throw new Error("Erro no gateway de IA");
     }
 
     const data = await response.json();
     const toolCall = data.choices?.[0]?.message?.tool_calls?.[0];
 
     if (!toolCall?.function?.arguments) {
-      throw new Error("No tool call response from AI");
+      throw new Error("Sem resposta da IA");
     }
 
     const result = JSON.parse(toolCall.function.arguments);
@@ -133,7 +137,7 @@ Determine the primary type and optional secondary type.`;
     });
   } catch (e) {
     console.error("classify-character error:", e);
-    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Unknown error" }), {
+    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Erro desconhecido" }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
