@@ -159,6 +159,8 @@ function convertButtonAliases(line: string): string {
   for (const [pattern, replacement] of BUTTON_ALIASES) {
     result = result.replace(pattern, replacement);
   }
+  // Deduplicate: "^X ^X" → "^X", "^A ^A" → "^A" (happens in legend lines)
+  result = result.replace(/(\^[A-Z](?:\+\^[A-Z])*(?:\/\^[A-Z](?:\+\^[A-Z])*)*)\s+\1/g, '$1');
   return result;
 }
 
