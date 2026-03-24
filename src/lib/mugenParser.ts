@@ -268,7 +268,7 @@ function detectEncoding(bytes: Uint8Array): string {
   return 'windows-1252';
 }
 
-function decodeTextSmart(bytes: Uint8Array): string {
+export function decodeTextSmart(bytes: Uint8Array): string {
   // Try UTF-8 first (most modern files)
   const utf8 = new TextDecoder('utf-8', { fatal: true });
   try {

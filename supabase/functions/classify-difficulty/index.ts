@@ -1,4 +1,4 @@
-// v5.1 - 2026-03-24 - REDEPLOY after deno.lock removal
+// v6.0 - 2026-03-24 - Added AI aggressiveness analysis + Shift-JIS encoding fix
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
 const corsHeaders = {
@@ -27,6 +27,12 @@ type DifficultyInput = {
     statsScore?: number;
     totalScore?: number;
   };
+  aiAnalysis?: {
+    aiCommandCount?: number;
+    hasAIFile?: boolean;
+    aiChangeStateCount?: number;
+    aiTriggerComplexity?: number;
+  };
   moveCount?: number;
   comments?: string[];
 };
@@ -38,6 +44,7 @@ function clamp(value: number, min: number, max: number) {
 function buildHeuristicResult(input: DifficultyInput) {
   const stats = input.stats || {};
   const analysis = input.hitdefAnalysis || {};
+  const ai = input.aiAnalysis || {};
 
   const life = stats.life || 1000;
   const power = stats.power || 3000;
@@ -47,13 +54,20 @@ function buildHeuristicResult(input: DifficultyInput) {
   const maxDamage = analysis.maxDamage || 0;
   const unblockables = analysis.unblockableCount || 0;
   const customStates = analysis.customStateCount || 0;
+  const aiCmds = ai.aiCommandCount || 0;
+  const hasAIFile = ai.hasAIFile || false;
+  const aiChanges = ai.aiChangeStateCount || 0;
+  const aiTriggers = ai.aiTriggerComplexity || 0;
+
+  // AI aggressiveness score: dedicated AI file with many triggers = very aggressive
+  const aiScore = (hasAIFile ? 15 : 0) + Math.min(aiCmds, 20) + Math.min(aiChanges / 3, 10) + Math.min(aiTriggers / 5, 10);
 
   let order = 1;
-  if (totalScore >= 75 || power >= 9000 || life >= 6000 || unblockables >= 5 || maxDamage >= 320) {
+  if (totalScore >= 75 || power >= 9000 || life >= 6000 || unblockables >= 5 || maxDamage >= 320 || aiScore >= 40) {
     order = 5;
-  } else if (totalScore >= 55 || power >= 5000 || life >= 3500 || unblockables >= 3 || maxDamage >= 220 || customStates >= 4) {
+  } else if (totalScore >= 55 || power >= 5000 || life >= 3500 || unblockables >= 3 || maxDamage >= 220 || customStates >= 4 || aiScore >= 25) {
     order = 4;
-  } else if (totalScore >= 28 || power >= 3000 || life >= 1800 || attack >= 140 || defence >= 140 || maxDamage >= 150) {
+  } else if (totalScore >= 28 || power >= 3000 || life >= 1800 || attack >= 140 || defence >= 140 || maxDamage >= 150 || aiScore >= 15) {
     order = 3;
   }
 
@@ -65,11 +79,13 @@ function buildHeuristicResult(input: DifficultyInput) {
     5: "Good",
   };
 
+  const aiNote = hasAIFile ? ` IA dedicada com ${aiChanges} ChangeStates e ${aiTriggers} triggers inteligentes.` : "";
+
   const reasoningMap: Record<number, string> = {
-    1: `Classificação heurística: os dados indicam um personagem dentro do padrão normal, com power ${power}, life ${life} e pressão ofensiva controlada.`,
-    3: `Classificação heurística: o personagem já mostra sinais de ameaça acima da média, com power ${power}, dano máximo ${maxDamage} e recursos suficientes para funcionar como desafio forte.`,
-    4: `Classificação heurística: os números apontam perfil extremo, com muita pressão ofensiva ou ferramentas injustas, exigindo order elevada para o select.def.`,
-    5: `Classificação heurística: os dados sugerem um personagem não-enfrentável (good), com atributos ou mecânicas muito acima do padrão competitivo.`,
+    1: `Classificação heurística: os dados indicam um personagem dentro do padrão normal, com power ${power}, life ${life} e pressão ofensiva controlada.${aiNote}`,
+    3: `Classificação heurística: o personagem já mostra sinais de ameaça acima da média, com power ${power}, dano máximo ${maxDamage} e recursos suficientes para funcionar como desafio forte.${aiNote}`,
+    4: `Classificação heurística: os números apontam perfil extremo, com muita pressão ofensiva ou ferramentas injustas, exigindo order elevada para o select.def.${aiNote}`,
+    5: `Classificação heurística: os dados sugerem um personagem não-enfrentável (good), com atributos ou mecânicas muito acima do padrão competitivo.${aiNote}`,
   };
 
   return {
@@ -110,6 +126,7 @@ serve(async (req) => {
 
     const stats = input.stats || {};
     const analysis = input.hitdefAnalysis || {};
+    const ai = input.aiAnalysis || {};
     const prompt = `Você é um analista de dificuldade de personagens MUGEN. Com base nos dados abaixo, refine a classificação de dificuldade.
 
 PERSONAGEM: ${input.displayname || input.name || "não informado"}
@@ -132,6 +149,13 @@ ANÁLISE DE HITDEF:
 - Total de Golpes: ${input.moveCount || 0}
 - Score total do parser: ${analysis.totalScore || 0}/100
 
+ANÁLISE DE IA/AGRESSIVIDADE:
+- Comandos de IA no .cmd: ${ai.aiCommandCount || 0}
+- Arquivo de IA dedicado: ${ai.hasAIFile ? "SIM" : "NÃO"}
+- ChangeStates na IA: ${ai.aiChangeStateCount || 0}
+- Triggers inteligentes (p2dist, p2movetype, enemynear): ${ai.aiTriggerComplexity || 0}
+${ai.hasAIFile ? "⚠️ ATENÇÃO: Este personagem possui IA dedicada, o que indica comportamento agressivo e calculado. Personagens com IA dedicada geralmente são mais difíceis." : ""}
+
 COMENTÁRIOS DOS ARQUIVOS:
 ${(input.comments || []).slice(0, 8).join(" | ").slice(0, 2000) || "Nenhum comentário relevante"}
 
@@ -139,7 +163,7 @@ Determine:
 1. ORDER final (1, 3, 4 ou 5)
 2. LEVEL (1-5)
 3. BADGE (Normal, Hard, Extreme ou Good)
-4. Explicação curta em português brasileiro
+4. Explicação curta em português brasileiro (mencione a agressividade da IA se relevante)
 5. Confiança de 0 a 100`;
 
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
