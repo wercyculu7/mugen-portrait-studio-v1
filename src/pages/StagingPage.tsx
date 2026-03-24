@@ -604,6 +604,12 @@ function CharacterEditPanel({ char }: { char: StagingCharacter }) {
                   <span className="text-muted-foreground">Nome IA:</span>
                   <Badge className="font-semibold">{aiData.rename.displayName}</Badge>
                 </div>
+                {aiData.rename.knownAs && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-muted-foreground">Conhecido como:</span>
+                    <Badge variant="outline" className="font-semibold italic">{aiData.rename.knownAs}</Badge>
+                  </div>
+                )}
                 <div className="flex items-center gap-2">
                   <span className="text-muted-foreground">Franquia:</span>
                   <Badge variant="secondary">{aiData.rename.franchise}</Badge>
