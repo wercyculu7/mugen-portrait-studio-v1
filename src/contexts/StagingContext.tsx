@@ -383,34 +383,46 @@ export function StagingProvider({ children }: { children: ReactNode }) {
             fallbackReason: movelistResultData.debug.fallbackReason,
           }, movelistResultData);
 
-          // If no description found locally, search the internet
+          // If no description found locally, or local description is non-English, search/translate externally
           if (movelistResultData.needsInternetDescription) {
             addAILog(char.id, 'description-internet-search', {
               characterName: movelistName,
               franchise: renameResult.franchise || '',
-              reason: 'Nenhuma descrição encontrada nos arquivos locais',
+              author: char.parsedData.def?.author || '',
+              localDescriptionPresent: movelistResultData.debug.descriptionSource === 'local',
+              localDescriptionDetails: movelistResultData.debug.descriptionDetails,
+              reason: 'Descrição ausente ou precisa ser convertida para inglês',
             }, { status: 'searching...' });
 
             try {
+              const localDescriptionMatch = movelistResultData.movelistDat.match(/<#f0f000>:Descrição:<\/>([\s\S]*?)\n\n<#f0f000>:/);
+              const localDescription = localDescriptionMatch?.[1]?.trim() || '';
+
               const { data: descData, error: descError } = await supabase.functions.invoke('search-character-description', {
                 body: {
                   characterName: movelistName,
                   franchise: renameResult.franchise || '',
                   author: char.parsedData.def?.author || '',
+                  localDescription,
                 },
               });
 
               if (!descError && descData?.found && descData?.description) {
                 movelistResultData = injectInternetDescription(movelistResultData, descData.description, descData.source || 'internet');
                 setAIResult(char.id, 'movelist', movelistResultData);
+                if (descData?.author && !char.knownAs) {
+                  setCharacters(prev => prev.map(c => c.id === char.id ? { ...c, knownAs: c.knownAs, displayName: c.displayName } : c));
+                }
                 addAILog(char.id, 'description-internet-found', {
                   characterName: movelistName,
                   source: descData.source,
+                  usedLocalDescription: Boolean(localDescription),
                 }, {
                   found: true,
-                  descriptionPreview: descData.description.slice(0, 200),
+                  descriptionPreview: descData.description.slice(0, 300),
                   descriptionSource: 'internet',
                   descriptionDetails: `Fonte: ${descData.source}`,
+                  author: descData.author || null,
                 });
               } else {
                 addAILog(char.id, 'description-internet-notfound', {
@@ -419,7 +431,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
                 }, {
                   found: false,
                   descriptionSource: 'none',
-                  descriptionDetails: 'IA não encontrou descrição na internet. Sem descrição.',
+                  descriptionDetails: 'Busca externa não retornou descrição útil.',
                 });
               }
             } catch (descErr) {
