@@ -52,6 +52,7 @@ function StagingPageContent() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [parentFolder, setParentFolder] = useState('originais');
   const [dragOver, setDragOver] = useState(false);
+  const [logCharId, setLogCharId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const filteredChars = ctx.getFilteredCharacters(filter);
