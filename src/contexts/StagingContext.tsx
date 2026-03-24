@@ -295,7 +295,13 @@ export function StagingProvider({ children }: { children: ReactNode }) {
 
           setAIResult(char.id, 'rename', normalizedRename);
           setCharacters(prev => prev.map(c =>
-            c.id === char.id ? { ...c, displayName: normalizedRename.displayName, finalName: normalizedRename.folderName } : c
+            c.id === char.id ? {
+              ...c,
+              displayName: normalizedRename.displayName,
+              finalName: normalizedRename.folderName,
+              knownAs: normalizedRename.knownAs || c.knownAs,
+            } : c
+          ));
           ));
         }
         setAIResult(char.id, 'isRenaming', false);
