@@ -146,7 +146,7 @@ Determine:
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "gpt-4o-mini",
+        model: "gpt-4.1",
         messages: [
           { role: "system", content: "Você é um analista de dificuldade de personagens MUGEN. Sempre responda usando a ferramenta classify_difficulty. Escreva o reasoning em português brasileiro." },
           { role: "user", content: prompt },
