@@ -1,6 +1,6 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { FolderUp, CheckCircle, Loader2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { MugenLayout } from '@/components/MugenLayout';
 import { PortraitCompositor } from '@/components/PortraitCompositor';
 import { PortraitBanner9000 } from '@/components/PortraitBanner9000';
@@ -9,8 +9,6 @@ import { PortraitFull9003 } from '@/components/PortraitFull9003';
 import { SffProcessor } from '@/components/SffProcessor';
 import { getManifest } from '@/lib/portraitManifest';
 import { Button } from '@/components/ui/button';
-
-
 
 export default function PortraitGeneratorPage() {
   const [searchParams] = useSearchParams();
@@ -21,13 +19,7 @@ export default function PortraitGeneratorPage() {
   const [sharedCharImg, setSharedCharImg] = useState<HTMLImageElement | null>(null);
   const [sharedTexts, setSharedTexts] = useState<Record<string, string>>({});
   const [bannerCharAlign, setBannerCharAlign] = useState({ scale: 2.40, offsetX: 0, offsetY: -75 });
-
-  // Bulk upload state
-  const bulkInputRef = useRef<HTMLInputElement>(null);
-  const [bulkUploading, setBulkUploading] = useState(false);
-  const [bulkProgress, setBulkProgress] = useState('');
-  const [bulkDone, setBulkDone] = useState(false);
-  const [bulkLocalFiles, setBulkLocalFiles] = useState<File[]>([]);
+  const [clearKey, setClearKey] = useState(0);
 
   const handleCharChange = useCallback((img: HTMLImageElement | null) => {
     setSharedCharImg(img);
@@ -37,20 +29,10 @@ export default function PortraitGeneratorPage() {
     setSharedTexts(texts);
   }, []);
 
-  const handleBulkUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-
-    const selectedFiles = Array.from(files).filter(file => file.name.toLowerCase().endsWith('.png'));
-    setBulkUploading(true);
-    setBulkDone(false);
-    setBulkLocalFiles(selectedFiles);
-    setBulkProgress(`${selectedFiles.length} arquivos carregados localmente`);
-
-    if (bulkInputRef.current) bulkInputRef.current.value = '';
-
-    setBulkUploading(false);
-    setBulkDone(true);
+  const handleClearCharacter = useCallback(() => {
+    setSharedCharImg(null);
+    setSharedTexts({});
+    setClearKey(k => k + 1);
   }, []);
 
   return (
