@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { MugenLayout } from '@/components/MugenLayout';
 import { useStagingContext } from '@/contexts/StagingContext';
 import { type StagingCharacter, type StagingStatus, type CharacterName, buildFinalName } from '@/types/staging';
