@@ -1511,7 +1511,7 @@ export function PortraitCompositor({ manifest, className, initialGameId, onChara
       abilityBarImgEl,
       sharedCharacterContentBounds,
       exportAbilityTexts,
-      SUPERSAMPLE,
+      1,
     );
 
     // Export the full 2x resolution PNG directly — NO downscale, lossless
