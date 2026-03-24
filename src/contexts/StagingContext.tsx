@@ -239,6 +239,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
           nameStructure,
           finalName,
           displayName: data.def?.displayname || data.folderName,
+          knownAs: '',
           classification,
           classificationSuggested: classification,
           detectedPowers: detectedPwrs,
