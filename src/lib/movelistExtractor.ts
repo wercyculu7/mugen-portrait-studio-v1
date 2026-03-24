@@ -17,12 +17,16 @@ export interface MovelistDebugInfo {
   extractedSections: string[];
   fallbackReason: string;
   fallbackUsed: 'none' | 'cmd' | 'empty';
+  descriptionSource: 'local' | 'internet' | 'none';
+  descriptionDetails: string; // e.g. "Encontrado em readme.txt, seção 'Enredo'" or "Buscado via IA: Street Fighter"
 }
 
 export interface MovelistResult {
   movelistDat: string;
   confidence: number;
   debug: MovelistDebugInfo;
+  /** If description was not found locally, this flag tells the caller to search the internet */
+  needsInternetDescription?: boolean;
 }
 
 // ==================== COMMAND CONVERSION ====================
