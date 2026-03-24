@@ -2,7 +2,12 @@ import { useState, useCallback, useRef } from 'react';
 import { MugenLayout } from '@/components/MugenLayout';
 import { StagingProvider, useStagingContext } from '@/contexts/StagingContext';
 import { type StagingCharacter, type StagingStatus, type CharacterName, buildFinalName } from '@/types/staging';
-import { Upload, Search, Check, AlertTriangle, Clock, Filter, FileText, Trash2, ChevronUp, ChevronDown, Loader2, Shield, Heart, Zap, Swords, Flame, Snowflake, BoltIcon as Lightning, Wind, Droplets, Moon, Sun, Skull, Brain, Sparkles, Eye } from 'lucide-react';
+import {
+  Upload, Search, Check, AlertTriangle, Clock, Filter, FileText, Trash2,
+  ChevronUp, ChevronDown, Loader2, Shield, Heart, Zap, Swords, Flame,
+  Snowflake, Wind, Droplets, Moon, Sun, Skull, Brain, Sparkles, Eye,
+  Wand2, Download, ScrollText
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -12,19 +17,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { toast } from 'sonner';
+import { supabase } from '@/integrations/supabase/client';
+import { CharacterTypePanel, type ClassifyResult } from '@/components/CharacterTypePanel';
+import { MovelistPanel, type MovelistResult } from '@/components/MovelistPanel';
+import { DifficultyPanel, type DifficultyResult } from '@/components/DifficultyPanel';
 
 // Power icons map
 const powerIcons: Record<string, any> = {
-  'Fogo': Flame,
-  'Gelo': Snowflake,
-  'Eletricidade': Lightning,
-  'Vento': Wind,
-  'Água': Droplets,
-  'Trevas': Moon,
-  'Luz': Sun,
-  'Veneno': Skull,
-  'Psíquico': Brain,
-  'Ki/Energia': Sparkles,
+  'Fogo': Flame, 'Gelo': Snowflake, 'Vento': Wind, 'Água': Droplets,
+  'Trevas': Moon, 'Luz': Sun, 'Veneno': Skull, 'Psíquico': Brain,
+  'Ki/Energia': Sparkles, 'Eletricidade': Zap,
 };
 
 const classificationColors: Record<string, string> = {
@@ -35,9 +37,7 @@ const classificationColors: Record<string, string> = {
 };
 
 const statusIcons: Record<StagingStatus, any> = {
-  pendente: Clock,
-  aprovado: Check,
-  ajustar: AlertTriangle,
+  pendente: Clock, aprovado: Check, ajustar: AlertTriangle,
 };
 
 const statusColors: Record<StagingStatus, string> = {
@@ -45,6 +45,15 @@ const statusColors: Record<StagingStatus, string> = {
   aprovado: 'bg-green-500/20 text-green-400 border-green-500/30',
   ajustar: 'bg-red-500/20 text-red-400 border-red-500/30',
 };
+
+interface RenameResult {
+  displayName: string;
+  slug: string;
+  folderName: string;
+  franchise: string;
+  confidence: number;
+  reasoning: string;
+}
 
 function StagingPageContent() {
   const ctx = useStagingContext();
@@ -69,10 +78,8 @@ function StagingPageContent() {
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     setDragOver(false);
-    // Check for folder via webkitGetAsEntry
-    const items = e.dataTransfer.items;
     const files: File[] = [];
-    
+    const items = e.dataTransfer.items;
     if (items) {
       for (let i = 0; i < items.length; i++) {
         const file = items[i].getAsFile();
@@ -83,7 +90,6 @@ function StagingPageContent() {
         files.push(e.dataTransfer.files[i]);
       }
     }
-    
     handleFiles(files);
   }, [handleFiles]);
 
@@ -94,7 +100,6 @@ function StagingPageContent() {
       return;
     }
     toast.success('Todos os personagens validados! Pronto para aplicar.');
-    // Future: trigger actual file renaming here
   }, [ctx]);
 
   return (
@@ -166,14 +171,13 @@ function StagingPageContent() {
 
         {ctx.characters.length > 0 && (
           <Tabs defaultValue="list" className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between flex-wrap gap-2">
               <TabsList>
                 <TabsTrigger value="list">Lista ({ctx.characters.length})</TabsTrigger>
                 <TabsTrigger value="preview">Select.def Preview</TabsTrigger>
               </TabsList>
 
               <div className="flex items-center gap-2">
-                {/* Filter */}
                 <Select value={filter} onValueChange={(v) => setFilter(v as any)}>
                   <SelectTrigger className="w-36 h-8 text-xs">
                     <Filter className="w-3 h-3 mr-1" />
@@ -187,7 +191,6 @@ function StagingPageContent() {
                   </SelectContent>
                 </Select>
 
-                {/* Counters */}
                 <Badge variant="outline" className="text-xs gap-1">
                   <Clock className="w-3 h-3 text-yellow-400" />
                   {ctx.characters.filter(c => c.status === 'pendente').length}
@@ -249,11 +252,7 @@ function StagingPageContent() {
                                     <div className="flex gap-1 mt-0.5">
                                       {char.detectedPowers.map(p => {
                                         const Icon = powerIcons[p] || Sparkles;
-                                        return (
-                                          <span key={p} className="text-[10px] text-muted-foreground flex items-center gap-0.5">
-                                            <Icon className="w-3 h-3" />
-                                          </span>
-                                        );
+                                        return <Icon key={p} className="w-3 h-3 text-muted-foreground" />;
                                       })}
                                     </div>
                                   )}
@@ -274,9 +273,7 @@ function StagingPageContent() {
                                   </span>
                                 </TableCell>
                                 <TableCell>
-                                  <Badge variant="outline" className="text-[10px] px-1.5">
-                                    L{char.level}
-                                  </Badge>
+                                  <Badge variant="outline" className="text-[10px] px-1.5">L{char.level}</Badge>
                                 </TableCell>
                                 <TableCell>
                                   <Badge className={`text-[10px] px-1.5 border ${classificationColors[char.classification]}`}>
@@ -291,32 +288,17 @@ function StagingPageContent() {
                                 </TableCell>
                                 <TableCell>
                                   <div className="flex gap-0.5">
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-6 w-6"
+                                    <Button variant="ghost" size="icon" className="h-6 w-6"
                                       onClick={(e) => { e.stopPropagation(); ctx.reorderCharacter(char.id, char.order - 1); }}
                                       disabled={char.order <= 1}
-                                    >
-                                      <ChevronUp className="w-3 h-3" />
-                                    </Button>
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-6 w-6"
+                                    ><ChevronUp className="w-3 h-3" /></Button>
+                                    <Button variant="ghost" size="icon" className="h-6 w-6"
                                       onClick={(e) => { e.stopPropagation(); ctx.reorderCharacter(char.id, char.order + 1); }}
                                       disabled={char.order >= ctx.characters.length}
-                                    >
-                                      <ChevronDown className="w-3 h-3" />
-                                    </Button>
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-6 w-6 text-destructive"
+                                    ><ChevronDown className="w-3 h-3" /></Button>
+                                    <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive"
                                       onClick={(e) => { e.stopPropagation(); ctx.removeCharacter(char.id); }}
-                                    >
-                                      <Trash2 className="w-3 h-3" />
-                                    </Button>
+                                    ><Trash2 className="w-3 h-3" /></Button>
                                   </div>
                                 </TableCell>
                               </TableRow>
@@ -347,11 +329,8 @@ function StagingPageContent() {
               <div className="flex justify-end gap-3">
                 <Button variant="outline" onClick={() => {
                   const { valid, errors } = ctx.validateBeforeApply();
-                  if (valid) {
-                    toast.success('Tudo validado! Pode aplicar.');
-                  } else {
-                    errors.forEach(e => toast.error(e));
-                  }
+                  if (valid) toast.success('Tudo validado! Pode aplicar.');
+                  else errors.forEach(e => toast.error(e));
                 }}>
                   <Search className="w-4 h-4 mr-1.5" /> Validar
                 </Button>
@@ -385,198 +364,312 @@ function StagingPageContent() {
   );
 }
 
-/** Detail/edit panel for a single character */
+/** Detail/edit panel for a single character — includes AI functions */
 function CharacterEditPanel({ char }: { char: StagingCharacter }) {
   const ctx = useStagingContext();
+  const [renameResult, setRenameResult] = useState<RenameResult | null>(null);
+  const [classifyResult, setClassifyResult] = useState<ClassifyResult | null>(null);
+  const [movelistResult, setMovelistResult] = useState<MovelistResult | null>(null);
+  const [difficultyResult, setDifficultyResult] = useState<DifficultyResult | null>(null);
+  const [isRenaming, setIsRenaming] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
+  const [activeTab, setActiveTab] = useState('edit');
 
   const handleNameChange = (field: keyof CharacterName, value: string | number) => {
     const updated = { ...char.nameStructure, [field]: value };
     ctx.updateCharacterName(char.id, updated);
   };
 
+  // AI Rename
+  const handleAIRename = useCallback(async () => {
+    if (!char.parsedData.def) return;
+    setIsRenaming(true);
+    try {
+      const moveNames = char.parsedData.cmd?.commands.map(c => c.name) || [];
+      const { data, error } = await supabase.functions.invoke('rename-character', {
+        body: {
+          name: char.parsedData.def.name,
+          displayname: char.parsedData.def.displayname,
+          author: char.parsedData.def.author,
+          folderName: char.originalFolderName,
+          comments: char.parsedData.def.comments,
+          moveNames,
+        },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setRenameResult(data as RenameResult);
+      // Apply AI name to staging
+      ctx.updateCharacter(char.id, {
+        displayName: data.displayName,
+        finalName: data.folderName,
+      });
+      toast.success(`IA identificou: ${data.displayName} (${data.franchise})`);
+    } catch (err: any) {
+      console.error(err);
+      toast.error(err.message || 'Erro ao renomear com IA');
+    } finally {
+      setIsRenaming(false);
+    }
+  }, [char, ctx]);
+
+  // Download renamed ZIP
+  const handleDownloadRenamed = useCallback(async () => {
+    if (!char.originalZipFile || !char.parsedData) return;
+    setIsDownloading(true);
+    try {
+      const JSZip = (await import('jszip')).default;
+      const zip = await JSZip.loadAsync(char.originalZipFile);
+      const newZip = new JSZip();
+      const oldPrefix = char.originalFolderName;
+      const newFolder = char.finalName;
+      const defFile = char.parsedData.files.find(f => f.type === 'def');
+      const oldDefName = defFile?.name.split('/').pop()?.replace('.def', '') || oldPrefix;
+
+      for (const [path, entry] of Object.entries(zip.files)) {
+        if (entry.dir) continue;
+        let newPath = path;
+        if (path.startsWith(oldPrefix + '/') || path.startsWith(oldPrefix + '\\')) {
+          newPath = newFolder + '/' + path.slice(oldPrefix.length + 1);
+        }
+        const fileName = newPath.split('/').pop() || '';
+        if (fileName.toLowerCase() === oldDefName.toLowerCase() + '.def') {
+          const dir = newPath.substring(0, newPath.lastIndexOf('/') + 1);
+          newPath = dir + newFolder + '.def';
+        }
+        const content = await entry.async('uint8array');
+        if (newPath.endsWith('.def')) {
+          const text = new TextDecoder().decode(content);
+          const updated = text
+            .replace(/^(name\s*=\s*).*$/mi, `$1"${char.displayName}"`)
+            .replace(/^(displayname\s*=\s*).*$/mi, `$1"${char.displayName}"`);
+          newZip.file(newPath, updated);
+        } else {
+          newZip.file(newPath, content);
+        }
+      }
+      const blob = await newZip.generateAsync({ type: 'blob' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${newFolder}.zip`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success('ZIP renomeado baixado!');
+    } catch (err) {
+      console.error(err);
+      toast.error('Erro ao gerar ZIP renomeado');
+    } finally {
+      setIsDownloading(false);
+    }
+  }, [char]);
+
   return (
-    <Card className="p-4 space-y-4">
-      <h3 className="font-semibold text-sm text-foreground">Editar Personagem</h3>
+    <div className="space-y-3">
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <TabsList className="w-full grid grid-cols-4">
+          <TabsTrigger value="edit" className="text-xs">Editar</TabsTrigger>
+          <TabsTrigger value="ai" className="text-xs">IA</TabsTrigger>
+          <TabsTrigger value="moves" className="text-xs">Golpes</TabsTrigger>
+          <TabsTrigger value="diff" className="text-xs">Dificuldade</TabsTrigger>
+        </TabsList>
 
-      {/* Original info */}
-      <div className="text-xs space-y-1">
-        <div className="flex justify-between">
-          <span className="text-muted-foreground">Original:</span>
-          <span className="font-mono">{char.originalFolderName}</span>
-        </div>
-        <div className="flex justify-between">
-          <span className="text-muted-foreground">Display original:</span>
-          <span className="font-mono">{char.originalDisplayName}</span>
-        </div>
-      </div>
+        {/* EDIT TAB */}
+        <TabsContent value="edit">
+          <Card className="p-4 space-y-4">
+            <h3 className="font-semibold text-sm text-foreground">Editar Personagem</h3>
 
-      {/* Name structure editor */}
-      <div className="space-y-2">
-        <label className="text-xs font-medium text-muted-foreground">Estrutura do Nome (JSON)</label>
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <label className="text-[10px] text-muted-foreground">Base</label>
-            <Input
-              value={char.nameStructure.base}
-              onChange={e => handleNameChange('base', e.target.value)}
-              className="h-8 text-xs font-mono"
-            />
-          </div>
-          <div>
-            <label className="text-[10px] text-muted-foreground">Versão</label>
-            <Input
-              value={char.nameStructure.version}
-              onChange={e => handleNameChange('version', e.target.value)}
-              className="h-8 text-xs font-mono"
-            />
-          </div>
-          <div>
-            <label className="text-[10px] text-muted-foreground">Estilo</label>
-            <Input
-              value={char.nameStructure.style}
-              onChange={e => handleNameChange('style', e.target.value)}
-              className="h-8 text-xs font-mono"
-              placeholder="cvs, svc, etc"
-            />
-          </div>
-          <div>
-            <label className="text-[10px] text-muted-foreground">V (número)</label>
-            <Input
-              type="number"
-              min={0}
-              value={char.nameStructure.vNumber}
-              onChange={e => handleNameChange('vNumber', parseInt(e.target.value) || 0)}
-              className="h-8 text-xs font-mono"
-            />
-          </div>
-        </div>
-        <div className="flex items-center gap-2 mt-1">
-          <span className="text-[10px] text-muted-foreground">Resultado:</span>
-          <Badge className="font-mono text-xs">{char.finalName}</Badge>
-        </div>
-      </div>
-
-      {/* Display name */}
-      <div>
-        <label className="text-xs font-medium text-muted-foreground">Display Name</label>
-        <Input
-          value={char.displayName}
-          onChange={e => ctx.updateCharacter(char.id, { displayName: e.target.value })}
-          className="h-8 text-xs mt-1"
-        />
-      </div>
-
-      {/* Stats */}
-      <div className="grid grid-cols-2 gap-2">
-        <div className="flex items-center gap-1.5 text-xs">
-          <Heart className="w-3.5 h-3.5 text-red-400" />
-          <span className="text-muted-foreground">Life:</span>
-          <span className="font-mono font-semibold">{char.life}</span>
-        </div>
-        <div className="flex items-center gap-1.5 text-xs">
-          <Zap className="w-3.5 h-3.5 text-yellow-400" />
-          <span className="text-muted-foreground">Power:</span>
-          <span className="font-mono font-semibold">{char.power}</span>
-        </div>
-        <div className="flex items-center gap-1.5 text-xs">
-          <Swords className="w-3.5 h-3.5 text-orange-400" />
-          <span className="text-muted-foreground">Atk:</span>
-          <span className="font-mono font-semibold">{char.attack}</span>
-        </div>
-        <div className="flex items-center gap-1.5 text-xs">
-          <Shield className="w-3.5 h-3.5 text-blue-400" />
-          <span className="text-muted-foreground">Def:</span>
-          <span className="font-mono font-semibold">{char.defence}</span>
-        </div>
-      </div>
-
-      {/* Level & Classification */}
-      <div className="flex items-center gap-3">
-        <div className="flex items-center gap-1">
-          <span className="text-xs text-muted-foreground">Level:</span>
-          <Badge variant="outline" className="text-xs">L{char.level}</Badge>
-        </div>
-        <Select
-          value={char.classification}
-          onValueChange={v => ctx.updateCharacter(char.id, { classification: v as any })}
-        >
-          <SelectTrigger className="h-7 w-28 text-[10px]">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="normal">NORMAL</SelectItem>
-            <SelectItem value="hard">HARD</SelectItem>
-            <SelectItem value="extreme">EXTREME</SelectItem>
-            <SelectItem value="god">GOD</SelectItem>
-          </SelectContent>
-        </Select>
-        {char.classification !== char.classificationSuggested && (
-          <span className="text-[10px] text-muted-foreground">(sugerido: {char.classificationSuggested})</span>
-        )}
-      </div>
-
-      {/* Powers */}
-      {char.detectedPowers.length > 0 && (
-        <div>
-          <label className="text-xs font-medium text-muted-foreground">Poderes Detectados</label>
-          <div className="flex flex-wrap gap-1 mt-1">
-            {char.detectedPowers.map(p => {
-              const Icon = powerIcons[p] || Sparkles;
-              return (
-                <Badge key={p} variant="secondary" className="text-[10px] gap-1">
-                  <Icon className="w-3 h-3" /> {p}
-                </Badge>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Problems */}
-      {char.problems.length > 0 && (
-        <div>
-          <label className="text-xs font-medium text-destructive">Possíveis Problemas</label>
-          <div className="space-y-1 mt-1">
-            {char.problems.map((p, i) => (
-              <div key={i} className="flex items-center gap-1.5 text-xs text-destructive">
-                <AlertTriangle className="w-3 h-3" /> {p}
+            {/* Original info */}
+            <div className="text-xs space-y-1">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Original:</span>
+                <span className="font-mono">{char.originalFolderName}</span>
               </div>
-            ))}
-          </div>
-        </div>
-      )}
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Display original:</span>
+                <span className="font-mono">{char.originalDisplayName}</span>
+              </div>
+            </div>
 
-      {/* Status buttons */}
-      <div className="space-y-2 pt-2 border-t border-border">
-        <label className="text-xs font-medium text-muted-foreground">Status</label>
-        <div className="flex gap-2">
-          <Button
-            size="sm"
-            variant={char.status === 'aprovado' ? 'default' : 'outline'}
-            onClick={() => ctx.setStatus(char.id, 'aprovado')}
-            className="flex-1 text-xs h-8"
-          >
-            <Check className="w-3.5 h-3.5 mr-1" /> Aprovado
-          </Button>
-          <Button
-            size="sm"
-            variant={char.status === 'ajustar' ? 'destructive' : 'outline'}
-            onClick={() => ctx.setStatus(char.id, 'ajustar')}
-            className="flex-1 text-xs h-8"
-          >
-            <AlertTriangle className="w-3.5 h-3.5 mr-1" /> Ajustar
-          </Button>
-          <Button
-            size="sm"
-            variant={char.status === 'pendente' ? 'secondary' : 'outline'}
-            onClick={() => ctx.setStatus(char.id, 'pendente')}
-            className="flex-1 text-xs h-8"
-          >
-            <Clock className="w-3.5 h-3.5 mr-1" /> Pendente
-          </Button>
-        </div>
-      </div>
-    </Card>
+            {/* Name structure editor */}
+            <div className="space-y-2">
+              <label className="text-xs font-medium text-muted-foreground">Estrutura do Nome (JSON)</label>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[10px] text-muted-foreground">Base</label>
+                  <Input value={char.nameStructure.base} onChange={e => handleNameChange('base', e.target.value)} className="h-8 text-xs font-mono" />
+                </div>
+                <div>
+                  <label className="text-[10px] text-muted-foreground">Versão</label>
+                  <Input value={char.nameStructure.version} onChange={e => handleNameChange('version', e.target.value)} className="h-8 text-xs font-mono" />
+                </div>
+                <div>
+                  <label className="text-[10px] text-muted-foreground">Estilo</label>
+                  <Input value={char.nameStructure.style} onChange={e => handleNameChange('style', e.target.value)} className="h-8 text-xs font-mono" placeholder="cvs, svc, etc" />
+                </div>
+                <div>
+                  <label className="text-[10px] text-muted-foreground">V (número)</label>
+                  <Input type="number" min={0} value={char.nameStructure.vNumber} onChange={e => handleNameChange('vNumber', parseInt(e.target.value) || 0)} className="h-8 text-xs font-mono" />
+                </div>
+              </div>
+              <div className="flex items-center gap-2 mt-1">
+                <span className="text-[10px] text-muted-foreground">Resultado:</span>
+                <Badge className="font-mono text-xs">{char.finalName}</Badge>
+              </div>
+            </div>
+
+            {/* Display name */}
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Display Name</label>
+              <Input value={char.displayName} onChange={e => ctx.updateCharacter(char.id, { displayName: e.target.value })} className="h-8 text-xs mt-1" />
+            </div>
+
+            {/* Stats */}
+            <div className="grid grid-cols-2 gap-2">
+              <div className="flex items-center gap-1.5 text-xs"><Heart className="w-3.5 h-3.5 text-red-400" /><span className="text-muted-foreground">Life:</span><span className="font-mono font-semibold">{char.life}</span></div>
+              <div className="flex items-center gap-1.5 text-xs"><Zap className="w-3.5 h-3.5 text-yellow-400" /><span className="text-muted-foreground">Power:</span><span className="font-mono font-semibold">{char.power}</span></div>
+              <div className="flex items-center gap-1.5 text-xs"><Swords className="w-3.5 h-3.5 text-orange-400" /><span className="text-muted-foreground">Atk:</span><span className="font-mono font-semibold">{char.attack}</span></div>
+              <div className="flex items-center gap-1.5 text-xs"><Shield className="w-3.5 h-3.5 text-blue-400" /><span className="text-muted-foreground">Def:</span><span className="font-mono font-semibold">{char.defence}</span></div>
+            </div>
+
+            {/* Level & Classification */}
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-1">
+                <span className="text-xs text-muted-foreground">Level:</span>
+                <Badge variant="outline" className="text-xs">L{char.level}</Badge>
+              </div>
+              <Select value={char.classification} onValueChange={v => ctx.updateCharacter(char.id, { classification: v as any })}>
+                <SelectTrigger className="h-7 w-28 text-[10px]"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="normal">NORMAL</SelectItem>
+                  <SelectItem value="hard">HARD</SelectItem>
+                  <SelectItem value="extreme">EXTREME</SelectItem>
+                  <SelectItem value="god">GOD</SelectItem>
+                </SelectContent>
+              </Select>
+              {char.classification !== char.classificationSuggested && (
+                <span className="text-[10px] text-muted-foreground">(sugerido: {char.classificationSuggested})</span>
+              )}
+            </div>
+
+            {/* Powers */}
+            {char.detectedPowers.length > 0 && (
+              <div>
+                <label className="text-xs font-medium text-muted-foreground">Poderes Detectados</label>
+                <div className="flex flex-wrap gap-1 mt-1">
+                  {char.detectedPowers.map(p => {
+                    const Icon = powerIcons[p] || Sparkles;
+                    return <Badge key={p} variant="secondary" className="text-[10px] gap-1"><Icon className="w-3 h-3" /> {p}</Badge>;
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Problems */}
+            {char.problems.length > 0 && (
+              <div>
+                <label className="text-xs font-medium text-destructive">Possíveis Problemas</label>
+                <div className="space-y-1 mt-1">
+                  {char.problems.map((p, i) => (
+                    <div key={i} className="flex items-center gap-1.5 text-xs text-destructive">
+                      <AlertTriangle className="w-3 h-3" /> {p}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Status buttons */}
+            <div className="space-y-2 pt-2 border-t border-border">
+              <label className="text-xs font-medium text-muted-foreground">Status</label>
+              <div className="flex gap-2">
+                <Button size="sm" variant={char.status === 'aprovado' ? 'default' : 'outline'} onClick={() => ctx.setStatus(char.id, 'aprovado')} className="flex-1 text-xs h-8">
+                  <Check className="w-3.5 h-3.5 mr-1" /> Aprovado
+                </Button>
+                <Button size="sm" variant={char.status === 'ajustar' ? 'destructive' : 'outline'} onClick={() => ctx.setStatus(char.id, 'ajustar')} className="flex-1 text-xs h-8">
+                  <AlertTriangle className="w-3.5 h-3.5 mr-1" /> Ajustar
+                </Button>
+                <Button size="sm" variant={char.status === 'pendente' ? 'secondary' : 'outline'} onClick={() => ctx.setStatus(char.id, 'pendente')} className="flex-1 text-xs h-8">
+                  <Clock className="w-3.5 h-3.5 mr-1" /> Pendente
+                </Button>
+              </div>
+            </div>
+
+            {/* Download ZIP */}
+            <Button onClick={handleDownloadRenamed} disabled={isDownloading} size="sm" className="w-full" variant="outline">
+              {isDownloading ? (
+                <><Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> Gerando...</>
+              ) : (
+                <><Download className="w-4 h-4 mr-1.5" /> Baixar ZIP Renomeado</>
+              )}
+            </Button>
+          </Card>
+        </TabsContent>
+
+        {/* AI TAB — Rename + Classify */}
+        <TabsContent value="ai" className="space-y-3">
+          {/* AI Rename */}
+          <Card className="p-4 space-y-3 border-primary/30 bg-primary/5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Wand2 className="w-4 h-4 text-primary" />
+                <h3 className="font-semibold text-sm text-foreground">Renomeação (IA)</h3>
+              </div>
+              <Button onClick={handleAIRename} disabled={isRenaming} size="sm" variant="outline" className="text-xs h-7">
+                {isRenaming ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <><Wand2 className="w-3.5 h-3.5 mr-1" /> Identificar</>}
+              </Button>
+            </div>
+            {renameResult && (
+              <div className="space-y-2 text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="text-muted-foreground">Nome IA:</span>
+                  <Badge className="font-semibold">{renameResult.displayName}</Badge>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-muted-foreground">Franquia:</span>
+                  <Badge variant="secondary">{renameResult.franchise}</Badge>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-muted-foreground">Confiança:</span>
+                  <Badge variant={renameResult.confidence >= 80 ? "default" : "secondary"}>{renameResult.confidence}%</Badge>
+                </div>
+                <p className="text-muted-foreground italic">{renameResult.reasoning}</p>
+              </div>
+            )}
+            {!renameResult && !isRenaming && (
+              <p className="text-xs text-muted-foreground">A IA identifica o personagem e sugere o nome padronizado.</p>
+            )}
+          </Card>
+
+          {/* Type Classification */}
+          <CharacterTypePanel
+            charData={char.parsedData}
+            classifyResult={classifyResult}
+            onClassified={setClassifyResult}
+          />
+        </TabsContent>
+
+        {/* MOVES TAB */}
+        <TabsContent value="moves">
+          <MovelistPanel
+            charData={char.parsedData}
+            movelistResult={movelistResult}
+            onGenerated={setMovelistResult}
+          />
+        </TabsContent>
+
+        {/* DIFFICULTY TAB */}
+        <TabsContent value="diff">
+          <DifficultyPanel
+            charData={char.parsedData}
+            originalFile={char.originalZipFile}
+            difficultyResult={difficultyResult}
+            onClassified={setDifficultyResult}
+            renameSlug={char.finalName}
+          />
+        </TabsContent>
+      </Tabs>
+    </div>
   );
 }
 
