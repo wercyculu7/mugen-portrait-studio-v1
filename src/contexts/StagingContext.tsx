@@ -504,6 +504,59 @@ export function StagingProvider({ children }: { children: ReactNode }) {
           setAIResult(char.id, 'classify', normalizedClassify);
         }
         setAIResult(char.id, 'isClassifying', false);
+
+        // AUTO-RUN difficulty classification
+        try {
+          const JSZip = (await import('jszip')).default;
+          const zip = await JSZip.loadAsync(char.originalZipFile);
+          const { parseHitDefs, calculatePowerScore } = await import('@/lib/mugenHitdefParser');
+
+          let allHitDefs: ReturnType<typeof parseHitDefs> = [];
+          for (const [path, entry] of Object.entries(zip.files)) {
+            if (entry.dir) continue;
+            const ext = path.split('.').pop()?.toLowerCase();
+            if (ext === 'st' || ext === 'cns') {
+              const content = await entry.async('string');
+              allHitDefs = allHitDefs.concat(parseHitDefs(content));
+            }
+          }
+
+          const stats = {
+            life: char.life,
+            power: char.power,
+            attack: char.attack,
+            defence: char.defence,
+          };
+          const powerScore = calculatePowerScore(allHitDefs, stats);
+
+          const { data: diffData, error: diffError } = await supabase.functions.invoke('classify-difficulty', {
+            body: {
+              name: char.parsedData.def?.name,
+              displayname: char.parsedData.def?.displayname,
+              stats,
+              hitdefAnalysis: {
+                ...powerScore.breakdown,
+                totalScore: powerScore.totalScore,
+              },
+              moveCount: char.parsedData.cmd?.commands.length || 0,
+              comments: char.parsedData.def?.comments?.slice(0, 10),
+            },
+          });
+
+          addAILog(char.id, 'difficulty-auto', { folderName: char.originalFolderName, stats }, diffData);
+          if (!diffError && diffData && !diffData.error) {
+            setAIResult(char.id, 'difficulty', {
+              order: diffData.order,
+              level: diffData.level,
+              badge: diffData.badge,
+              reasoning: diffData.reasoning,
+              confidence: diffData.confidence,
+              powerScore,
+            });
+          }
+        } catch (diffErr) {
+          console.error(`Dificuldade falhou para ${char.originalFolderName}:`, diffErr);
+        }
       } catch (err) {
         console.error(`IA falhou para ${char.originalFolderName}:`, err);
         setAIResult(char.id, 'isRenaming', false);
