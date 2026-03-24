@@ -962,7 +962,7 @@ export function PortraitCompositor({ manifest, className, initialGameId, onChara
   const [textPanelOpen, setTextPanelOpen] = useState(true);
   const [overlayMoldVariant, setOverlayMoldVariant] = useState(DEFAULT_OVERLAY_VARIANT);
   const [overlayMoldImg, setOverlayMoldImg] = useState<HTMLImageElement | null>(null);
-  const [psdExtractResult, setPsdExtractResult] = useState<string | null>(null);
+  
   const [fontsLoaded, setFontsLoaded] = useState(false);
   const [abilityTypeIds, setAbilityTypeIds] = useState<[string, string, string]>(['', '', '']);
   const [abilityDropdownOpen, setAbilityDropdownOpen] = useState<number | null>(null);
