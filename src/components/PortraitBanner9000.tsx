@@ -107,7 +107,7 @@ interface Props {
   onCharAlignChange?: (align: { scale: number; offsetX: number; offsetY: number }) => void;
 }
 
-export function PortraitBanner9000({ characterImage, characterName, className }: Props) {
+export function PortraitBanner9000({ characterImage, characterName, className, onCharAlignChange }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const panRef = useRef<{ pid: number; sx: number; sy: number; sl: number; st: number } | null>(null);
