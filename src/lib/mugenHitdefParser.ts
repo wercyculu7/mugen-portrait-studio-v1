@@ -204,12 +204,22 @@ export function calculatePowerScore(
   const hitdefCount = hitdefs.length;
   const ai = aiData || { aiCommandCount: 0, hasAIFile: false, aiChangeStateCount: 0, aiTriggerComplexity: 0 };
 
-  // AI aggressiveness score (0-30 points)
+  // AI aggressiveness score (0-50 points) — THIS IS THE DOMINANT FACTOR
   let aiScore = 0;
-  if (ai.hasAIFile) aiScore += 10;
-  aiScore += Math.min(ai.aiCommandCount / 5, 8);        // up to 8pts for AI commands
-  aiScore += Math.min(ai.aiChangeStateCount / 5, 6);     // up to 6pts for ChangeStates
-  aiScore += Math.min(ai.aiTriggerComplexity / 8, 6);    // up to 6pts for smart triggers
+  // Dedicated AI file = very aggressive character
+  if (ai.hasAIFile) aiScore += 15;
+  // AI command count (triggers with var(59), AILevel, random)
+  if (ai.aiCommandCount > 60) aiScore += 15;
+  else if (ai.aiCommandCount > 30) aiScore += 10;
+  else if (ai.aiCommandCount > 10) aiScore += 5;
+  // ChangeState count (AI decisions / attack chains)
+  if (ai.aiChangeStateCount > 40) aiScore += 10;
+  else if (ai.aiChangeStateCount > 20) aiScore += 7;
+  else if (ai.aiChangeStateCount > 10) aiScore += 3;
+  // Player reading (p2dist, p2movetype, enemynear) = GOD-level AI
+  if (ai.aiTriggerComplexity > 40) aiScore += 10;
+  else if (ai.aiTriggerComplexity > 20) aiScore += 7;
+  else if (ai.aiTriggerComplexity > 5) aiScore += 3;
   aiScore = Math.round(aiScore);
 
   if (hitdefCount === 0 && aiScore === 0) {
