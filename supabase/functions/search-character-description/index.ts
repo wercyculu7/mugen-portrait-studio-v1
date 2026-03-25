@@ -736,13 +736,13 @@ Be factual. Cite sources. Never fabricate.`,
 
     const isOriginalFlag = isOriginal ? `\n\n═══════════════════════════════════════════════════════════════
 IMPORTANT: This character is marked as ORIGINAL (from an "originais"/"originals" folder).
-- Do NOT link this character to ANY known franchise, anime, game, or media.
-- Do NOT reference real characters like Satoru Gojo, Ieyasu Tokugawa, etc.
-- Base the story ONLY on LOCAL DATA (move names, readme files, .def comments).
-- If there is no local lore, write a brief creative story based on the character's moves and fighting style.
+- The user THINKS this is an original character, but it might actually be from a franchise.
+- Write the story based on LOCAL DATA primarily (move names, readme files, .def comments).
+- If web data reveals the character is from a known franchise, still write the story — the origin detection is handled separately.
+- If there is no local lore AND no web lore, write a brief creative story based on the character's moves and fighting style.
 - Set officialName to the character's display name from the .def file as-is.
-- For knownAs, ONLY use what you find in local files. If nothing, create one based on fighting style.
-- Set knownAsSource to "local" or "created" only — NEVER "official" for original characters.
+- For knownAs, prefer what you find in local or web files. If nothing, create one based on fighting style.
+- Set knownAsSource appropriately: "official" if from wiki, "local" if from files, "created" if invented.
 ═══════════════════════════════════════════════════════════════` : '';
 
     const systemPrompt = `You are a MUGEN character archivist. You have TWO sources:
