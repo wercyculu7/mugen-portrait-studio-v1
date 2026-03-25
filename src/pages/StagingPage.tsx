@@ -313,6 +313,18 @@ function StagingPageContent() {
                                     {char.knownAs && (
                                       <span className="ml-1.5 italic text-primary/70">"{char.knownAs}"</span>
                                     )}
+                                    {char.possibleOrigin && (
+                                      <a
+                                        href={char.possibleOrigin.url || '#'}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="ml-1.5 inline-flex items-center gap-0.5 text-yellow-500 hover:text-yellow-400"
+                                        title={`Possível origem: ${char.possibleOrigin.franchise} (${char.possibleOrigin.source})`}
+                                        onClick={e => e.stopPropagation()}
+                                      >
+                                        <AlertTriangle className="w-3 h-3" />
+                                      </a>
+                                    )}
                                     {char.originalFolderName !== char.finalName && (
                                       <span className="ml-2 line-through">{char.originalFolderName}</span>
                                     )}
@@ -689,6 +701,32 @@ function CharacterEditPanel({ char, activeTab }: { char: StagingCharacter; activ
                     <span className="text-muted-foreground">⏳ Fonte não identificada</span>
                   )}
                 </p>
+              </Card>
+            )}
+
+            {/* Possible Origin Warning */}
+            {char.possibleOrigin && (
+              <Card className="p-3 space-y-1.5 bg-yellow-500/10 border-yellow-500/30">
+                <div className="flex items-center gap-1.5">
+                  <AlertTriangle className="w-4 h-4 text-yellow-500 shrink-0" />
+                  <span className="text-xs font-medium text-yellow-500">Possível origem detectada</span>
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Este personagem pode ser de: <span className="font-semibold text-foreground">{char.possibleOrigin.franchise}</span>
+                </p>
+                <p className="text-[10px] text-muted-foreground">
+                  Fonte: {char.possibleOrigin.source}
+                </p>
+                {char.possibleOrigin.url && (
+                  <a
+                    href={char.possibleOrigin.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[11px] text-primary hover:underline inline-flex items-center gap-1"
+                  >
+                    <Eye className="w-3 h-3" /> Ver no site
+                  </a>
+                )}
               </Card>
             )}
 

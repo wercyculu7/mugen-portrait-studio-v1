@@ -467,6 +467,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
                       knownAsSource: descData.knownAsSource || undefined,
                       descriptionTranslation: descData.descriptionTranslation || '',
                       descriptionSources: descData.descriptionSources || '',
+                      possibleOrigin: descData.possibleOrigin || null,
                       ...(newDisplayName ? { displayName: newDisplayName } : {}),
                     } : c
                   ));
