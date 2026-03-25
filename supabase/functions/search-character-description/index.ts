@@ -252,325 +252,208 @@ Respond JSON only:
     const queriesSentPerMode: string[] = [];
     let pageUrlLida = "";
 
-    if (isOriginal && PERPLEXITY_API_KEY) {
+    if (isOriginal) {
       perplexityMode = "original-origin-check";
-      searchTermFinal = `"${characterName}"${authorQueryPart} MUGEN Char MUGEN Archive`;
-      const originQuery = searchTermFinal;
-
-      console.log("isOriginal=true — Step 1: searching mugenarchive.com ONLY for:", originQuery);
-      queriesSentPerMode.push(`[Perplexity mugenarchive.com] ${originQuery}`);
-
-      // Helper to call Perplexity with optional domain filter
-      const callPerplexity = async (query: string, domainFilter?: string[]) => {
-        const body: Record<string, unknown> = {
-          model: "sonar",
-          messages: [
-            {
-              role: "system",
-              content: `You are researching a MUGEN character. Find the character's download page and extract ALL the description/info text from it. Reply with the FULL page content you find about this character. Include any "From [Game]", author info, description, tags, and any other text on the page.
-
-CRITICAL — EXACT NAME MATCHING:
-- You MUST search for the EXACT character name: "${characterName}".
-- Do NOT return results for characters with similar names. "Shadow Blade" is NOT "Shadow Geese", "Shadow Man", or any other variation.
-- The page title or character name on the page must contain "${characterName}" EXACTLY.
-- If you cannot find a page with the EXACT name "${characterName}", say "not found".`,
-            },
-            {
-              role: "user",
-              content: `Search for: ${query}
-Character: "${characterName}"${characterVersion ? ` (version ${characterVersion})` : ""}.
-Find a page specifically about "${characterName}" and give me ALL the text/description from that page.`,
-            },
-          ],
-          temperature: 0.1,
-        };
-        if (domainFilter && domainFilter.length > 0) {
-          body.search_domain_filter = domainFilter;
-        }
-        return fetch("https://api.perplexity.ai/chat/completions", {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${PERPLEXITY_API_KEY}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(body),
-        });
-      };
+      searchTermFinal = `"${characterName}"${authorQueryPart}`;
 
       const normalizeText = (value: string) =>
-        value
-          .toLowerCase()
-          .normalize("NFKD")
-          .replace(/[\u0300-\u036f]/g, "")
-          .replace(/[^a-z0-9]+/g, " ")
-          .trim();
-
+        value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
       const nameTokens = normalizeText(characterName).split(" ").filter(Boolean);
-
       const hasCharacterName = (text: string) => {
         const normalized = normalizeText(text);
         return nameTokens.length > 0 && nameTokens.every((token) => normalized.includes(token));
       };
-
       const getFirecrawlResults = (payload: any): any[] => {
-        const candidates = [
-          payload?.data?.data,
-          payload?.data?.results,
-          payload?.data,
-          payload?.results,
-        ];
-
-        for (const candidate of candidates) {
-          if (Array.isArray(candidate)) return candidate;
+        for (const c of [payload?.data?.data, payload?.data?.results, payload?.data, payload?.results]) {
+          if (Array.isArray(c)) return c;
         }
-
         return [];
       };
-
       const pickCharacterPageFromResults = (results: any[]): string => {
-        const preferred = results.find((result) => {
-          const url = String(result?.url || "");
-          const title = String(result?.title || "");
-          if (!url.includes("mugenarchive.com")) return false;
-          if (!url.includes("do=file")) return false;
-          return hasCharacterName(`${title} ${url}`);
+        const preferred = results.find((r) => {
+          const url = String(r?.url || ""), title = String(r?.title || "");
+          return url.includes("mugenarchive.com") && url.includes("do=file") && hasCharacterName(`${title} ${url}`);
         });
-
         if (preferred?.url) return String(preferred.url);
-
-        const fallback = results.find((result) => {
-          const url = String(result?.url || "");
-          const title = String(result?.title || "");
-          if (!url.includes("mugenarchive.com")) return false;
-          if (url.includes("do=search")) return false;
-          return hasCharacterName(`${title} ${url}`);
+        const fallback = results.find((r) => {
+          const url = String(r?.url || ""), title = String(r?.title || "");
+          return url.includes("mugenarchive.com") && !url.includes("do=search") && hasCharacterName(`${title} ${url}`);
         });
-
         return fallback?.url ? String(fallback.url) : "";
       };
 
+      const FIRECRAWL_API_KEY = Deno.env.get("FIRECRAWL_API_KEY");
+
       try {
-        // Step 1: Search ONLY on mugenarchive.com via Perplexity
-        let originRes = await callPerplexity(originQuery, ["mugenarchive.com"]);
-        let foundOnArchive = false;
+        // ═══ STEP 1: Firecrawl → MUGEN Archive (tem captcha, Perplexity não consegue) ═══
+        if (FIRECRAWL_API_KEY) {
+          console.log("Step 1: Firecrawl → MUGEN Archive for:", characterName);
+          let characterPageUrl = "";
 
-        if (originRes.ok) {
-          const originData = await originRes.json();
-          const originContent = originData.choices?.[0]?.message?.content || "";
-          const originCitations: string[] = Array.isArray(originData.citations) ? originData.citations : [];
+          const searchQueries = [
+            `"${characterName}"${authorQueryPart} site:mugenarchive.com do=file&id`,
+            `"${characterName}"${authorQueryPart} site:mugenarchive.com MUGEN`,
+            `${characterName}${author ? ' ' + author : ''} mugenarchive`,
+          ];
 
-          console.log("Step 1 mugenarchive.com — citations:", originCitations.length, "content:", originContent.length);
+          for (const query of searchQueries) {
+            if (characterPageUrl) break;
+            queriesSentPerMode.push(`[Firecrawl search] ${query}`);
+            console.log("Firecrawl search query:", query);
 
-          const hasArchiveCitation = originCitations.some((c: string) => c.includes("mugenarchive.com"));
-          const hasUsableArchiveContent = originContent.trim().length > 80;
-          foundOnArchive = hasArchiveCitation && hasUsableArchiveContent;
+            try {
+              const fcSearchRes = await fetch("https://api.firecrawl.dev/v1/search", {
+                method: "POST",
+                headers: { "Authorization": `Bearer ${FIRECRAWL_API_KEY}`, "Content-Type": "application/json" },
+                body: JSON.stringify({ query, limit: 8 }),
+              });
 
-          if (foundOnArchive) {
-            console.log("✅ Found on mugenarchive.com via Perplexity");
-            webContent = originContent;
-            webCitations = originCitations;
-            pageUrlLida = originCitations.find((c: string) => c.includes("mugenarchive.com")) || "";
-          } else {
-            console.log("Perplexity response had no usable mugenarchive evidence — forcing Firecrawl fallback");
+              if (!fcSearchRes.ok) {
+                const fcErr = await fcSearchRes.text();
+                console.error("Firecrawl search error:", fcSearchRes.status, fcErr);
+                if (fcSearchRes.status === 402) {
+                  perplexityError = (perplexityError || "") + " | Firecrawl: créditos insuficientes";
+                }
+                continue;
+              }
+
+              const results = getFirecrawlResults(await fcSearchRes.json());
+              console.log("Firecrawl search returned", results.length, "results");
+              characterPageUrl = pickCharacterPageFromResults(results);
+              if (characterPageUrl) console.log("✅ Firecrawl selected:", characterPageUrl);
+            } catch (e) {
+              console.error("Firecrawl search error:", e);
+            }
+          }
+
+          // Fallback: scrape mugenarchive search page directly
+          if (!characterPageUrl) {
+            const mugenSearchUrl = `https://mugenarchive.com/forums/downloads.php?do=search&search_type=1&searchword=${encodeURIComponent(characterName)}`;
+            queriesSentPerMode.push(`[Firecrawl scrape search page] ${mugenSearchUrl}`);
+            console.log("Firecrawl scraping mugenarchive search page:", mugenSearchUrl);
+
+            try {
+              const fcSearchPageRes = await fetch("https://api.firecrawl.dev/v1/scrape", {
+                method: "POST",
+                headers: { "Authorization": `Bearer ${FIRECRAWL_API_KEY}`, "Content-Type": "application/json" },
+                body: JSON.stringify({ url: mugenSearchUrl, formats: ["links", "markdown"], onlyMainContent: false, waitFor: 3000 }),
+              });
+
+              if (fcSearchPageRes.ok) {
+                const d = await fcSearchPageRes.json();
+                const rawLinks = [...(Array.isArray(d?.data?.links) ? d.data.links : []), ...(Array.isArray(d?.links) ? d.links : [])].filter((l) => typeof l === "string") as string[];
+                const md = String(d?.data?.markdown || d?.markdown || "");
+                const mdMatches = Array.from(md.matchAll(/https?:\/\/mugenarchive\.com\/forums\/downloads\.php\?do=file&id=\d+[^\s)"']*/gi)).map((m) => m[0]);
+                const fileLinks = Array.from(new Set([...rawLinks, ...mdMatches])).filter((l) => l.includes("downloads.php?do=file&id="));
+                characterPageUrl = fileLinks.find((l) => hasCharacterName(l)) || fileLinks[0] || "";
+                if (characterPageUrl) console.log("✅ Resolved from search page:", characterPageUrl);
+              }
+            } catch (e) {
+              console.error("Firecrawl search page error:", e);
+            }
+          }
+
+          // Scrape the actual character page
+          if (characterPageUrl) {
+            pageUrlLida = characterPageUrl;
+            queriesSentPerMode.push(`[Firecrawl scrape page] ${characterPageUrl}`);
+            console.log("Firecrawl scraping character page:", characterPageUrl);
+
+            try {
+              const fcScrapeRes = await fetch("https://api.firecrawl.dev/v1/scrape", {
+                method: "POST",
+                headers: { "Authorization": `Bearer ${FIRECRAWL_API_KEY}`, "Content-Type": "application/json" },
+                body: JSON.stringify({ url: characterPageUrl, formats: ["markdown"], onlyMainContent: true, waitFor: 3000 }),
+              });
+
+              if (fcScrapeRes.ok) {
+                const fcData = await fcScrapeRes.json();
+                const fcMarkdown = fcData.data?.markdown || fcData.markdown || "";
+                if (fcMarkdown && fcMarkdown.length > 100) {
+                  console.log("✅ Firecrawl got MUGEN Archive content:", fcMarkdown.length, "chars");
+                  webContent = `[MUGEN Archive page for "${characterName}"]\n${fcMarkdown.slice(0, 6000)}`;
+                  webCitations = [characterPageUrl];
+                }
+              }
+            } catch (e) {
+              console.error("Firecrawl scrape error:", e);
+            }
           }
         } else {
-          const errText = await originRes.text();
-          console.error("Step 1 mugenarchive error:", originRes.status, errText);
+          console.log("FIRECRAWL_API_KEY not set — skipping MUGEN Archive");
         }
 
-        // Step 1.5: Firecrawl fallback to resolve the REAL character page
-        if (!foundOnArchive) {
-          console.log("Trying Firecrawl fallback for:", characterName);
-          const FIRECRAWL_API_KEY = Deno.env.get("FIRECRAWL_API_KEY");
+        // ═══ STEP 2: Perplexity → MUGEN Wiki + Free For All + web geral (sites abertos, UMA chamada) ═══
+        if (PERPLEXITY_API_KEY) {
+          const pxQuery = `"${characterName}"${authorQueryPart} MUGEN character`;
+          console.log("Step 2: Perplexity → busca geral (MUGEN Wiki, Free For All, web):", pxQuery);
+          queriesSentPerMode.push(`[Perplexity geral] ${pxQuery}`);
 
-          if (FIRECRAWL_API_KEY) {
-            try {
-              let characterPageUrl = "";
-              const searchQueries = [
-                `"${characterName}"${authorQueryPart} site:mugenarchive.com do=file&id`,
-                `"${characterName}"${authorQueryPart} site:mugenarchive.com MUGEN`,
-                `${characterName}${author ? ' ' + author : ''} mugenarchive`,
-              ];
+          try {
+            const pxRes = await fetch("https://api.perplexity.ai/chat/completions", {
+              method: "POST",
+              headers: { "Authorization": `Bearer ${PERPLEXITY_API_KEY}`, "Content-Type": "application/json" },
+              body: JSON.stringify({
+                model: "sonar",
+                messages: [
+                  {
+                    role: "system",
+                    content: `You are researching a MUGEN character. Find information about this specific character.
 
-              for (const query of searchQueries) {
-                if (characterPageUrl) break;
-                queriesSentPerMode.push(`[Firecrawl search] ${query}`);
-
-                console.log("Firecrawl search query:", query);
-                const fcSearchRes = await fetch("https://api.firecrawl.dev/v1/search", {
-                  method: "POST",
-                  headers: {
-                    "Authorization": `Bearer ${FIRECRAWL_API_KEY}`,
-                    "Content-Type": "application/json",
+CRITICAL — EXACT NAME MATCHING:
+- Search for the EXACT character name: "${characterName}".
+- Do NOT return results for characters with similar names. "${characterName}" is ONLY "${characterName}", not any variation.
+- If you find a page about "${characterName}", extract ALL description text, origin info, author info, and any "From [Game]" references.
+- Search on: mugen.fandom.com, mugenfreeforall.com, and any other MUGEN community sites.
+- If you cannot find anything about "${characterName}" specifically, say "not found".`,
                   },
-                  body: JSON.stringify({ query, limit: 8 }),
-                });
-
-                if (!fcSearchRes.ok) {
-                  const fcErr = await fcSearchRes.text();
-                  console.error("Firecrawl search error:", fcSearchRes.status, fcErr);
-                  if (fcSearchRes.status === 402) {
-                    perplexityError = (perplexityError || "") + " | Firecrawl search: créditos insuficientes";
-                  }
-                  continue;
-                }
-
-                const fcSearchData = await fcSearchRes.json();
-                const results = getFirecrawlResults(fcSearchData);
-                console.log("Firecrawl search returned", results.length, "results for query:", query);
-
-                characterPageUrl = pickCharacterPageFromResults(results);
-                if (characterPageUrl) {
-                  console.log("✅ Firecrawl selected character page:", characterPageUrl);
-                }
-              }
-
-              // If search API didn't return a direct page, resolve from mugenarchive's own search page
-              if (!characterPageUrl) {
-                const mugenSearchUrl = `https://mugenarchive.com/forums/downloads.php?do=search&search_type=1&searchword=${encodeURIComponent(characterName)}`;
-                console.log("Firecrawl scraping mugenarchive search page:", mugenSearchUrl);
-                queriesSentPerMode.push(`[Firecrawl scrape search page] ${mugenSearchUrl}`);
-
-                const fcSearchPageRes = await fetch("https://api.firecrawl.dev/v1/scrape", {
-                  method: "POST",
-                  headers: {
-                    "Authorization": `Bearer ${FIRECRAWL_API_KEY}`,
-                    "Content-Type": "application/json",
+                  {
+                    role: "user",
+                    content: `Find information about the MUGEN character "${characterName}"${author ? ` by ${author}` : ''}. Give me ALL the text you find about this character including origin, description, game references, and author info.`,
                   },
-                  body: JSON.stringify({
-                    url: mugenSearchUrl,
-                    formats: ["links", "markdown"],
-                    onlyMainContent: false,
-                    waitFor: 3000,
-                  }),
-                });
+                ],
+                temperature: 0.1,
+              }),
+            });
 
-                if (fcSearchPageRes.ok) {
-                  const fcSearchPageData = await fcSearchPageRes.json();
-                  const rawLinks = [
-                    ...(Array.isArray(fcSearchPageData?.data?.links) ? fcSearchPageData.data.links : []),
-                    ...(Array.isArray(fcSearchPageData?.links) ? fcSearchPageData.links : []),
-                  ].filter((link) => typeof link === "string") as string[];
+            if (pxRes.ok) {
+              const pxData = await pxRes.json();
+              const pxContent = pxData.choices?.[0]?.message?.content || "";
+              const pxCitations: string[] = Array.isArray(pxData.citations) ? pxData.citations : [];
 
-                  const markdown = String(fcSearchPageData?.data?.markdown || fcSearchPageData?.markdown || "");
-                  const markdownMatches = Array.from(
-                    markdown.matchAll(/https?:\/\/mugenarchive\.com\/forums\/downloads\.php\?do=file&id=\d+[^\s)"']*/gi),
-                  ).map((m) => m[0]);
-
-                  const allLinks = Array.from(new Set([...rawLinks, ...markdownMatches]));
-                  const fileLinks = allLinks.filter((link) => link.includes("downloads.php?do=file&id="));
-
-                  const exactFileLink = fileLinks.find((link) => hasCharacterName(link));
-                  characterPageUrl = exactFileLink || fileLinks[0] || "";
-
-                  if (characterPageUrl) {
-                    console.log("✅ Resolved character page from mugenarchive search page:", characterPageUrl);
-                  }
+              if (pxContent.length > 100 && !pxContent.toLowerCase().includes("not found")) {
+                console.log("✅ Perplexity found content:", pxContent.length, "chars,", pxCitations.length, "citations");
+                // Append to existing webContent (don't replace MUGEN Archive data)
+                if (webContent.length > 0) {
+                  webContent += `\n\n[Perplexity web search results]\n${pxContent.slice(0, 6000)}`;
                 } else {
-                  const fcErr = await fcSearchPageRes.text();
-                  console.error("Firecrawl scrape(search page) error:", fcSearchPageRes.status, fcErr);
+                  webContent = pxContent;
                 }
-              }
-
-              if (characterPageUrl) {
-                pageUrlLida = characterPageUrl;
-                console.log("Firecrawl scraping character page:", characterPageUrl);
-                queriesSentPerMode.push(`[Firecrawl scrape page] ${characterPageUrl}`);
-                const fcScrapeRes = await fetch("https://api.firecrawl.dev/v1/scrape", {
-                  method: "POST",
-                  headers: {
-                    "Authorization": `Bearer ${FIRECRAWL_API_KEY}`,
-                    "Content-Type": "application/json",
-                  },
-                  body: JSON.stringify({
-                    url: characterPageUrl,
-                    formats: ["markdown"],
-                    onlyMainContent: true,
-                    waitFor: 3000,
-                  }),
-                });
-
-                if (fcScrapeRes.ok) {
-                  const fcData = await fcScrapeRes.json();
-                  const fcMarkdown = fcData.data?.markdown || fcData.markdown || "";
-
-                  if (fcMarkdown && fcMarkdown.length > 100) {
-                    console.log("✅ Firecrawl got character page content:", fcMarkdown.length, "chars");
-                    webContent = `[Firecrawl mugenarchive character page for "${characterName}"]\n${fcMarkdown.slice(0, 6000)}`;
-                    webCitations = [characterPageUrl];
-                    foundOnArchive = true;
-                  } else {
-                    console.log("Firecrawl scrape returned empty/short content");
-                  }
-                } else {
-                  const fcErr = await fcScrapeRes.text();
-                  console.error("Firecrawl scrape(character page) error:", fcScrapeRes.status, fcErr);
+                webCitations.push(...pxCitations);
+                if (!pageUrlLida && pxCitations.length > 0) {
+                  pageUrlLida = pxCitations[0];
                 }
               } else {
-                console.log("Firecrawl could not resolve a direct character page for:", characterName);
+                console.log("Perplexity: no useful content found for", characterName);
               }
-            } catch (fcError) {
-              console.error("Firecrawl fallback error:", fcError);
+            } else {
+              const errText = await pxRes.text();
+              console.error("Perplexity error:", pxRes.status, errText);
+              perplexityError = `Perplexity ${pxRes.status}`;
             }
-          } else {
-            console.log("FIRECRAWL_API_KEY not set — no fallback available");
+          } catch (pxErr) {
+            console.error("Perplexity fetch error:", pxErr);
+            perplexityError = String(pxErr);
           }
         }
 
-        // Step 2: Also search mugen.fandom.com (MUGEN Wiki) for character info
-        {
-          const FIRECRAWL_API_KEY = Deno.env.get("FIRECRAWL_API_KEY");
-          if (FIRECRAWL_API_KEY) {
-            try {
-              const wikiUrl = `https://mugen.fandom.com/wiki/${encodeURIComponent(characterName.replace(/\s+/g, '_'))}`;
-              console.log("Firecrawl scraping MUGEN Wiki:", wikiUrl);
-              queriesSentPerMode.push(`[Firecrawl MUGEN Wiki] ${wikiUrl}`);
-              const fcRes = await fetch("https://api.firecrawl.dev/v1/scrape", {
-                method: "POST",
-                headers: {
-                  "Authorization": `Bearer ${FIRECRAWL_API_KEY}`,
-                  "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                  url: wikiUrl,
-                  formats: ["markdown"],
-                  onlyMainContent: true,
-                  waitFor: 2000,
-                }),
-              });
-              if (fcRes.ok) {
-                const fcData = await fcRes.json();
-                const fcMarkdown = fcData.data?.markdown || fcData.markdown || "";
-                const isRealPage = fcMarkdown.length > 200 && !fcMarkdown.includes("There is currently no text in this page") && !fcMarkdown.includes("This page does not exist");
-                if (isRealPage) {
-                  console.log("✅ Firecrawl got MUGEN Wiki content:", fcMarkdown.length, "chars");
-                  webContent += `\n\n[Firecrawl MUGEN Wiki page for "${characterName}"]\n${fcMarkdown.slice(0, 4000)}`;
-                  webCitations.push(wikiUrl);
-                } else {
-                  console.log("MUGEN Wiki page not found or empty for:", characterName);
-                }
-              } else {
-                const fcErr = await fcRes.text();
-                console.error("Firecrawl MUGEN Wiki error:", fcRes.status, fcErr);
-              }
-            } catch (fcError) {
-              console.error("Firecrawl MUGEN Wiki fetch error:", fcError);
-            }
-          }
-        }
-
-        // ═══ ORIGIN DETECTION: AI interprets the page content freely ═══
-        // Instead of regex/JSON parsing, we send the full webContent to OpenAI
-        // and ask it to detect ANY franchise/game/series reference
+        // ═══ STEP 3: OpenAI → Interpreta tudo e detecta origem ═══
         if (webContent.length > 100 && OPENAI_API_KEY) {
-          console.log("Running AI origin detection on", webContent.length, "chars of web content");
+          console.log("Step 3: OpenAI origin detection on", webContent.length, "chars");
           try {
             const originDetectRes = await fetch("https://api.openai.com/v1/chat/completions", {
               method: "POST",
-              headers: {
-                "Authorization": `Bearer ${OPENAI_API_KEY}`,
-                "Content-Type": "application/json",
-              },
+              headers: { "Authorization": `Bearer ${OPENAI_API_KEY}`, "Content-Type": "application/json" },
               body: JSON.stringify({
                 model: "gpt-4.1",
                 temperature: 0,
@@ -616,140 +499,22 @@ If you find NO origin reference, respond: {"hasOrigin":false,"franchise":"","evi
                       source: `AI detection (${originParsed.confidence}): ${originParsed.evidence?.slice(0, 200) || ""}`,
                       url: pageUrlLida || webCitations?.[0] || "",
                     };
-                    console.log("✅ AI detected possible origin:", possibleOrigin.franchise, "—", originParsed.evidence?.slice(0, 100));
+                    console.log("✅ AI detected possible origin:", possibleOrigin.franchise);
                   } else {
                     console.log("AI origin detection: no origin found");
                   }
                 } catch {
-                  console.error("Failed to parse AI origin detection response:", originText.slice(0, 200));
+                  console.error("Failed to parse AI origin response");
                 }
               }
             } else {
-              console.error("AI origin detection request failed:", originDetectRes.status);
+              console.error("AI origin detection failed:", originDetectRes.status);
             }
           } catch (originErr) {
             console.error("AI origin detection error:", originErr);
           }
         } else if (webContent.length <= 100) {
           console.log("Web content too short for origin detection:", webContent.length, "chars");
-        }
-
-        // ═══ FALLBACK: Busca geral no Perplexity (sem filtro de domínio) ═══
-        // Se MUGEN Archive + MUGEN Wiki não retornaram conteúdo suficiente,
-        // faz UMA busca geral com nome exato + autor
-        if (webContent.length < 200 && PERPLEXITY_API_KEY) {
-          const fallbackQuery = `"${characterName}"${authorQueryPart} MUGEN character`;
-          console.log("Fallback: busca geral no Perplexity (sem filtro de domínio):", fallbackQuery);
-          queriesSentPerMode.push(`[Perplexity fallback geral] ${fallbackQuery}`);
-
-          try {
-            const fallbackRes = await fetch("https://api.perplexity.ai/chat/completions", {
-              method: "POST",
-              headers: {
-                "Authorization": `Bearer ${PERPLEXITY_API_KEY}`,
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
-                model: "sonar",
-                messages: [
-                  {
-                    role: "system",
-                    content: `You are researching a MUGEN character. Find information about this specific character.
-
-CRITICAL — EXACT NAME MATCHING:
-- Search for the EXACT character name: "${characterName}".
-- Do NOT return results for characters with similar names.
-- If you find a page about "${characterName}", extract ALL description text, origin info, author info, and any "From [Game]" references.
-- If you cannot find anything about "${characterName}" specifically, say "not found".`,
-                  },
-                  {
-                    role: "user",
-                    content: `Find information about the MUGEN character "${characterName}"${author ? ` by ${author}` : ''}. Search mugenarchive.com, mugenfreeforall.com, mugen.fandom.com, and any other MUGEN sites. Give me ALL the text you find about this character.`,
-                  },
-                ],
-                temperature: 0.1,
-              }),
-            });
-
-            if (fallbackRes.ok) {
-              const fallbackData = await fallbackRes.json();
-              const fallbackContent = fallbackData.choices?.[0]?.message?.content || "";
-              const fallbackCitations: string[] = Array.isArray(fallbackData.citations) ? fallbackData.citations : [];
-
-              if (fallbackContent.length > 100 && !fallbackContent.toLowerCase().includes("not found")) {
-                console.log("✅ Fallback Perplexity found content:", fallbackContent.length, "chars,", fallbackCitations.length, "citations");
-                webContent = fallbackContent;
-                webCitations = fallbackCitations;
-                if (fallbackCitations.length > 0) {
-                  pageUrlLida = pageUrlLida || fallbackCitations[0];
-                }
-
-                // Run AI origin detection on the fallback content too
-                if (OPENAI_API_KEY) {
-                  try {
-                    const originDetectRes2 = await fetch("https://api.openai.com/v1/chat/completions", {
-                      method: "POST",
-                      headers: {
-                        "Authorization": `Bearer ${OPENAI_API_KEY}`,
-                        "Content-Type": "application/json",
-                      },
-                      body: JSON.stringify({
-                        model: "gpt-4.1",
-                        temperature: 0,
-                        messages: [
-                          {
-                            role: "system",
-                            content: `You analyze MUGEN character page content to detect if the character originates from any game, franchise, anime, or series.
-
-Read the provided content carefully. Look for ANY indication of origin such as:
-- "From [Game Name]"
-- "Original game: [Name]"
-- "Based on [Character] from [Franchise]"
-- "Edit of [Character]"
-- References to specific game titles, anime, manga, or media franchises
-
-EXACT NAME RULE: You are analyzing content about "${characterName}". Only report origins that relate to THIS character.
-
-Respond JSON only:
-{"hasOrigin":true/false,"franchise":"name of game/franchise/series if found","evidence":"exact quote from the content","confidence":"high/medium/low"}`,
-                          },
-                          {
-                            role: "user",
-                            content: `Analyze this content about "${characterName}" and detect any franchise/game/series origin:\n\n${fallbackContent.slice(0, 8000)}`,
-                          },
-                        ],
-                      }),
-                    });
-
-                    if (originDetectRes2.ok) {
-                      const od2 = await originDetectRes2.json();
-                      const odText2 = od2.choices?.[0]?.message?.content || "";
-                      const odJson2 = odText2.match(/\{[\s\S]*\}/);
-                      if (odJson2) {
-                        const parsed2 = JSON.parse(odJson2[0]);
-                        if (parsed2.hasOrigin && parsed2.franchise && !possibleOrigin) {
-                          possibleOrigin = {
-                            franchise: parsed2.franchise,
-                            source: `AI fallback detection (${parsed2.confidence}): ${parsed2.evidence?.slice(0, 200) || ""}`,
-                            url: pageUrlLida || fallbackCitations[0] || "",
-                          };
-                          console.log("✅ Fallback AI detected origin:", possibleOrigin.franchise);
-                        }
-                      }
-                    }
-                  } catch (e2) {
-                    console.error("Fallback origin detection error:", e2);
-                  }
-                }
-              } else {
-                console.log("Fallback Perplexity: no useful content found");
-              }
-            } else {
-              console.error("Fallback Perplexity error:", fallbackRes.status);
-            }
-          } catch (fbErr) {
-            console.error("Fallback Perplexity fetch error:", fbErr);
-          }
         }
       } catch (err) {
         console.error("Origin check error:", err);
