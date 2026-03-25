@@ -198,7 +198,7 @@ export function MovelistPanel({ charData, movelistResult, onGenerated, displayNa
 
           <Card className="overflow-hidden border-border bg-card p-0">
             <div className="max-h-[62vh] overflow-auto">
-              <pre className="min-w-max whitespace-pre p-4 font-mono text-xs leading-relaxed text-foreground">
+              <pre className="whitespace-pre-wrap break-words p-4 font-mono text-xs leading-relaxed text-foreground">
                 {movelistResult.movelistDat}
               </pre>
             </div>
