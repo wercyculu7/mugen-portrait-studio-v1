@@ -234,6 +234,15 @@ export function StagingProvider({ children }: { children: ReactNode }) {
     setAIResult(charId, 'isClassifying', true);
     try {
       const moveNames = char.parsedData.cmd?.commands.map(c => c.name) || [];
+      // Get web description from movelist if available for better classification
+      const movelistData = aiResults[charId]?.movelist;
+      const webDescription = movelistData?.movelistDat
+        ? (() => {
+            const match = movelistData.movelistDat.match(/<#f0f000>:(?:Descrição|Description \/ Story):<\/>([\s\S]*?)(?:\n\n<#f0f000>:|\n- End of Commands -)/);
+            return match?.[1]?.trim() || '';
+          })()
+        : '';
+
       const { data, error } = await supabase.functions.invoke('classify-character', {
         body: {
           name: char.parsedData.def.name,
@@ -243,6 +252,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
           comments: char.parsedData.def.comments,
           moveNames,
           documentationFiles: char.parsedData.documentationFiles,
+          characterDescription: webDescription,
         },
       });
       addAILog(charId, 'classify', { name: char.parsedData.def.name, folderName: char.originalFolderName }, data);
