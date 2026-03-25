@@ -421,6 +421,10 @@ export function StagingProvider({ children }: { children: ReactNode }) {
                 }
               }
 
+              // Detect if this is an "original" character based on folder name
+              const parentLower = char.targetParentFolder.trim().toLowerCase();
+              const isOriginal = ['originais', 'originals', 'original'].includes(parentLower);
+
               const { data: descData, error: descError } = await supabase.functions.invoke('search-character-description', {
                 body: {
                   characterName: movelistName,
@@ -429,6 +433,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
                   characterVersion: char.nameStructure?.version || '',
                   localDescription,
                   documentUrls: extractedUrls.slice(0, 10),
+                  isOriginal,
                 },
               });
 
@@ -441,6 +446,18 @@ export function StagingProvider({ children }: { children: ReactNode }) {
                 setAIResult(char.id, 'movelist', movelistResultData);
                 // Update knownAs from web search result
                 if (descData?.knownAs) {
+                  // Build displayName: use officialName if available, append version
+                  const officialName = descData.officialName || '';
+                  const version = char.nameStructure?.version || '';
+                  let newDisplayName: string | undefined;
+                  if (officialName) {
+                    // If officialName already contains the version, use as-is
+                    newDisplayName = officialName;
+                    if (version && !officialName.includes(version)) {
+                      newDisplayName = `${officialName} ${version}`;
+                    }
+                  }
+
                   setCharacters(prev => prev.map(c =>
                     c.id === char.id ? {
                       ...c,
@@ -450,6 +467,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
                       knownAsSource: descData.knownAsSource || undefined,
                       descriptionTranslation: descData.descriptionTranslation || '',
                       descriptionSources: descData.descriptionSources || '',
+                      ...(newDisplayName ? { displayName: newDisplayName } : {}),
                     } : c
                   ));
                 }
