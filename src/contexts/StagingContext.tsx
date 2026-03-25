@@ -276,7 +276,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
     } finally {
       setAIResult(charId, 'isClassifying', false);
     }
-  }, [characters, setAIResult]);
+  }, [characters, setAIResult, aiResults]);
 
   const addCharactersFromFiles = useCallback(async (files: File[], parentFolderName: string) => {
     setIsProcessing(true);
