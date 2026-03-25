@@ -226,26 +226,6 @@ function StagingPageContent() {
                 <TabsTrigger value="list">Lista ({ctx.characters.length})</TabsTrigger>
                 <TabsTrigger value="preview">Select.def Preview</TabsTrigger>
               </TabsList>
-              {selectedChar && (
-                <div className="inline-flex h-9 items-center justify-center rounded-lg bg-muted p-1 text-muted-foreground">
-                  {['edit', 'ai', 'moves'].map(tab => (
-                    <button
-                      key={tab}
-                      onClick={() => setEditPanelTab(tab)}
-                      className={`inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
-                        editPanelTab === tab
-                          ? 'bg-background text-foreground shadow'
-                          : 'hover:bg-background/50 hover:text-foreground'
-                      }`}
-                    >
-                      {tab === 'edit' ? 'Editar' : tab === 'ai' ? 'IA' : 'Golpes'}
-                      {tab === 'ai' && (ctx.aiResults[selectedChar.id]?.isRenaming || ctx.aiResults[selectedChar.id]?.isClassifying) && (
-                        <Loader2 className="w-3 h-3 ml-1 animate-spin" />
-                      )}
-                    </button>
-                  ))}
-                </div>
-              )}
 
               <div className="flex items-center gap-2">
                 <Select value={filter} onValueChange={(v) => setFilter(v as any)}>
@@ -409,9 +389,29 @@ function StagingPageContent() {
                 </div>
 
                 {/* Detail / Edit Panel */}
-                <div className="lg:col-span-1 min-h-0">
+                <div className="lg:col-span-1 min-h-0 flex flex-col gap-0">
+                  {selectedChar && (
+                    <div className="inline-flex h-9 w-full items-center justify-center rounded-lg bg-muted p-1 text-muted-foreground mb-2">
+                      {['edit', 'ai', 'moves'].map(tab => (
+                        <button
+                          key={tab}
+                          onClick={() => setEditPanelTab(tab)}
+                          className={`flex-1 inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium transition-all ${
+                            editPanelTab === tab
+                              ? 'bg-background text-foreground shadow'
+                              : 'hover:bg-background/50 hover:text-foreground'
+                          }`}
+                        >
+                          {tab === 'edit' ? 'Editar' : tab === 'ai' ? 'IA' : 'Golpes'}
+                          {tab === 'ai' && (ctx.aiResults[selectedChar.id]?.isRenaming || ctx.aiResults[selectedChar.id]?.isClassifying) && (
+                            <Loader2 className="w-3 h-3 ml-1 animate-spin" />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {selectedChar ? (
-                    <Card className="overflow-hidden h-full flex flex-col">
+                    <Card className="overflow-hidden flex-1 min-h-0 flex flex-col">
                       <ScrollArea className="flex-1">
                         <CharacterEditPanel char={selectedChar} activeTab={editPanelTab} />
                       </ScrollArea>
