@@ -59,15 +59,24 @@ function buildHeuristicResult(input: DifficultyInput) {
   const aiChanges = ai.aiChangeStateCount || 0;
   const aiTriggers = ai.aiTriggerComplexity || 0;
 
-  // AI aggressiveness score: dedicated AI file with many triggers = very aggressive
-  const aiScore = (hasAIFile ? 15 : 0) + Math.min(aiCmds, 20) + Math.min(aiChanges / 3, 10) + Math.min(aiTriggers / 5, 10);
+  // AI aggressiveness score — DOMINANT FACTOR
+  let aiScore = (hasAIFile ? 15 : 0);
+  if (aiCmds > 60) aiScore += 15; else if (aiCmds > 30) aiScore += 10; else if (aiCmds > 10) aiScore += 5;
+  if (aiChanges > 40) aiScore += 10; else if (aiChanges > 20) aiScore += 7; else if (aiChanges > 10) aiScore += 3;
+  if (aiTriggers > 40) aiScore += 10; else if (aiTriggers > 20) aiScore += 7; else if (aiTriggers > 5) aiScore += 3;
+
+  // Power score
+  let powerPts = 0;
+  if (power >= 7000) powerPts = 20; else if (power > 3000) powerPts = 10;
+
+  const compositeScore = aiScore + powerPts + Math.min((maxDamage > 250 ? 5 : 0) + (unblockables > 3 ? 5 : 0) + (customStates > 3 ? 5 : 0), 15);
 
   let order = 1;
-  if (totalScore >= 75 || power >= 9000 || life >= 6000 || unblockables >= 5 || maxDamage >= 320 || aiScore >= 40) {
+  if (compositeScore >= 85 || (aiScore >= 40)) {
     order = 5;
-  } else if (totalScore >= 55 || power >= 5000 || life >= 3500 || unblockables >= 3 || maxDamage >= 220 || customStates >= 4 || aiScore >= 25) {
+  } else if (compositeScore >= 60 || (aiScore >= 25 && power >= 5000)) {
     order = 4;
-  } else if (totalScore >= 28 || power >= 3000 || life >= 1800 || attack >= 140 || defence >= 140 || maxDamage >= 150 || aiScore >= 15) {
+  } else if (compositeScore >= 30 || (aiScore >= 15)) {
     order = 3;
   }
 
