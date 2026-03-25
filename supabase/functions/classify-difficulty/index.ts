@@ -32,6 +32,7 @@ type DifficultyInput = {
     hasAIFile?: boolean;
     aiChangeStateCount?: number;
     aiTriggerComplexity?: number;
+    aggressionPatternCount?: number;
   };
   moveCount?: number;
   comments?: string[];
@@ -58,29 +59,50 @@ function buildHeuristicResult(input: DifficultyInput) {
   const hasAIFile = ai.hasAIFile || false;
   const aiChanges = ai.aiChangeStateCount || 0;
   const aiTriggers = ai.aiTriggerComplexity || 0;
+  const aggressionPatterns = ai.aggressionPatternCount || 0;
 
-  // AI aggressiveness score — DOMINANT FACTOR
-  let aiScore = (hasAIFile ? 15 : 0);
-  if (aiCmds > 60) aiScore += 15; else if (aiCmds > 30) aiScore += 10; else if (aiCmds > 10) aiScore += 5;
-  if (aiChanges > 40) aiScore += 10; else if (aiChanges > 20) aiScore += 7; else if (aiChanges > 10) aiScore += 3;
-  if (aiTriggers > 40) aiScore += 10; else if (aiTriggers > 20) aiScore += 7; else if (aiTriggers > 5) aiScore += 3;
+  // AI aggressiveness score — dominant factor (0-60)
+  let aiScore = 0;
+  if (aiCmds > 70) aiScore += 20; else if (aiCmds > 40) aiScore += 15; else if (aiCmds > 20) aiScore += 10; else if (aiCmds > 10) aiScore += 5;
+  if (aiChanges > 40) aiScore += 20; else if (aiChanges > 25) aiScore += 15; else if (aiChanges > 10) aiScore += 8; else if (aiChanges > 5) aiScore += 4;
+  if (aiTriggers > 20) aiScore += 15; else if (aiTriggers > 0) aiScore += 10;
+  if (hasAIFile) aiScore += 10;
+  if (aggressionPatterns > 30) aiScore += 10; else if (aggressionPatterns > 15) aiScore += 7; else if (aggressionPatterns > 5) aiScore += 4;
+  aiScore = clamp(aiScore, 0, 60);
 
   // Power score
   let powerPts = 0;
-  if (power >= 7000) powerPts = 20; else if (power > 3000) powerPts = 10;
+  if (power >= 9000) powerPts = 20;
+  else if (power >= 5000) powerPts = 15;
+  else if (power >= 3000) powerPts = 10;
+  else if (power >= 1000) powerPts = 5;
 
-  const compositeScore = aiScore + powerPts + Math.min((maxDamage > 250 ? 5 : 0) + (unblockables > 3 ? 5 : 0) + (customStates > 3 ? 5 : 0), 15);
+  let damageScore = 0;
+  if (analysis.avgDamage && analysis.avgDamage >= 80) damageScore += 5;
+  if (maxDamage >= 400) damageScore += 5;
+
+  let pressureFlags = 0;
+  if ((analysis.knockdownRatio || 0) >= 0.4) pressureFlags += 1;
+  if ((analysis.avgPausetime || 0) > 0 && (analysis.avgPausetime || 0) <= 12) pressureFlags += 1;
+  if (aggressionPatterns >= 15 || aiChanges >= 25) pressureFlags += 1;
+  const pressureScore = pressureFlags >= 2 ? 10 : pressureFlags === 1 ? 5 : 0;
+
+  const compositeScore = clamp(aiScore + powerPts + damageScore + pressureScore, 0, 100);
+  const overwhelmingAggression = aiScore >= 50 && (pressureScore >= 10 || aggressionPatterns >= 20);
+  const forcedExtreme = aiScore >= 45 && power >= 5000 && pressureScore >= 10;
 
   let order = 1;
-  if (compositeScore >= 85 || (aiScore >= 40)) {
+  if (overwhelmingAggression && (power >= 5000 || aiTriggers >= 10)) {
     order = 5;
-  } else if (compositeScore >= 60 || (aiScore >= 25 && power >= 5000)) {
+  } else if (compositeScore >= 81) {
+    order = 5;
+  } else if (compositeScore >= 66 || forcedExtreme) {
     order = 4;
-  } else if (compositeScore >= 30 || (aiScore >= 15)) {
+  } else if (compositeScore >= 51) {
     order = 3;
   }
 
-  const level = clamp(Math.max(1, Math.floor(power / 1000)), 1, 5);
+  const levelMap: Record<number, number> = { 1: 2, 3: 3, 4: 4, 5: 5 };
   const badgeMap: Record<number, string> = {
     1: "Normal",
     3: "Hard",
@@ -88,18 +110,18 @@ function buildHeuristicResult(input: DifficultyInput) {
     5: "Good",
   };
 
-  const aiNote = hasAIFile ? ` IA dedicada com ${aiChanges} ChangeStates e ${aiTriggers} triggers inteligentes.` : "";
+  const aiNote = hasAIFile ? ` IA dedicada com ${aiChanges} ChangeStates, ${aiTriggers} triggers de leitura e ${aggressionPatterns} padrões de pressão.` : "";
 
   const reasoningMap: Record<number, string> = {
-    1: `Classificação heurística: os dados indicam um personagem dentro do padrão normal, com power ${power}, life ${life} e pressão ofensiva controlada.${aiNote}`,
-    3: `Classificação heurística: o personagem já mostra sinais de ameaça acima da média, com power ${power}, dano máximo ${maxDamage} e recursos suficientes para funcionar como desafio forte.${aiNote}`,
-    4: `Classificação heurística: os números apontam perfil extremo, com muita pressão ofensiva ou ferramentas injustas, exigindo order elevada para o select.def.${aiNote}`,
-    5: `Classificação heurística: os dados sugerem um personagem não-enfrentável (good), com atributos ou mecânicas muito acima do padrão competitivo.${aiNote}`,
+    1: `Classificação heurística: o personagem ficou no perfil normal porque a pressão real e a leitura de jogador ainda estão controladas, mesmo com power ${power}.${aiNote}`,
+    3: `Classificação heurística: a IA já mostra pressão acima da média, com power ${power}, ${aiChanges} ChangeStates e comportamento ofensivo consistente.${aiNote}`,
+    4: `Classificação heurística: a IA é agressiva o bastante para forçar perfil Extreme, com leitura do jogador, pressão contínua e pouca janela de resposta.${aiNote}`,
+    5: `Classificação heurística: a IA domina a luta quase sem dar espaço, então o personagem entra como Good por agressividade, leitura e pressão fora do padrão.${aiNote}`,
   };
 
   return {
     order,
-    level,
+    level: levelMap[order],
     badge: badgeMap[order],
     reasoning: reasoningMap[order],
     confidence: order === 1 ? 68 : 64,
@@ -111,7 +133,7 @@ function normalizeResult(raw: any, fallback: ReturnType<typeof buildHeuristicRes
   let order = allowedOrders.includes(raw?.order) ? raw.order : fallback.order;
   // AI cannot downgrade below heuristic floor
   if (fallback.order > order) order = fallback.order;
-  const level = Number.isFinite(raw?.level) ? clamp(Math.round(raw.level), 1, 5) : fallback.level;
+  const level = Number.isFinite(raw?.level) ? clamp(Math.round(raw.level), 2, 5) : fallback.level;
   const badge = typeof raw?.badge === "string" && raw.badge.trim() ? raw.badge.trim() : fallback.badge;
   const reasoning = typeof raw?.reasoning === "string" && raw.reasoning.trim() ? raw.reasoning.trim() : fallback.reasoning;
   const confidence = Number.isFinite(raw?.confidence) ? clamp(Math.round(raw.confidence), 0, 100) : fallback.confidence;
@@ -170,7 +192,7 @@ ${(input.comments || []).slice(0, 8).join(" | ").slice(0, 2000) || "Nenhum comen
 
 Determine:
 1. ORDER final (1, 3, 4 ou 5)
-2. LEVEL (1-5)
+2. LEVEL (2-5, onde Normal=L2, Hard=L3, Extreme=L4 e Good=L5)
 3. BADGE (Normal, Hard, Extreme ou Good)
 4. Explicação curta em português brasileiro (mencione a agressividade da IA se relevante)
 5. Confiança de 0 a 100`;
@@ -197,7 +219,7 @@ Determine:
                 type: "object",
                 properties: {
                   order: { type: "integer", description: "Valor ORDER do select.def do MUGEN (1, 3, 4 ou 5)" },
-                  level: { type: "integer", description: "Nível do badge do portrait (1 a 5)" },
+                  level: { type: "integer", description: "Nível do badge do portrait (2 a 5)" },
                   badge: { type: "string", description: "Nome do badge: Normal, Hard, Extreme ou Good" },
                   reasoning: { type: "string", description: "Breve explicação em português brasileiro (2-3 frases)" },
                   confidence: { type: "number", description: "Confiança de 0 a 100" },

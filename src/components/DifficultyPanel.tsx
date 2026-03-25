@@ -8,6 +8,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import type { MugenCharacterData } from '@/lib/mugenParser';
 import { parseHitDefs, calculatePowerScore, type PowerScore, type StatsInput } from '@/lib/mugenHitdefParser';
+import { analyzeAIDifficultySignals, createEmptyAIAggressiveness } from '@/lib/mugenDifficultySignals';
 
 export interface DifficultyResult {
   order: number;
@@ -46,10 +47,7 @@ export function DifficultyPanel({ charData, originalFile, difficultyResult, onCl
       const zip = await JSZip.loadAsync(originalFile);
 
       let allHitDefs: ReturnType<typeof parseHitDefs> = [];
-      let aiCommandCount = 0;
-      let hasAIFile = false;
-      let aiChangeStateCount = 0;
-      let aiTriggerComplexity = 0;
+      let aiAnalysis = createEmptyAIAggressiveness();
 
       for (const [path, entry] of Object.entries(zip.files)) {
         if (entry.dir) continue;
@@ -59,27 +57,11 @@ export function DifficultyPanel({ charData, originalFile, difficultyResult, onCl
           const bytes = await entry.async('uint8array');
           const { decodeTextSmart } = await import('@/lib/mugenParser');
           const content = decodeTextSmart(bytes);
+          aiAnalysis = analyzeAIDifficultySignals(content, path, aiAnalysis);
 
           if (ext === 'st' || ext === 'cns') {
             const hitdefs = parseHitDefs(content);
             allHitDefs = allHitDefs.concat(hitdefs);
-
-            // Check for dedicated AI behavior file
-            const lowerPath = path.toLowerCase();
-            const aiChangeStates = (content.match(/changestate/gi) || []).length;
-            const aiTriggers = (content.match(/p2dist\s|p2movetype\s|p2statetype\s|enemynear|random\s*</gi) || []).length;
-            if (aiChangeStates > 15 || aiTriggers > 20 || lowerPath.includes('ai')) {
-              hasAIFile = true;
-              aiChangeStateCount += aiChangeStates;
-              aiTriggerComplexity += aiTriggers;
-            }
-          }
-
-          if (ext === 'cmd') {
-            // Count AI-specific command entries
-            const aiCmds = (content.match(/\[state\s+-?\d+.*ai/gi) || []).length;
-            const aiVars = (content.match(/var\(\d+\)\s*:?=?\s*[1-9]|ai[_.]?(act|guard|level|on)/gi) || []).length;
-            aiCommandCount += aiCmds + aiVars;
           }
         }
       }
@@ -91,9 +73,7 @@ export function DifficultyPanel({ charData, originalFile, difficultyResult, onCl
         defence: charData.cns.stats.defence,
       };
 
-      const powerScore = calculatePowerScore(allHitDefs, stats, {
-        aiCommandCount, hasAIFile, aiChangeStateCount, aiTriggerComplexity,
-      });
+      const powerScore = calculatePowerScore(allHitDefs, stats, aiAnalysis);
 
       const { data, error } = await supabase.functions.invoke('classify-difficulty', {
         body: {
@@ -105,10 +85,7 @@ export function DifficultyPanel({ charData, originalFile, difficultyResult, onCl
             totalScore: powerScore.totalScore,
           },
           aiAnalysis: {
-            aiCommandCount,
-            hasAIFile,
-            aiChangeStateCount,
-            aiTriggerComplexity,
+            ...aiAnalysis,
           },
           moveCount: charData.cmd?.commands.length || 0,
           comments: charData.def?.comments?.slice(0, 10),
@@ -172,6 +149,7 @@ export function DifficultyPanel({ charData, originalFile, difficultyResult, onCl
       {!difficultyResult && !isAnalyzing && (
         <p className="text-sm text-muted-foreground">
           Analisa HitDefs, dano, imbloqueáveis, knockdown e stats para sugerir o Order automaticamente.
+          Agora a IA e a pressão do personagem pesam mais que os stats brutos.
         </p>
       )}
 
@@ -213,8 +191,10 @@ export function DifficultyPanel({ charData, originalFile, difficultyResult, onCl
             <MetricCard label="Knockdown %" value={`${Math.round(difficultyResult.powerScore.breakdown.knockdownRatio * 100)}%`} />
             <MetricCard label="Pausetime méd." value={`${difficultyResult.powerScore.breakdown.avgPausetime}f`} warn={difficultyResult.powerScore.breakdown.avgPausetime > 15} />
             <MetricCard label="Custom states" value={difficultyResult.powerScore.breakdown.customStateCount} warn={difficultyResult.powerScore.breakdown.customStateCount > 3} />
-            <MetricCard label="Score stats" value={`${difficultyResult.powerScore.breakdown.statsScore}/30`} />
-            <MetricCard label="Score IA" value={`${difficultyResult.powerScore.breakdown.aiScore}/30`} warn={difficultyResult.powerScore.breakdown.aiScore > 15} />
+            <MetricCard label="Score stats" value={`${difficultyResult.powerScore.breakdown.statsScore}/10`} />
+            <MetricCard label="Score IA" value={`${difficultyResult.powerScore.breakdown.aiScore}/60`} warn={difficultyResult.powerScore.breakdown.aiScore > 35} />
+            <MetricCard label="Score power" value={`${difficultyResult.powerScore.breakdown.powerScore}/20`} warn={difficultyResult.powerScore.breakdown.powerScore >= 15} />
+            <MetricCard label="Pressão" value={`${difficultyResult.powerScore.breakdown.pressureScore}/10`} warn={difficultyResult.powerScore.breakdown.pressureScore >= 10} />
           </div>
 
           <div className="space-y-2">
