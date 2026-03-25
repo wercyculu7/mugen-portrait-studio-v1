@@ -14,11 +14,9 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import type { ClassifyResult } from '@/components/CharacterTypePanel';
 import type { MovelistResult } from '@/components/MovelistPanel';
-import type { DifficultyResult } from '@/components/DifficultyPanel';
 import { normalizeClassifyResult, normalizeRenameResult } from '@/lib/aiReasoning';
 import { extractCharacterIdentity } from '@/lib/characterIdentity';
 import { extractMovelist, injectInternetDescription } from '@/lib/movelistExtractor';
-import { analyzeAIDifficultySignals, createEmptyAIAggressiveness } from '@/lib/mugenDifficultySignals';
 
 interface RenameResult {
   displayName: string;
@@ -41,7 +39,6 @@ interface AIResults {
   rename?: RenameResult;
   classify?: ClassifyResult;
   movelist?: MovelistResult;
-  difficulty?: DifficultyResult;
   isRenaming?: boolean;
   isClassifying?: boolean;
   logs?: AILogEntry[];

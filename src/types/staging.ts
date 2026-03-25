@@ -55,6 +55,7 @@ export interface StagingCharacter {
   // Status
   status: StagingStatus;
   order: number; // for select.def ordering
+  selectDefOrder: number; // ORDER value for select.def (1=Normal, 3=Hard, 4=Extreme, 5=Good)
 
   // Full parsed data reference
   parsedData: import('@/lib/mugenParser').MugenCharacterData;
