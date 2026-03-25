@@ -47,7 +47,11 @@ serve(async (req: Request) => {
     let webCitations: string[] = [];
     let perplexityError: string | null = null;
 
-    if (PERPLEXITY_API_KEY) {
+    // Skip Perplexity entirely for original characters — no franchise to search
+    if (isOriginal) {
+      console.log("isOriginal=true — skipping Perplexity web search, using local data only");
+      perplexityError = "Skipped (original character)";
+    } else if (PERPLEXITY_API_KEY) {
       const queryParts = [
         `"${versionedName}" wiki character nickname epithet title "known as"`,
         `"${characterName}" official nickname title epithet alias`,
@@ -95,12 +99,12 @@ Examples of CORRECT nicknames:
 - Ryu → "The Eternal Wanderer"
 - Iori Yagami → "Unbridled Instinct"
 
-Also find: story/lore, origin franchise, author, alternate names.
+Also find: story/lore, origin franchise, author, alternate names, and the character's OFFICIAL FULL NAME (e.g. "Kyo Kusanagi", "Terry Bogard", "Ryu").
 Be factual. Cite sources. Never fabricate.`,
               },
               {
                 role: "user",
-                content: `Search for complete information about this character:\n\n${combinedQuery}\n\nIMPORTANT: Find the character's OFFICIAL NICKNAME/EPITHET. Look specifically in wiki infoboxes for fields labeled "Nickname", "Epithet", "Title", "Also known as", or "Alias". Report the FIRST official nickname you find.`,
+                content: `Search for complete information about this character:\n\n${combinedQuery}\n\nIMPORTANT: Find the character's OFFICIAL NICKNAME/EPITHET. Look specifically in wiki infoboxes for fields labeled "Nickname", "Epithet", "Title", "Also known as", or "Alias". Report the FIRST official nickname you find.\n\nAlso report the character's OFFICIAL FULL NAME as it appears in the game/franchise.`,
               },
             ],
             temperature: 0.1,
@@ -139,13 +143,25 @@ Be factual. Cite sources. Never fabricate.`,
       ? `Web search results:\n${webContent.slice(0, 8000)}${webCitations.length > 0 ? `\n\nSources: ${webCitations.join(", ")}` : ""}`
       : "No web results found.";
 
+    const isOriginalFlag = isOriginal ? `\n\n═══════════════════════════════════════════════════════════════
+IMPORTANT: This character is marked as ORIGINAL (from an "originais"/"originals" folder).
+- Do NOT link this character to ANY known franchise, anime, game, or media.
+- Do NOT reference real characters like Satoru Gojo, Ieyasu Tokugawa, etc.
+- Base the story ONLY on LOCAL DATA (move names, readme files, .def comments).
+- If there is no local lore, write a brief creative story based on the character's moves and fighting style.
+- Set officialName to the character's display name from the .def file as-is.
+- For knownAs, ONLY use what you find in local files. If nothing, create one based on fighting style.
+- Set knownAsSource to "local" or "created" only — NEVER "official" for original characters.
+═══════════════════════════════════════════════════════════════` : '';
+
     const systemPrompt = `You are a MUGEN character archivist. You have TWO sources:
 1) LOCAL DATA — from character files (HIGHEST priority for author)
 2) WEB DATA — from internet search (good for story, lore, official nicknames)
-
+${isOriginalFlag}
 RULES:
 - Author: ALWAYS prefer .def file author. Only use web if .def is empty.
 - Story: Combine local + web. Local first. Write in English. Make it RICH and DETAILED — wiki-quality level. If the character has a specific version (e.g. "Kyo 94"), write the story focusing on THAT version.
+- officialName: The character's OFFICIAL FULL NAME as it appears in the franchise (e.g. "Kyo Kusanagi", "Terry Bogard"). If the character has a version, append it: "Kyo Kusanagi 94", "Ryu Street Fighter II". For original MUGEN characters, use the displayname from the .def file.
 
 ═══════════════════════════════════════════════════════════════
 CRITICAL — ORIGINAL MUGEN CHARACTERS
@@ -196,7 +212,7 @@ DESCRIPTION TRANSLATION & SOURCES (MANDATORY)
 CONFIDENCE: +40 local data useful, +40 web found results, +20 sources agree.
 
 Respond JSON only:
-{"found":true,"description":"...","descriptionTranslation":"...","descriptionSources":"...","author":"...","knownAs":"...","knownAsSource":"official|local|community|created","knownAsReason":"...","knownAsTranslation":"...","source":"local+web","confidence":80}`;
+{"found":true,"officialName":"...","description":"...","descriptionTranslation":"...","descriptionSources":"...","author":"...","knownAs":"...","knownAsSource":"official|local|community|created","knownAsReason":"...","knownAsTranslation":"...","source":"local+web","confidence":80}`;
 
     const oaiRes = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
