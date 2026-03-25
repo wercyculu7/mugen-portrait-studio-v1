@@ -145,22 +145,10 @@ Find a page specifically about "${characterName}" and extract the description/in
           console.error("Step 1 mugenarchive error:", originRes.status, errText);
         }
 
-        // Step 2: If NOT found on mugenarchive, search broader (mugen.fandom.com + doc domains)
+        // For ORIGINAL characters: if mugenarchive didn't find it, STOP.
+        // Do NOT search fandom — it returns garbage like "Shadow Man" for "Shadow Blade".
         if (!foundOnArchive) {
-          console.log("Step 2: Not found on mugenarchive.com, searching broader...");
-          const fallbackDomains = ["mugen.fandom.com", ...documentDomains];
-          originRes = await callPerplexity(originQuery, fallbackDomains.length > 0 ? fallbackDomains : undefined);
-
-          if (originRes.ok) {
-            const fallbackData = await originRes.json();
-            webContent = fallbackData.choices?.[0]?.message?.content || "";
-            webCitations = Array.isArray(fallbackData.citations) ? fallbackData.citations : [];
-            console.log("Step 2 fallback — citations:", webCitations.length);
-          } else {
-            const errText = await originRes.text();
-            console.error("Step 2 fallback error:", originRes.status, errText);
-            perplexityError = `Perplexity ${originRes.status}`;
-          }
+          console.log("Not found on mugenarchive.com — skipping fandom for original character. No fallback.");
         }
 
         // Parse origin from whatever content we got
