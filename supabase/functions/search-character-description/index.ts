@@ -347,67 +347,75 @@ Respond JSON only:
           console.log("FIRECRAWL_API_KEY not set — skipping MUGEN Archive");
         }
 
-        // ═══ STEP 2: Perplexity → MUGEN Wiki + Free For All + web geral (sites abertos, UMA chamada) ═══
+        // ═══ STEP 2: Perplexity → 3 buscas separadas (Wiki, Free For All, web geral) ═══
         if (PERPLEXITY_API_KEY) {
-          const pxQuery = `"${characterName}"${authorQueryPart} MUGEN character`;
-          console.log("Step 2: Perplexity → busca geral (MUGEN Wiki, Free For All, web):", pxQuery);
-          queriesSentPerMode.push(`[Perplexity geral] ${pxQuery}`);
-
-          try {
-            const pxRes = await fetch("https://api.perplexity.ai/chat/completions", {
-              method: "POST",
-              headers: { "Authorization": `Bearer ${PERPLEXITY_API_KEY}`, "Content-Type": "application/json" },
-              body: JSON.stringify({
-                model: "sonar",
-                messages: [
-                  {
-                    role: "system",
-                    content: `You are researching a MUGEN character. Find information about this specific character.
-
+          const pxBaseQuery = `"${characterName}"${authorQueryPart} MUGEN character`;
+          const pxSystemMsg = `You are researching a MUGEN character. Find information about this specific character.
 CRITICAL — EXACT NAME MATCHING:
 - Search for the EXACT character name: "${characterName}".
-- Do NOT return results for characters with similar names. "${characterName}" is ONLY "${characterName}", not any variation.
-- If you find a page about "${characterName}", extract ALL description text, origin info, author info, and any "From [Game]" references.
-- Search on: mugen.fandom.com, mugenfreeforall.com, and any other MUGEN community sites.
-- If you cannot find anything about "${characterName}" specifically, say "not found".`,
-                  },
-                  {
-                    role: "user",
-                    content: `Find information about the MUGEN character "${characterName}"${author ? ` by ${author}` : ''}. Give me ALL the text you find about this character including origin, description, game references, and author info.`,
-                  },
+- Do NOT return results for characters with similar names.
+- Extract ALL description text, origin info, author info, and any references to games or franchises.
+- If you cannot find anything about "${characterName}" specifically, say "not found".`;
+          const pxUserMsg = `Find information about the MUGEN character "${characterName}"${author ? ` by ${author}` : ''}. Give me ALL the text you find about this character including origin, description, game references, and author info.`;
+
+          const perplexitySearches = [
+            { label: "MUGEN Wiki", domain: "mugen.fandom.com" },
+            { label: "MUGEN Free For All", domain: "mugenfreeforall.com" },
+            { label: "Web geral", domain: "" },
+          ];
+
+          for (const search of perplexitySearches) {
+            const queryLabel = search.domain ? `[Perplexity ${search.label}]` : `[Perplexity geral]`;
+            queriesSentPerMode.push(`${queryLabel} ${pxBaseQuery}${search.domain ? ` (domain: ${search.domain})` : ''}`);
+            console.log(`Step 2: ${queryLabel}:`, pxBaseQuery);
+
+            try {
+              const pxBody: Record<string, unknown> = {
+                model: "sonar",
+                messages: [
+                  { role: "system", content: pxSystemMsg },
+                  { role: "user", content: pxUserMsg },
                 ],
                 temperature: 0.1,
-              }),
-            });
+              };
+              if (search.domain) {
+                pxBody.search_domain_filter = [search.domain];
+              }
 
-            if (pxRes.ok) {
-              const pxData = await pxRes.json();
-              const pxContent = pxData.choices?.[0]?.message?.content || "";
-              const pxCitations: string[] = Array.isArray(pxData.citations) ? pxData.citations : [];
+              const pxRes = await fetch("https://api.perplexity.ai/chat/completions", {
+                method: "POST",
+                headers: { "Authorization": `Bearer ${PERPLEXITY_API_KEY}`, "Content-Type": "application/json" },
+                body: JSON.stringify(pxBody),
+              });
 
-              if (pxContent.length > 100 && !pxContent.toLowerCase().includes("not found")) {
-                console.log("✅ Perplexity found content:", pxContent.length, "chars,", pxCitations.length, "citations");
-                // Append to existing webContent (don't replace MUGEN Archive data)
-                if (webContent.length > 0) {
-                  webContent += `\n\n[Perplexity web search results]\n${pxContent.slice(0, 6000)}`;
+              if (pxRes.ok) {
+                const pxData = await pxRes.json();
+                const pxContent = pxData.choices?.[0]?.message?.content || "";
+                const pxCitations: string[] = Array.isArray(pxData.citations) ? pxData.citations : [];
+
+                if (pxContent.length > 100 && !pxContent.toLowerCase().includes("not found")) {
+                  console.log(`✅ ${queryLabel} found content:`, pxContent.length, "chars,", pxCitations.length, "citations");
+                  if (webContent.length > 0) {
+                    webContent += `\n\n[${search.label} search results]\n${pxContent.slice(0, 4000)}`;
+                  } else {
+                    webContent = `[${search.label} search results]\n${pxContent.slice(0, 4000)}`;
+                  }
+                  webCitations.push(...pxCitations);
+                  if (!pageUrlLida && pxCitations.length > 0) {
+                    pageUrlLida = pxCitations[0];
+                  }
                 } else {
-                  webContent = pxContent;
-                }
-                webCitations.push(...pxCitations);
-                if (!pageUrlLida && pxCitations.length > 0) {
-                  pageUrlLida = pxCitations[0];
+                  console.log(`${queryLabel}: no useful content found for`, characterName);
                 }
               } else {
-                console.log("Perplexity: no useful content found for", characterName);
+                const errText = await pxRes.text();
+                console.error(`${queryLabel} error:`, pxRes.status, errText);
+                if (!perplexityError) perplexityError = `${queryLabel} ${pxRes.status}`;
               }
-            } else {
-              const errText = await pxRes.text();
-              console.error("Perplexity error:", pxRes.status, errText);
-              perplexityError = `Perplexity ${pxRes.status}`;
+            } catch (pxErr) {
+              console.error(`${queryLabel} fetch error:`, pxErr);
+              if (!perplexityError) perplexityError = String(pxErr);
             }
-          } catch (pxErr) {
-            console.error("Perplexity fetch error:", pxErr);
-            perplexityError = String(pxErr);
           }
         }
 
