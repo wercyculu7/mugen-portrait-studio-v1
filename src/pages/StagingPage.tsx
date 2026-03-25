@@ -546,11 +546,10 @@ function StagingPageContent() {
 }
 
 /** Detail/edit panel for a single character — includes AI functions */
-function CharacterEditPanel({ char }: { char: StagingCharacter }) {
+function CharacterEditPanel({ char, activeTab }: { char: StagingCharacter; activeTab: string }) {
   const ctx = useStagingContext();
   const aiData = ctx.aiResults[char.id] || {};
   const [isDownloading, setIsDownloading] = useState(false);
-  const [activeTab, setActiveTab] = useState('edit');
 
   const handleNameChange = (field: keyof CharacterName, value: string | number) => {
     const updated = { ...char.nameStructure, [field]: value };
@@ -609,21 +608,9 @@ function CharacterEditPanel({ char }: { char: StagingCharacter }) {
   }, [char]);
 
   return (
-    <div className="space-y-3">
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="w-full grid grid-cols-3">
-          <TabsTrigger value="edit" className="text-xs">Editar</TabsTrigger>
-          <TabsTrigger value="ai" className="text-xs">
-            IA
-            {(aiData.isRenaming || aiData.isClassifying) && (
-              <Loader2 className="w-3 h-3 ml-1 animate-spin" />
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="moves" className="text-xs">Golpes</TabsTrigger>
-        </TabsList>
-
-        {/* EDIT TAB */}
-        <TabsContent value="edit">
+    <div className="p-3 space-y-3">
+      {/* EDIT TAB */}
+      {activeTab === 'edit' && (
           <Card className="p-4 space-y-4">
             <h3 className="font-semibold text-sm text-foreground">Editar Personagem</h3>
 
