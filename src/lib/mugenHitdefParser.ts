@@ -19,6 +19,7 @@ export interface AIAggressiveness {
   hasAIFile: boolean;
   aiChangeStateCount: number;
   aiTriggerComplexity: number;
+  aggressionPatternCount: number;
 }
 
 export interface PowerScore {
@@ -38,6 +39,9 @@ export interface PowerScore {
     hitdefCount: number;
     statsScore: number;
     aiScore: number;
+    powerScore: number;
+    damageScore: number;
+    pressureScore: number;
   };
 }
 
@@ -202,37 +206,43 @@ export function calculatePowerScore(
   aiData?: AIAggressiveness
 ): PowerScore {
   const hitdefCount = hitdefs.length;
-  const ai = aiData || { aiCommandCount: 0, hasAIFile: false, aiChangeStateCount: 0, aiTriggerComplexity: 0 };
+  const ai = aiData || { aiCommandCount: 0, hasAIFile: false, aiChangeStateCount: 0, aiTriggerComplexity: 0, aggressionPatternCount: 0 };
 
-  // AI aggressiveness score (0-50 points) — THIS IS THE DOMINANT FACTOR
+  // AI aggressiveness score (0-60 points) — dominant factor
   let aiScore = 0;
-  // Dedicated AI file = very aggressive character
-  if (ai.hasAIFile) aiScore += 15;
-  // AI command count (triggers with var(59), AILevel, random)
-  if (ai.aiCommandCount > 60) aiScore += 15;
-  else if (ai.aiCommandCount > 30) aiScore += 10;
+  if (ai.aiCommandCount > 70) aiScore += 20;
+  else if (ai.aiCommandCount > 40) aiScore += 15;
+  else if (ai.aiCommandCount > 20) aiScore += 10;
   else if (ai.aiCommandCount > 10) aiScore += 5;
-  // ChangeState count (AI decisions / attack chains)
-  if (ai.aiChangeStateCount > 40) aiScore += 10;
-  else if (ai.aiChangeStateCount > 20) aiScore += 7;
-  else if (ai.aiChangeStateCount > 10) aiScore += 3;
-  // Player reading (p2dist, p2movetype, enemynear) = GOD-level AI
-  if (ai.aiTriggerComplexity > 40) aiScore += 10;
-  else if (ai.aiTriggerComplexity > 20) aiScore += 7;
-  else if (ai.aiTriggerComplexity > 5) aiScore += 3;
-  aiScore = Math.round(aiScore);
+
+  if (ai.aiChangeStateCount > 40) aiScore += 20;
+  else if (ai.aiChangeStateCount > 25) aiScore += 15;
+  else if (ai.aiChangeStateCount > 10) aiScore += 8;
+  else if (ai.aiChangeStateCount > 5) aiScore += 4;
+
+  if (ai.aiTriggerComplexity > 20) aiScore += 15;
+  else if (ai.aiTriggerComplexity > 0) aiScore += 10;
+
+  if (ai.hasAIFile) aiScore += 10;
+
+  if (ai.aggressionPatternCount > 30) aiScore += 10;
+  else if (ai.aggressionPatternCount > 15) aiScore += 7;
+  else if (ai.aggressionPatternCount > 5) aiScore += 4;
+
+  aiScore = Math.min(60, Math.round(aiScore));
 
   if (hitdefCount === 0 && aiScore === 0) {
     return {
       totalScore: 0,
       tier: 'normal',
       order: 1,
-      level: 1,
+      level: 2,
       badge: 'Normal',
       breakdown: {
         avgDamage: 0, maxDamage: 0, unblockableCount: 0,
         knockdownRatio: 0, avgPausetime: 0, customStateCount: 0,
         lowCostSuperCount: 0, hitdefCount: 0, statsScore: 0, aiScore: 0,
+        powerScore: 0, damageScore: 0, pressureScore: 0,
       },
     };
   }
@@ -254,28 +264,31 @@ export function calculatePowerScore(
 
   // Power score (0-20 points)
   let powerScore = 0;
-  if (stats.power >= 7000) powerScore += 20;
-  else if (stats.power > 3000) powerScore += 10;
+  if (stats.power >= 9000) powerScore = 20;
+  else if (stats.power >= 5000) powerScore = 15;
+  else if (stats.power >= 3000) powerScore = 10;
+  else if (stats.power >= 1000) powerScore = 5;
 
-  // Stats-based score (0-15 points) — secondary factor
+  // Stats are informational only now — no longer a dominant factor
   let statsScore = 0;
-  if (stats.life > 1500) statsScore += Math.min((stats.life - 1000) / 200, 5);
-  if (stats.attack > 120) statsScore += Math.min((stats.attack - 100) / 20, 5);
-  if (stats.defence > 120) statsScore += Math.min((stats.defence - 100) / 20, 5);
+  if (stats.life > 1500) statsScore += Math.min((stats.life - 1000) / 250, 4);
+  if (stats.attack > 120) statsScore += Math.min((stats.attack - 100) / 25, 3);
+  if (stats.defence > 120) statsScore += Math.min((stats.defence - 100) / 25, 3);
 
   // Damage score (0-10 points) — minor factor
   let damageScore = 0;
-  if (avgDamage > 100) damageScore += Math.min((avgDamage - 80) / 20, 5);
-  if (maxDamage > 250) damageScore += Math.min((maxDamage - 200) / 100, 5);
+  if (avgDamage >= 80) damageScore += 5;
+  if (maxDamage >= 400) damageScore += 5;
 
-  // Unblockable score (0-5 points)
-  const unblockableScore = Math.min(unblockableCount * 2, 5);
-
-  // Custom state abuse (0-5 points)
-  const customStateScore = Math.min(customStateCount * 1, 5);
+  // Real pressure score (0-10)
+  let pressureFlags = 0;
+  if (knockdownRatio >= 0.4) pressureFlags += 1;
+  if (avgPausetime > 0 && avgPausetime <= 12) pressureFlags += 1;
+  if (ai.aggressionPatternCount >= 15 || ai.aiChangeStateCount >= 25) pressureFlags += 1;
+  const pressureScore = pressureFlags >= 2 ? 10 : pressureFlags === 1 ? 5 : 0;
 
   const totalScore = Math.min(100, Math.round(
-    aiScore + powerScore + statsScore + damageScore + unblockableScore + customStateScore
+    aiScore + powerScore + damageScore + pressureScore
   ));
 
   // Determine tier
@@ -283,15 +296,23 @@ export function calculatePowerScore(
   let order: PowerScore['order'];
   let level: number;
   let badge: string;
+  const overwhelmingAggression = aiScore >= 50 && (pressureScore >= 10 || ai.aggressionPatternCount >= 20);
+  const forcedExtreme = aiScore >= 45 && stats.power >= 5000 && pressureScore >= 10;
 
-  if (totalScore <= 30) {
-    tier = 'normal'; order = 1; level = totalScore <= 15 ? 1 : 2; badge = 'Normal';
-  } else if (totalScore <= 60) {
+  if (overwhelmingAggression && (stats.power >= 5000 || ai.aiTriggerComplexity >= 10)) {
+    tier = 'unfightable'; order = 5; level = 5; badge = 'Good';
+  } else if (totalScore <= 50) {
+    tier = 'normal'; order = 1; level = 2; badge = 'Normal';
+  } else if (totalScore <= 65) {
     tier = 'semi-boss'; order = 3; level = 3; badge = 'Hard';
-  } else if (totalScore <= 85) {
+  } else if (totalScore <= 80) {
     tier = 'boss'; order = 4; level = 4; badge = 'Extreme';
   } else {
     tier = 'unfightable'; order = 5; level = 5; badge = 'Good';
+  }
+
+  if (forcedExtreme && order < 4) {
+    tier = 'boss'; order = 4; level = 4; badge = 'Extreme';
   }
 
   return {
@@ -311,6 +332,9 @@ export function calculatePowerScore(
       hitdefCount,
       statsScore: Math.round(statsScore),
       aiScore,
+      powerScore,
+      damageScore,
+      pressureScore,
     },
   };
 }

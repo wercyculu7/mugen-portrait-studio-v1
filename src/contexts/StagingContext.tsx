@@ -18,6 +18,7 @@ import type { DifficultyResult } from '@/components/DifficultyPanel';
 import { normalizeClassifyResult, normalizeRenameResult } from '@/lib/aiReasoning';
 import { extractCharacterIdentity } from '@/lib/characterIdentity';
 import { extractMovelist, injectInternetDescription } from '@/lib/movelistExtractor';
+import { analyzeAIDifficultySignals, createEmptyAIAggressiveness } from '@/lib/mugenDifficultySignals';
 
 interface RenameResult {
   displayName: string;
@@ -512,10 +513,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
           const { parseHitDefs, calculatePowerScore } = await import('@/lib/mugenHitdefParser');
 
           let allHitDefs: ReturnType<typeof parseHitDefs> = [];
-          let aiCommandCount = 0;
-          let hasAIFile = false;
-          let aiChangeStateCount = 0;
-          let aiTriggerComplexity = 0;
+          let aiAnalysis = createEmptyAIAggressiveness();
 
           for (const [path, entry] of Object.entries(zip.files)) {
             if (entry.dir) continue;
@@ -524,22 +522,10 @@ export function StagingProvider({ children }: { children: ReactNode }) {
               const bytes = await entry.async('uint8array');
               const { decodeTextSmart } = await import('@/lib/mugenParser');
               const content = decodeTextSmart(bytes);
+              aiAnalysis = analyzeAIDifficultySignals(content, path, aiAnalysis);
 
               if (ext === 'st' || ext === 'cns') {
                 allHitDefs = allHitDefs.concat(parseHitDefs(content));
-                const lowerPath = path.toLowerCase();
-                const aiChangeStates = (content.match(/changestate/gi) || []).length;
-                const aiTriggers = (content.match(/p2dist\s|p2movetype\s|p2statetype\s|enemynear|random\s*</gi) || []).length;
-                if (aiChangeStates > 15 || aiTriggers > 20 || lowerPath.includes('ai')) {
-                  hasAIFile = true;
-                  aiChangeStateCount += aiChangeStates;
-                  aiTriggerComplexity += aiTriggers;
-                }
-              }
-              if (ext === 'cmd') {
-                const aiCmds = (content.match(/\[state\s+-?\d+.*ai/gi) || []).length;
-                const aiVars = (content.match(/var\(\d+\)\s*:?=?\s*[1-9]|ai[_.]?(act|guard|level|on)/gi) || []).length;
-                aiCommandCount += aiCmds + aiVars;
               }
             }
           }
@@ -550,9 +536,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
             attack: char.attack,
             defence: char.defence,
           };
-          const powerScore = calculatePowerScore(allHitDefs, stats, {
-            aiCommandCount, hasAIFile, aiChangeStateCount, aiTriggerComplexity,
-          });
+          const powerScore = calculatePowerScore(allHitDefs, stats, aiAnalysis);
 
           const { data: diffData, error: diffError } = await supabase.functions.invoke('classify-difficulty', {
             body: {
@@ -564,10 +548,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
                 totalScore: powerScore.totalScore,
               },
               aiAnalysis: {
-                aiCommandCount,
-                hasAIFile,
-                aiChangeStateCount,
-                aiTriggerComplexity,
+                ...aiAnalysis,
               },
               moveCount: char.parsedData.cmd?.commands.length || 0,
               comments: char.parsedData.def?.comments?.slice(0, 10),
