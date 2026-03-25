@@ -19,6 +19,7 @@ serve(async (req: Request) => {
     const localDescription: string = body.localDescription || "";
     const characterVersion: string = body.characterVersion || "";
     const documentUrls: string[] = Array.isArray(body.documentUrls) ? body.documentUrls : [];
+    const isOriginal: boolean = body.isOriginal === true;
 
     if (!characterName && !localDescription) {
       return new Response(JSON.stringify({ error: "characterName or localDescription is required" }), {
