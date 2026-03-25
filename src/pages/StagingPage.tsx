@@ -259,24 +259,24 @@ function StagingPageContent() {
 
             {/* LIST TAB */}
             <TabsContent value="list" className="space-y-4">
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4" style={{ height: 'calc(100vh - 340px)', minHeight: '400px' }}>
                 {/* Characters Table */}
-                <div className="lg:col-span-2">
-                  <Card className="overflow-hidden">
-                    <ScrollArea className="max-h-[600px]">
+                <div className="lg:col-span-2 min-h-0">
+                  <Card className="overflow-hidden h-full flex flex-col">
+                    <ScrollArea className="flex-1">
                       <Table>
                         <TableHeader>
                           <TableRow>
                             <TableHead className="w-12">#</TableHead>
                             <TableHead>Nome Final</TableHead>
-                            <TableHead className="w-16">Life</TableHead>
-                            <TableHead className="w-16">Power</TableHead>
-                            <TableHead className="w-16">Atk</TableHead>
-                            <TableHead className="w-12">Lvl</TableHead>
-                            <TableHead className="w-16">Order</TableHead>
+                            <TableHead className="w-14">Life</TableHead>
+                            <TableHead className="w-14">Power</TableHead>
+                            <TableHead className="w-14">Atk</TableHead>
+                            <TableHead className="w-10">Lvl</TableHead>
+                            <TableHead className="w-14">Order</TableHead>
                             <TableHead className="w-20">Tipo</TableHead>
-                            <TableHead className="w-24">Status</TableHead>
-                            <TableHead className="w-16">Ações</TableHead>
+                            <TableHead className="w-20">Status</TableHead>
+                            <TableHead className="w-20">Ações</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -388,11 +388,13 @@ function StagingPageContent() {
                 </div>
 
                 {/* Detail / Edit Panel */}
-                <div className="lg:col-span-1">
+                <div className="lg:col-span-1 min-h-0">
                   {selectedChar ? (
-                    <CharacterEditPanel char={selectedChar} />
+                    <ScrollArea className="h-full">
+                      <CharacterEditPanel char={selectedChar} />
+                    </ScrollArea>
                   ) : (
-                    <Card className="p-8 flex flex-col items-center justify-center text-center min-h-[300px]">
+                    <Card className="p-8 flex flex-col items-center justify-center text-center h-full min-h-[300px]">
                       <Eye className="w-10 h-10 text-muted-foreground mb-3" />
                       <p className="text-sm text-muted-foreground">
                         Selecione um personagem na lista para editar
