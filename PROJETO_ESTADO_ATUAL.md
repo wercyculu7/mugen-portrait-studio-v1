@@ -1,4 +1,4 @@
-# MUGEN Portrait Generator — Estado Atual do Projeto
+# MUGEN Portrait Generator — Estado Atual do Projeto.
 
 > Última atualização: Março 2026
 > Para ser importado em uma nova conversa Lovable via GitHub / Remix
