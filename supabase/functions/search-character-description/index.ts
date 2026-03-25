@@ -15,8 +15,13 @@ serve(async (req: Request) => {
     const body = await req.json();
     const characterName: string = body.characterName || "Unknown";
     const franchise: string = body.franchise || "";
-    const author: string = body.author || "";
+    const rawAuthor: string = body.author || "";
     const localDescription: string = body.localDescription || "";
+    
+    // Filter out generic/useless author names
+    const genericAuthors = new Set(['unknown', 'n/a', '?', 'none', 'me', 'anonymous', 'desconhecido', 'autor', 'author', '-', '...', 'x', 'xx', 'xxx']);
+    const author = (rawAuthor.length >= 2 && !genericAuthors.has(rawAuthor.trim().toLowerCase())) ? rawAuthor.trim() : "";
+    const authorQueryPart = author ? ` "${author}"` : "";
     const characterVersion: string = body.characterVersion || "";
     const documentUrls: string[] = Array.isArray(body.documentUrls) ? body.documentUrls : [];
     const isOriginal: boolean = body.isOriginal === true;
@@ -53,7 +58,7 @@ serve(async (req: Request) => {
       // Perplexity broad search: character + franchise
       if (PERPLEXITY_API_KEY) {
         try {
-          const loreQuery = `"${characterName}" "${detectedFranchise}" character story lore history`;
+          const loreQuery = `"${characterName}"${authorQueryPart} "${detectedFranchise}" character story lore history`;
           console.log("Second search Perplexity query:", loreQuery);
           
           const pxRes = await fetch("https://api.perplexity.ai/chat/completions", {
@@ -242,7 +247,7 @@ Respond JSON only:
 
     if (isOriginal && PERPLEXITY_API_KEY) {
       perplexityMode = "original-origin-check";
-      const originQuery = `"${characterName}" MUGEN Char MUGEN Archive`;
+      const originQuery = `"${characterName}"${authorQueryPart} MUGEN Char MUGEN Archive`;
 
       console.log("isOriginal=true — Step 1: searching mugenarchive.com ONLY for:", originQuery);
 
@@ -380,9 +385,9 @@ Find a page specifically about "${characterName}" and extract the description/in
             try {
               let characterPageUrl = "";
               const searchQueries = [
-                `"${characterName}" site:mugenarchive.com do=file&id`,
-                `"${characterName}" site:mugenarchive.com MUGEN`,
-                `${characterName} mugenarchive`,
+                `"${characterName}"${authorQueryPart} site:mugenarchive.com do=file&id`,
+                `"${characterName}"${authorQueryPart} site:mugenarchive.com MUGEN`,
+                `${characterName}${author ? ' ' + author : ''} mugenarchive`,
               ];
 
               for (const query of searchQueries) {
@@ -588,7 +593,7 @@ Find a page specifically about "${characterName}" and extract the description/in
 
       const combinedQuery = queryParts.join("\n");
       // Also add a MUGEN Archive search query for character-specific info
-      const mugenArchiveQuery = `"${characterName}" MUGEN Char MUGEN Archive`;
+      const mugenArchiveQuery = `"${characterName}"${authorQueryPart} MUGEN Char MUGEN Archive`;
       queryParts.push(mugenArchiveQuery);
       const combinedQueryFinal = queryParts.join("\n");
 
