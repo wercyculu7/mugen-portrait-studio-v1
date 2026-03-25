@@ -273,6 +273,7 @@ function StagingPageContent() {
                             <TableHead className="w-16">Power</TableHead>
                             <TableHead className="w-16">Atk</TableHead>
                             <TableHead className="w-12">Lvl</TableHead>
+                            <TableHead className="w-16">Order</TableHead>
                             <TableHead className="w-20">Tipo</TableHead>
                             <TableHead className="w-24">Status</TableHead>
                             <TableHead className="w-16">Ações</TableHead>
@@ -343,6 +344,9 @@ function StagingPageContent() {
                                   <Badge variant="outline" className="text-[10px] px-1.5">L{char.level}</Badge>
                                 </TableCell>
                                 <TableCell>
+                                  <Badge variant="outline" className="text-[10px] px-1.5 font-mono">O{char.selectDefOrder}</Badge>
+                                </TableCell>
+                                <TableCell>
                                   <Badge className={`text-[10px] px-1.5 border ${classificationColors[char.classification]}`}>
                                     {char.classification.toUpperCase()}
                                   </Badge>
@@ -410,17 +414,40 @@ function StagingPageContent() {
             {/* SELECT.DEF PREVIEW TAB */}
             <TabsContent value="preview">
               <Card className="p-5 space-y-4">
-                <div className="flex items-center gap-2">
-                  <FileText className="w-5 h-5 text-primary" />
-                  <h3 className="font-semibold text-foreground">Preview do select.def</h3>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <FileText className="w-5 h-5 text-primary" />
+                    <h3 className="font-semibold text-foreground">Preview do select.def</h3>
+                  </div>
+                  <div>
+                    <input
+                      type="file"
+                      accept=".txt,.def"
+                      className="hidden"
+                      id="import-selectdef"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const text = await file.text();
+                        ctx.importSelectDefList(text);
+                        e.target.value = '';
+                      }}
+                    />
+                    <Button size="sm" variant="outline" onClick={() => document.getElementById('import-selectdef')?.click()}>
+                      <Upload className="w-3.5 h-3.5 mr-1.5" /> Importar TXT/DEF
+                    </Button>
+                  </div>
                 </div>
+                <p className="text-xs text-muted-foreground">
+                  Importe um TXT ou select.def com os personagens e suas orders. O sistema cruza pelo nome da pasta.
+                </p>
                 <ScrollArea className="max-h-[500px]">
                   <pre className="text-xs font-mono bg-background/50 p-4 rounded-lg border border-border whitespace-pre-wrap">
                     {ctx.getSelectDefPreview() || '; Nenhum personagem no staging'}
                   </pre>
                 </ScrollArea>
                 <p className="text-xs text-muted-foreground">
-                  Personagens com status "ajustar" são excluídos da prévia.
+                  Formato: personagem,stages/.def,ORDER=01,includestage=1
                 </p>
               </Card>
             </TabsContent>
@@ -638,11 +665,15 @@ function CharacterEditPanel({ char }: { char: StagingCharacter }) {
               <div className="flex items-center gap-1.5 text-xs"><Shield className="w-3.5 h-3.5 text-blue-400" /><span className="text-muted-foreground">Def:</span><span className="font-mono font-semibold">{char.defence}</span></div>
             </div>
 
-            {/* Level & Classification */}
-            <div className="flex items-center gap-3">
+            {/* Level, Order & Classification */}
+            <div className="flex items-center gap-3 flex-wrap">
               <div className="flex items-center gap-1">
                 <span className="text-xs text-muted-foreground">Level:</span>
                 <Badge variant="outline" className="text-xs">L{char.level}</Badge>
+              </div>
+              <div className="flex items-center gap-1">
+                <span className="text-xs text-muted-foreground">Order:</span>
+                <Badge variant="outline" className="text-xs font-mono">O{char.selectDefOrder}</Badge>
               </div>
               <Select value={char.classification} onValueChange={v => ctx.updateCharacter(char.id, { classification: v as any })}>
                 <SelectTrigger className="h-7 w-28 text-[10px]"><SelectValue /></SelectTrigger>
@@ -656,6 +687,20 @@ function CharacterEditPanel({ char }: { char: StagingCharacter }) {
               {char.classification !== char.classificationSuggested && (
                 <span className="text-[10px] text-muted-foreground">(sugerido: {char.classificationSuggested})</span>
               )}
+            </div>
+
+            {/* Manual Order field */}
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Order (select.def)</label>
+              <Select value={String(char.selectDefOrder)} onValueChange={v => ctx.updateCharacter(char.id, { selectDefOrder: parseInt(v) } as any)}>
+                <SelectTrigger className="h-8 w-full text-xs mt-1"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="1">Order 1 — Normal</SelectItem>
+                  <SelectItem value="3">Order 3 — Hard</SelectItem>
+                  <SelectItem value="4">Order 4 — Extreme</SelectItem>
+                  <SelectItem value="5">Order 5 — Good</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             {/* Powers */}
