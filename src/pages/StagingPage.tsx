@@ -801,72 +801,72 @@ function CharacterEditPanel({ char, activeTab }: { char: StagingCharacter; activ
               )}
             </Button>
           </Card>
-        </TabsContent>
+        )}
 
         {/* AI TAB — Rename + Classify */}
-        <TabsContent value="ai" className="space-y-3">
-          {/* AI Rename */}
-          <Card className="p-4 space-y-3 border-primary/30 bg-primary/5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Wand2 className="w-4 h-4 text-primary" />
-                <h3 className="font-semibold text-sm text-foreground">Renomeação (IA)</h3>
-              </div>
-              <Button onClick={() => ctx.runAIRename(char.id)} disabled={!!aiData.isRenaming} size="sm" variant="outline" className="text-xs h-7">
-                {aiData.isRenaming ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <><Wand2 className="w-3.5 h-3.5 mr-1" /> {aiData.rename ? 'Re-identificar' : 'Identificar'}</>}
-              </Button>
-            </div>
-            {aiData.rename && (
-              <div className="space-y-2 text-xs">
+        {activeTab === 'ai' && (
+          <div className="space-y-3">
+            {/* AI Rename */}
+            <Card className="p-4 space-y-3 border-primary/30 bg-primary/5">
+              <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="text-muted-foreground">Nome IA:</span>
-                  <Badge className="font-semibold">{aiData.rename.displayName}</Badge>
+                  <Wand2 className="w-4 h-4 text-primary" />
+                  <h3 className="font-semibold text-sm text-foreground">Renomeação (IA)</h3>
                 </div>
-                {aiData.rename.knownAs && (
+                <Button onClick={() => ctx.runAIRename(char.id)} disabled={!!aiData.isRenaming} size="sm" variant="outline" className="text-xs h-7">
+                  {aiData.isRenaming ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <><Wand2 className="w-3.5 h-3.5 mr-1" /> {aiData.rename ? 'Re-identificar' : 'Identificar'}</>}
+                </Button>
+              </div>
+              {aiData.rename && (
+                <div className="space-y-2 text-xs">
                   <div className="flex items-center gap-2">
-                    <span className="text-muted-foreground">Conhecido como:</span>
-                    <Badge variant="outline" className="font-semibold italic">{aiData.rename.knownAs}</Badge>
+                    <span className="text-muted-foreground">Nome IA:</span>
+                    <Badge className="font-semibold">{aiData.rename.displayName}</Badge>
                   </div>
-                )}
-                <div className="flex items-center gap-2">
-                  <span className="text-muted-foreground">Franquia:</span>
-                  <Badge variant="secondary">{aiData.rename.franchise}</Badge>
+                  {aiData.rename.knownAs && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-muted-foreground">Conhecido como:</span>
+                      <Badge variant="outline" className="font-semibold italic">{aiData.rename.knownAs}</Badge>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-2">
+                    <span className="text-muted-foreground">Franquia:</span>
+                    <Badge variant="secondary">{aiData.rename.franchise}</Badge>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-muted-foreground">Confiança:</span>
+                    <Badge variant={aiData.rename.confidence >= 80 ? "default" : "secondary"}>{aiData.rename.confidence}%</Badge>
+                  </div>
+                  <p className="text-muted-foreground italic">{aiData.rename.reasoning}</p>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-muted-foreground">Confiança:</span>
-                  <Badge variant={aiData.rename.confidence >= 80 ? "default" : "secondary"}>{aiData.rename.confidence}%</Badge>
-                </div>
-                <p className="text-muted-foreground italic">{aiData.rename.reasoning}</p>
-              </div>
-            )}
-            {!aiData.rename && !aiData.isRenaming && (
-              <p className="text-xs text-muted-foreground">A IA identifica o personagem automaticamente ao processar. Clique para re-identificar.</p>
-            )}
-            {aiData.isRenaming && (
-              <p className="text-xs text-muted-foreground flex items-center gap-1.5">
-                <Loader2 className="w-3 h-3 animate-spin" /> Identificando personagem...
-              </p>
-            )}
-          </Card>
+              )}
+              {!aiData.rename && !aiData.isRenaming && (
+                <p className="text-xs text-muted-foreground">A IA identifica o personagem automaticamente ao processar. Clique para re-identificar.</p>
+              )}
+              {aiData.isRenaming && (
+                <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                  <Loader2 className="w-3 h-3 animate-spin" /> Identificando personagem...
+                </p>
+              )}
+            </Card>
 
-          {/* Type Classification */}
-          <CharacterTypePanel
-            charData={char.parsedData}
-            classifyResult={aiData.classify || null}
-            onClassified={(result) => ctx.setAIResult(char.id, 'classify', result)}
-          />
-        </TabsContent>
+            {/* Type Classification */}
+            <CharacterTypePanel
+              charData={char.parsedData}
+              classifyResult={aiData.classify || null}
+              onClassified={(result) => ctx.setAIResult(char.id, 'classify', result)}
+            />
+          </div>
+        )}
 
         {/* MOVES TAB */}
-        <TabsContent value="moves">
+        {activeTab === 'moves' && (
           <MovelistPanel
             charData={char.parsedData}
             movelistResult={aiData.movelist || null}
             onGenerated={(result) => ctx.setAIResult(char.id, 'movelist', result)}
           />
-        </TabsContent>
-
-      </Tabs>
+        )}
     </div>
   );
 }
