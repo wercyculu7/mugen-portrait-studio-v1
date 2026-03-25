@@ -653,11 +653,14 @@ If you find NO origin reference, respond: {"hasOrigin":false,"franchise":"","evi
         documentUrls.length > 0 ? `PRIORITY — Check these URLs first for character info: ${documentUrls.join(" ")}` : "",
       ].filter(Boolean);
 
-      const combinedQuery = queryParts.join("\n");
       // Also add a MUGEN Archive search query for character-specific info
       const mugenArchiveQuery = `"${characterName}"${authorQueryPart} MUGEN Char MUGEN Archive`;
       queryParts.push(mugenArchiveQuery);
       const combinedQueryFinal = queryParts.join("\n");
+
+      searchTermFinal = combinedQueryFinal;
+      queriesSentPerMode.push(`[Perplexity full-search] ${queryParts[0]}`);
+      if (mugenArchiveQuery) queriesSentPerMode.push(`[Perplexity MUGEN Archive] ${mugenArchiveQuery}`);
 
       console.log("Perplexity full search for:", versionedName, "with", documentUrls.length, "URLs (no domain filter)");
 
