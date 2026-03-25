@@ -20,7 +20,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { CharacterTypePanel, type ClassifyResult } from '@/components/CharacterTypePanel';
 import { MovelistPanel, type MovelistResult } from '@/components/MovelistPanel';
-import { DifficultyPanel, type DifficultyResult } from '@/components/DifficultyPanel';
+
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
@@ -539,7 +539,7 @@ function CharacterEditPanel({ char }: { char: StagingCharacter }) {
   return (
     <div className="space-y-3">
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="w-full grid grid-cols-4">
+        <TabsList className="w-full grid grid-cols-3">
           <TabsTrigger value="edit" className="text-xs">Editar</TabsTrigger>
           <TabsTrigger value="ai" className="text-xs">
             IA
@@ -548,7 +548,7 @@ function CharacterEditPanel({ char }: { char: StagingCharacter }) {
             )}
           </TabsTrigger>
           <TabsTrigger value="moves" className="text-xs">Golpes</TabsTrigger>
-          <TabsTrigger value="diff" className="text-xs">Dificuldade</TabsTrigger>
+        </TabsList>
         </TabsList>
 
         {/* EDIT TAB */}
@@ -776,16 +776,6 @@ function CharacterEditPanel({ char }: { char: StagingCharacter }) {
           />
         </TabsContent>
 
-        {/* DIFFICULTY TAB */}
-        <TabsContent value="diff">
-          <DifficultyPanel
-            charData={char.parsedData}
-            originalFile={char.originalZipFile}
-            difficultyResult={aiData.difficulty || null}
-            onClassified={(result) => ctx.setAIResult(char.id, 'difficulty', result)}
-            renameSlug={char.finalName}
-          />
-        </TabsContent>
       </Tabs>
     </div>
   );
