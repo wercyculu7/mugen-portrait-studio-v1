@@ -633,6 +633,124 @@ If you find NO origin reference, respond: {"hasOrigin":false,"franchise":"","evi
         } else if (webContent.length <= 100) {
           console.log("Web content too short for origin detection:", webContent.length, "chars");
         }
+
+        // ═══ FALLBACK: Busca geral no Perplexity (sem filtro de domínio) ═══
+        // Se MUGEN Archive + MUGEN Wiki não retornaram conteúdo suficiente,
+        // faz UMA busca geral com nome exato + autor
+        if (webContent.length < 200 && PERPLEXITY_API_KEY) {
+          const fallbackQuery = `"${characterName}"${authorQueryPart} MUGEN character`;
+          console.log("Fallback: busca geral no Perplexity (sem filtro de domínio):", fallbackQuery);
+          queriesSentPerMode.push(`[Perplexity fallback geral] ${fallbackQuery}`);
+
+          try {
+            const fallbackRes = await fetch("https://api.perplexity.ai/chat/completions", {
+              method: "POST",
+              headers: {
+                "Authorization": `Bearer ${PERPLEXITY_API_KEY}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                model: "sonar",
+                messages: [
+                  {
+                    role: "system",
+                    content: `You are researching a MUGEN character. Find information about this specific character.
+
+CRITICAL — EXACT NAME MATCHING:
+- Search for the EXACT character name: "${characterName}".
+- Do NOT return results for characters with similar names.
+- If you find a page about "${characterName}", extract ALL description text, origin info, author info, and any "From [Game]" references.
+- If you cannot find anything about "${characterName}" specifically, say "not found".`,
+                  },
+                  {
+                    role: "user",
+                    content: `Find information about the MUGEN character "${characterName}"${author ? ` by ${author}` : ''}. Search mugenarchive.com, mugenfreeforall.com, mugen.fandom.com, and any other MUGEN sites. Give me ALL the text you find about this character.`,
+                  },
+                ],
+                temperature: 0.1,
+              }),
+            });
+
+            if (fallbackRes.ok) {
+              const fallbackData = await fallbackRes.json();
+              const fallbackContent = fallbackData.choices?.[0]?.message?.content || "";
+              const fallbackCitations: string[] = Array.isArray(fallbackData.citations) ? fallbackData.citations : [];
+
+              if (fallbackContent.length > 100 && !fallbackContent.toLowerCase().includes("not found")) {
+                console.log("✅ Fallback Perplexity found content:", fallbackContent.length, "chars,", fallbackCitations.length, "citations");
+                webContent = fallbackContent;
+                webCitations = fallbackCitations;
+                if (fallbackCitations.length > 0) {
+                  pageUrlLida = pageUrlLida || fallbackCitations[0];
+                }
+
+                // Run AI origin detection on the fallback content too
+                if (OPENAI_API_KEY) {
+                  try {
+                    const originDetectRes2 = await fetch("https://api.openai.com/v1/chat/completions", {
+                      method: "POST",
+                      headers: {
+                        "Authorization": `Bearer ${OPENAI_API_KEY}`,
+                        "Content-Type": "application/json",
+                      },
+                      body: JSON.stringify({
+                        model: "gpt-4.1",
+                        temperature: 0,
+                        messages: [
+                          {
+                            role: "system",
+                            content: `You analyze MUGEN character page content to detect if the character originates from any game, franchise, anime, or series.
+
+Read the provided content carefully. Look for ANY indication of origin such as:
+- "From [Game Name]"
+- "Original game: [Name]"
+- "Based on [Character] from [Franchise]"
+- "Edit of [Character]"
+- References to specific game titles, anime, manga, or media franchises
+
+EXACT NAME RULE: You are analyzing content about "${characterName}". Only report origins that relate to THIS character.
+
+Respond JSON only:
+{"hasOrigin":true/false,"franchise":"name of game/franchise/series if found","evidence":"exact quote from the content","confidence":"high/medium/low"}`,
+                          },
+                          {
+                            role: "user",
+                            content: `Analyze this content about "${characterName}" and detect any franchise/game/series origin:\n\n${fallbackContent.slice(0, 8000)}`,
+                          },
+                        ],
+                      }),
+                    });
+
+                    if (originDetectRes2.ok) {
+                      const od2 = await originDetectRes2.json();
+                      const odText2 = od2.choices?.[0]?.message?.content || "";
+                      const odJson2 = odText2.match(/\{[\s\S]*\}/);
+                      if (odJson2) {
+                        const parsed2 = JSON.parse(odJson2[0]);
+                        if (parsed2.hasOrigin && parsed2.franchise && !possibleOrigin) {
+                          possibleOrigin = {
+                            franchise: parsed2.franchise,
+                            source: `AI fallback detection (${parsed2.confidence}): ${parsed2.evidence?.slice(0, 200) || ""}`,
+                            url: pageUrlLida || fallbackCitations[0] || "",
+                          };
+                          console.log("✅ Fallback AI detected origin:", possibleOrigin.franchise);
+                        }
+                      }
+                    }
+                  } catch (e2) {
+                    console.error("Fallback origin detection error:", e2);
+                  }
+                }
+              } else {
+                console.log("Fallback Perplexity: no useful content found");
+              }
+            } else {
+              console.error("Fallback Perplexity error:", fallbackRes.status);
+            }
+          } catch (fbErr) {
+            console.error("Fallback Perplexity fetch error:", fbErr);
+          }
+        }
       } catch (err) {
         console.error("Origin check error:", err);
         perplexityError = String(err);
