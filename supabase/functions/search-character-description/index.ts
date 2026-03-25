@@ -67,7 +67,6 @@ serve(async (req: Request) => {
       perplexityMode = "original-origin-check";
       const originDomainFilter = Array.from(new Set([
         "mugenarchive.com",
-        "mugenfreeforall.com",
         "mugen.fandom.com",
         ...documentDomains,
       ]));
@@ -86,13 +85,13 @@ serve(async (req: Request) => {
             messages: [
               {
                 role: "system",
-                content: `You check if a MUGEN character is originally from another game/franchise. Reply JSON only: {"isEdit":true/false,"originalGame":"...","originalCharacter":"...","sourceUrl":"...","evidence":"..."}. If there is evidence the character is from another franchise, set isEdit=true. If it seems truly original, set isEdit=false. Always include best sourceUrl when possible.`,
+                content: `You check if a MUGEN character is originally from another game/franchise. Reply JSON only: {"isEdit":true/false,"originalGame":"...","originalCharacter":"...","sourceUrl":"...","evidence":"..."}. CRITICAL RULES: The character name must be an EXACT MATCH or DIRECT VARIANT of a known character (e.g. "Kyo"="Kyo Kusanagi"). Having one word in common is NOT enough — "Shadow Blade" is NOT "Shadow Geese". Only set isEdit=true if you find a SPECIFIC individual character page (not collection/search pages) on mugenarchive.com proving it is based on a known franchise character. If unsure, default to isEdit=false.`,
               },
               {
                 role: "user",
                 content: `Character: "${characterName}"${characterVersion ? ` (version ${characterVersion})` : ""}.
 First inspect these local documentation URLs if available: ${documentUrls.length > 0 ? documentUrls.join(" ") : "none"}.
-Then search mugenarchive.com and mugenfreeforall.com to verify if this is an original MUGEN character or an edit from another game/franchise.`,
+Then search mugenarchive.com to verify if this is an original MUGEN character or an edit from another game/franchise. Only use individual character pages as evidence, not collection or search result pages.`,
               },
             ],
             temperature: 0.1,
@@ -113,7 +112,7 @@ Then search mugenarchive.com and mugenfreeforall.com to verify if this is an ori
               if (parsed.isEdit && parsed.originalGame) {
                 possibleOrigin = {
                   franchise: `${parsed.originalGame}${parsed.originalCharacter ? ` (${parsed.originalCharacter})` : ""}`,
-                  source: "mugenarchive/mugenfreeforall",
+                  source: "mugenarchive",
                   url: originCitations?.[0] || parsed.sourceUrl || "",
                 };
                 console.log("Possible origin detected:", possibleOrigin);
