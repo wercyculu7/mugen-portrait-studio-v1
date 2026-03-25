@@ -20,6 +20,183 @@ serve(async (req: Request) => {
     const characterVersion: string = body.characterVersion || "";
     const documentUrls: string[] = Array.isArray(body.documentUrls) ? body.documentUrls : [];
     const isOriginal: boolean = body.isOriginal === true;
+    
+    // ─── SECOND SEARCH MODE: deep lore search for detected origin ───
+    const secondSearchMode: boolean = body.secondSearchMode === true;
+    const detectedFranchise: string = body.detectedFranchise || "";
+    const mugenArchiveUrl: string = body.mugenArchiveUrl || "";
+    const pageDescription: string = body.pageDescription || "";
+    
+    if (secondSearchMode && detectedFranchise) {
+      console.log("=== SECOND SEARCH MODE ===");
+      console.log("Character:", characterName, "| Detected franchise:", detectedFranchise);
+      
+      const PERPLEXITY_API_KEY = Deno.env.get("PERPLEXITY_API_KEY");
+      const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
+      const FIRECRAWL_API_KEY = Deno.env.get("FIRECRAWL_API_KEY");
+      
+      if (!OPENAI_API_KEY) {
+        return new Response(JSON.stringify({ error: "OPENAI_API_KEY not configured" }), {
+          status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      
+      // Step 1: Search for character + franchise lore on the broader web
+      let loreContent = "";
+      let loreCitations: string[] = [];
+      const searchLinks: string[] = [];
+      
+      if (mugenArchiveUrl) {
+        searchLinks.push(mugenArchiveUrl);
+      }
+      
+      // Perplexity broad search: character + franchise
+      if (PERPLEXITY_API_KEY) {
+        try {
+          const loreQuery = `"${characterName}" "${detectedFranchise}" character story lore history`;
+          console.log("Second search Perplexity query:", loreQuery);
+          
+          const pxRes = await fetch("https://api.perplexity.ai/chat/completions", {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${PERPLEXITY_API_KEY}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              model: "sonar",
+              messages: [
+                {
+                  role: "system",
+                  content: `You research fighting game and doujin game characters. Find the story, lore, and background of the character "${characterName}" from "${detectedFranchise}". Be factual, cite sources.`,
+                },
+                {
+                  role: "user",
+                  content: `Find detailed information about "${characterName}" from "${detectedFranchise}". Include: character story/lore, game appearances, abilities, and any wiki or fan pages about this character or game.`,
+                },
+              ],
+              temperature: 0.1,
+            }),
+          });
+          
+          if (pxRes.ok) {
+            const pxData = await pxRes.json();
+            loreContent = pxData.choices?.[0]?.message?.content || "";
+            loreCitations = Array.isArray(pxData.citations) ? pxData.citations : [];
+            searchLinks.push(...loreCitations);
+            console.log("Second search Perplexity OK:", loreContent.length, "chars,", loreCitations.length, "citations");
+          } else {
+            console.error("Second search Perplexity error:", pxRes.status);
+          }
+        } catch (err) {
+          console.error("Second search Perplexity error:", err);
+        }
+      }
+      
+      // Firecrawl: try to find a wiki/fan page for the franchise
+      if (FIRECRAWL_API_KEY && loreContent.length < 500) {
+        try {
+          const fcRes = await fetch("https://api.firecrawl.dev/v1/search", {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${FIRECRAWL_API_KEY}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              query: `"${characterName}" "${detectedFranchise}" wiki character`,
+              limit: 5,
+            }),
+          });
+          
+          if (fcRes.ok) {
+            const fcData = await fcRes.json();
+            const results = Array.isArray(fcData?.data) ? fcData.data : [];
+            for (const r of results) {
+              if (r?.url) searchLinks.push(r.url);
+              if (r?.markdown && r.markdown.length > 200) {
+                loreContent += `\n\n[From ${r.url}]\n${r.markdown.slice(0, 3000)}`;
+              }
+            }
+            console.log("Second search Firecrawl:", results.length, "results");
+          }
+        } catch (err) {
+          console.error("Second search Firecrawl error:", err);
+        }
+      }
+      
+      // OpenAI: generate the final story
+      const secondPrompt = `You are a MUGEN character archivist. Based on the following data, write a DETAILED character story/biography for "${characterName}" from "${detectedFranchise}".
+
+MUGEN Archive page description: ${pageDescription || "N/A"}
+MUGEN Archive URL: ${mugenArchiveUrl || "N/A"}
+
+Web research results:
+${loreContent.slice(0, 8000) || "No web results found."}
+
+Local character description:
+${localDescription.slice(0, 4000) || "No local description."}
+
+RULES:
+- Write a detailed, wiki-quality character biography in English
+- Focus on the character's story within "${detectedFranchise}"
+- Include game appearances, abilities, relationships if found
+- Be factual — do NOT invent information
+- If little info is found, write what you can from the available data
+
+Respond JSON only:
+{"story":"...detailed story in English...","storyPtBr":"...mesma história traduzida para português brasileiro...","sources":"...explicação em português de onde vieram as informações...","suggestedFolderName":"...suggested folder name if origin is confirmed, e.g. franchise-charactername..."}`;
+
+      const oaiRes = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${OPENAI_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "gpt-4.1",
+          temperature: 0.2,
+          messages: [
+            { role: "system", content: "You are a fighting game character researcher. Respond in JSON only." },
+            { role: "user", content: secondPrompt },
+          ],
+        }),
+      });
+      
+      if (!oaiRes.ok) {
+        const errText = await oaiRes.text();
+        console.error("Second search OpenAI error:", oaiRes.status, errText);
+        return new Response(JSON.stringify({ error: `OpenAI error ${oaiRes.status}` }), {
+          status: oaiRes.status === 429 ? 429 : 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      
+      const oaiData = await oaiRes.json();
+      const content = oaiData.choices?.[0]?.message?.content || "";
+      const jsonMatch = content.match(/\{[\s\S]*\}/);
+      
+      let result: Record<string, unknown> = {};
+      if (jsonMatch) {
+        try { result = JSON.parse(jsonMatch[0]); } catch { /* ignore */ }
+      }
+      
+      return new Response(JSON.stringify({
+        success: true,
+        story: result.story || "",
+        storyPtBr: result.storyPtBr || "",
+        sources: result.sources || "",
+        suggestedFolderName: result.suggestedFolderName || "",
+        searchLinks: [...new Set(searchLinks)].slice(0, 10),
+        _debug: {
+          perplexityUsed: !!PERPLEXITY_API_KEY,
+          firecrawlUsed: !!FIRECRAWL_API_KEY,
+          loreContentLength: loreContent.length,
+          citationsCount: loreCitations.length,
+        },
+      }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     if (!characterName && !localDescription) {
       return new Response(JSON.stringify({ error: "characterName or localDescription is required" }), {

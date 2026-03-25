@@ -48,6 +48,18 @@ export interface StagingCharacter {
   descriptionSources?: string; // explicação de onde a IA tirou a história
   possibleOrigin?: { franchise: string; source: string; url: string } | null; // detectado por busca MUGEN
   
+  // Alternative lore (when possible origin is detected — second search)
+  alternativeLore?: {
+    franchise: string;           // e.g. "Doujin Game Title Mitei DS"
+    story: string;               // história real encontrada (em inglês)
+    storyPtBr: string;           // tradução PT-BR
+    sources: string;             // explicação das fontes
+    searchLinks: string[];       // links das buscas secundárias
+    mugenArchiveUrl: string;     // link do MUGEN Archive
+    pageDescription: string;     // texto da página do MUGEN Archive
+  } | null;
+  isSearchingAlternativeLore?: boolean;
+
   // Classification
   classification: 'normal' | 'hard' | 'extreme' | 'god';
   classificationSuggested: 'normal' | 'hard' | 'extreme' | 'god';

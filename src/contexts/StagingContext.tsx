@@ -65,6 +65,8 @@ interface StagingContextType {
   setAIResult: (charId: string, key: keyof AIResults, value: any) => void;
   runAIRename: (charId: string) => Promise<void>;
   runAIClassify: (charId: string) => Promise<void>;
+  runSecondLoreSearch: (charId: string) => Promise<void>;
+  acceptAlternativeLore: (charId: string) => void;
   importSelectDefList: (text: string) => void;
   isCharReady: (charId: string) => boolean;
 }
@@ -286,6 +288,92 @@ export function StagingProvider({ children }: { children: ReactNode }) {
     }
   }, [characters, setAIResult, aiResults]);
 
+  // Second lore search — deep search when possibleOrigin is detected
+  const runSecondLoreSearch = useCallback(async (charId: string) => {
+    const char = characters.find(c => c.id === charId);
+    if (!char?.possibleOrigin) return;
+
+    setCharacters(prev => prev.map(c =>
+      c.id === charId ? { ...c, isSearchingAlternativeLore: true } : c
+    ));
+
+    try {
+      const movelistData = aiResults[charId]?.movelist;
+      const localDescription = movelistData?.movelistDat
+        ? (() => {
+            const match = movelistData.movelistDat.match(/<#f0f000>:(?:Descrição|Description \/ Story):<\/>([\s\S]*?)(?:\n\n<#f0f000>:|\n- End of Commands -)/);
+            return match?.[1]?.trim() || '';
+          })()
+        : '';
+
+      // Extract page description from web search debug
+      const webDebug = movelistData?.webSearchDebug;
+      const pageDesc = webDebug?.webCitations?.[0] ? '' : '';
+
+      const { data, error } = await supabase.functions.invoke('search-character-description', {
+        body: {
+          characterName: char.displayName || char.originalFolderName,
+          secondSearchMode: true,
+          detectedFranchise: char.possibleOrigin.franchise,
+          mugenArchiveUrl: char.possibleOrigin.url || '',
+          pageDescription: pageDesc,
+          localDescription,
+        },
+      });
+
+      if (error) throw error;
+
+      if (data?.success) {
+        setCharacters(prev => prev.map(c =>
+          c.id === charId ? {
+            ...c,
+            isSearchingAlternativeLore: false,
+            alternativeLore: {
+              franchise: char.possibleOrigin!.franchise,
+              story: data.story || '',
+              storyPtBr: data.storyPtBr || '',
+              sources: data.sources || '',
+              searchLinks: data.searchLinks || [],
+              mugenArchiveUrl: char.possibleOrigin!.url || '',
+              pageDescription: data.suggestedFolderName || '',
+            },
+          } : c
+        ));
+        addAILog(charId, 'second-lore-search', {
+          franchise: char.possibleOrigin.franchise,
+          characterName: char.displayName,
+        }, data);
+        toast.success('Busca de lore alternativa concluída!');
+      } else {
+        throw new Error(data?.error || 'Busca não retornou resultados');
+      }
+    } catch (err: any) {
+      console.error('Second lore search failed:', err);
+      toast.error('Falha na busca de lore alternativa');
+      setCharacters(prev => prev.map(c =>
+        c.id === charId ? { ...c, isSearchingAlternativeLore: false } : c
+      ));
+    }
+  }, [characters, aiResults, setCharacters, addAILog]);
+
+  // Accept alternative lore — replace original story with the detected origin's story
+  const acceptAlternativeLore = useCallback((charId: string) => {
+    setCharacters(prev => prev.map(c => {
+      if (c.id !== charId || !c.alternativeLore) return c;
+
+      const lore = c.alternativeLore;
+      // Update description translation and sources
+      return {
+        ...c,
+        descriptionTranslation: lore.storyPtBr || c.descriptionTranslation,
+        descriptionSources: lore.sources || c.descriptionSources,
+        // Clear possible origin warning since user accepted
+        possibleOrigin: null,
+      };
+    }));
+    toast.success('Lore alternativa aceita! História atualizada.');
+  }, []);
+
   const addCharactersFromFiles = useCallback(async (files: File[], parentFolderName: string) => {
     setIsProcessing(true);
     const newChars: StagingCharacter[] = [];
@@ -485,6 +573,69 @@ export function StagingProvider({ children }: { children: ReactNode }) {
                       ...(newDisplayName ? { displayName: updatedDisplayName, finalName: updatedFinalName } : {}),
                     };
                   }));
+                  
+                  // Auto-trigger second lore search if possible origin was detected
+                  if (descData.possibleOrigin) {
+                    console.log('Auto-triggering second lore search for:', char.id, descData.possibleOrigin.franchise);
+                    // We can't call runSecondLoreSearch directly because the char state hasn't updated yet
+                    // So we schedule it for after state update
+                    setTimeout(async () => {
+                      try {
+                        const movelistDataForSearch = aiResults[char.id]?.movelist;
+                        const localDesc = movelistDataForSearch?.movelistDat
+                          ? (() => {
+                              const m = movelistDataForSearch.movelistDat.match(/<#f0f000>:(?:Descrição|Description \/ Story):<\/>([\s\S]*?)(?:\n\n<#f0f000>:|\n- End of Commands -)/);
+                              return m?.[1]?.trim() || '';
+                            })()
+                          : '';
+
+                        setCharacters(prev => prev.map(c =>
+                          c.id === char.id ? { ...c, isSearchingAlternativeLore: true } : c
+                        ));
+
+                        const { data: loreData, error: loreError } = await supabase.functions.invoke('search-character-description', {
+                          body: {
+                            characterName: movelistName,
+                            secondSearchMode: true,
+                            detectedFranchise: descData.possibleOrigin.franchise,
+                            mugenArchiveUrl: descData.possibleOrigin.url || '',
+                            pageDescription: '',
+                            localDescription: localDesc,
+                          },
+                        });
+
+                        if (!loreError && loreData?.success) {
+                          setCharacters(prev => prev.map(c =>
+                            c.id === char.id ? {
+                              ...c,
+                              isSearchingAlternativeLore: false,
+                              alternativeLore: {
+                                franchise: descData.possibleOrigin.franchise,
+                                story: loreData.story || '',
+                                storyPtBr: loreData.storyPtBr || '',
+                                sources: loreData.sources || '',
+                                searchLinks: loreData.searchLinks || [],
+                                mugenArchiveUrl: descData.possibleOrigin.url || '',
+                                pageDescription: loreData.suggestedFolderName || '',
+                              },
+                            } : c
+                          ));
+                          addAILog(char.id, 'second-lore-auto', {
+                            franchise: descData.possibleOrigin.franchise,
+                          }, loreData);
+                        } else {
+                          setCharacters(prev => prev.map(c =>
+                            c.id === char.id ? { ...c, isSearchingAlternativeLore: false } : c
+                          ));
+                        }
+                      } catch (err) {
+                        console.error('Auto second lore search failed:', err);
+                        setCharacters(prev => prev.map(c =>
+                          c.id === char.id ? { ...c, isSearchingAlternativeLore: false } : c
+                        ));
+                      }
+                    }, 100);
+                  }
                 }
                 addAILog(char.id, 'description-internet-found', {
                   characterName: movelistName,
@@ -719,7 +870,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
       setStatus, reorderCharacter, removeCharacter, clearAll,
       getSelectDefPreview, getFilteredCharacters,
       hasDuplicates, hasEmptyFields, validateBeforeApply,
-      setAIResult, runAIRename, runAIClassify, importSelectDefList, isCharReady,
+      setAIResult, runAIRename, runAIClassify, runSecondLoreSearch, acceptAlternativeLore, importSelectDefList, isCharReady,
     }}>
       {children}
     </StagingContext.Provider>

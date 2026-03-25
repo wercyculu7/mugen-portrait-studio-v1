@@ -6,7 +6,7 @@ import {
   Upload, Search, Check, AlertTriangle, Clock, Filter, FileText, Trash2,
   ChevronUp, ChevronDown, Loader2, Shield, Heart, Zap, Swords, Flame,
   Snowflake, Wind, Droplets, Moon, Sun, Skull, Brain, Sparkles, Eye,
-  Wand2, Download, ScrollText, Terminal, X
+  Wand2, Download, ScrollText, Terminal, X, ExternalLink
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -20,6 +20,9 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { CharacterTypePanel, type ClassifyResult } from '@/components/CharacterTypePanel';
 import { MovelistPanel, type MovelistResult } from '@/components/MovelistPanel';
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription
+} from '@/components/ui/dialog';
 
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -111,7 +114,18 @@ function StagingPageContent() {
   const [dragOver, setDragOver] = useState(false);
   const [logCharId, setLogCharId] = useState<string | null>(null);
   const [editPanelTab, setEditPanelTab] = useState('edit');
+  const [originPopupCharId, setOriginPopupCharId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Listen for custom event from CharacterEditPanel to open origin popup
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const charId = (e as CustomEvent).detail;
+      if (charId) setOriginPopupCharId(charId);
+    };
+    window.addEventListener('open-origin-popup', handler);
+    return () => window.removeEventListener('open-origin-popup', handler);
+  }, []);
 
   const filteredChars = ctx.getFilteredCharacters(filter);
   const selectedChar = selectedId ? ctx.characters.find(c => c.id === selectedId) : null;
@@ -320,17 +334,17 @@ function StagingPageContent() {
                                     {char.knownAs && (
                                       <span className="ml-1.5 italic text-primary/70">"{char.knownAs}"</span>
                                     )}
-                                    {char.possibleOrigin && (
-                                      <a
-                                        href={char.possibleOrigin.url || '#'}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
+                                    {(char.possibleOrigin || char.alternativeLore) && (
+                                      <button
                                         className="ml-1.5 inline-flex items-center gap-0.5 text-yellow-500 hover:text-yellow-400"
-                                        title={`Possível origem: ${char.possibleOrigin.franchise} (${char.possibleOrigin.source})`}
-                                        onClick={e => e.stopPropagation()}
+                                        title={`Possível origem: ${char.possibleOrigin?.franchise || char.alternativeLore?.franchise}`}
+                                        onClick={e => { e.stopPropagation(); setOriginPopupCharId(char.id); }}
                                       >
                                         <AlertTriangle className="w-3 h-3" />
-                                      </a>
+                                        {char.isSearchingAlternativeLore && (
+                                          <Loader2 className="w-3 h-3 animate-spin" />
+                                        )}
+                                      </button>
                                     )}
                                     {char.originalFolderName !== char.finalName && (
                                       <span className="ml-2 line-through">{char.originalFolderName}</span>
@@ -545,8 +559,182 @@ function StagingPageContent() {
             </div>
           );
         })()}
+
+        {/* Origin Popup Dialog */}
+        <OriginPopupDialog
+          charId={originPopupCharId}
+          onClose={() => setOriginPopupCharId(null)}
+        />
       </div>
     </MugenLayout>
+  );
+}
+
+/** Popup dialog showing possible origin details, alternative lore, and accept button */
+function OriginPopupDialog({ charId, onClose }: { charId: string | null; onClose: () => void }) {
+  const ctx = useStagingContext();
+  const char = charId ? ctx.characters.find(c => c.id === charId) : null;
+
+  if (!char) {
+    return (
+      <Dialog open={!!charId} onOpenChange={(open) => { if (!open) onClose(); }}>
+        <DialogContent><DialogHeader><DialogTitle>Nenhum personagem</DialogTitle></DialogHeader></DialogContent>
+      </Dialog>
+    );
+  }
+
+  const origin = char.possibleOrigin;
+  const lore = char.alternativeLore;
+  const isSearching = char.isSearchingAlternativeLore;
+
+  const handleAccept = () => {
+    ctx.acceptAlternativeLore(char.id);
+    onClose();
+  };
+
+  const handleRetrySearch = () => {
+    ctx.runSecondLoreSearch(char.id);
+  };
+
+  return (
+    <Dialog open={!!charId} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="max-w-xl max-h-[85vh] overflow-hidden flex flex-col">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <AlertTriangle className="w-5 h-5 text-yellow-500" />
+            <span>Possível Origem Detectada</span>
+          </DialogTitle>
+          <DialogDescription>
+            O personagem <span className="font-semibold text-foreground">{char.displayName}</span> pode ser de outra franquia.
+          </DialogDescription>
+        </DialogHeader>
+
+        <ScrollArea className="flex-1 pr-2">
+          <div className="space-y-4">
+            {/* Origin info */}
+            {origin && (
+              <Card className="p-3 bg-yellow-500/10 border-yellow-500/30 space-y-2">
+                <p className="text-sm font-medium text-yellow-500">
+                  Possível franquia: <span className="text-foreground font-bold">{origin.franchise}</span>
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Fonte: {origin.source}
+                </p>
+                {origin.url && (
+                  <a
+                    href={origin.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs text-primary hover:underline inline-flex items-center gap-1"
+                  >
+                    <ExternalLink className="w-3 h-3" /> Ver no MUGEN Archive
+                  </a>
+                )}
+              </Card>
+            )}
+
+            {/* Loading state */}
+            {isSearching && (
+              <Card className="p-4 flex items-center gap-3 bg-muted/30">
+                <Loader2 className="w-5 h-5 animate-spin text-primary" />
+                <div>
+                  <p className="text-sm font-medium">Buscando lore alternativa...</p>
+                  <p className="text-xs text-muted-foreground">Pesquisando na internet a história real deste personagem</p>
+                </div>
+              </Card>
+            )}
+
+            {/* Alternative lore found */}
+            {lore && !isSearching && (
+              <>
+                {/* Story in PT-BR */}
+                {lore.storyPtBr && (
+                  <Card className="p-4 space-y-2 border-primary/20">
+                    <div className="flex items-center gap-2">
+                      <span className="text-base">🇧🇷</span>
+                      <h4 className="font-semibold text-sm text-foreground">História Real (PT-BR)</h4>
+                    </div>
+                    <p className="text-xs text-foreground/90 leading-relaxed whitespace-pre-wrap max-h-48 overflow-auto">
+                      {lore.storyPtBr}
+                    </p>
+                  </Card>
+                )}
+
+                {/* Story in English */}
+                {lore.story && (
+                  <details className="text-xs">
+                    <summary className="cursor-pointer text-muted-foreground hover:text-foreground font-medium">
+                      📄 Ver história em inglês
+                    </summary>
+                    <Card className="mt-2 p-3">
+                      <p className="text-xs text-foreground/80 leading-relaxed whitespace-pre-wrap max-h-40 overflow-auto">
+                        {lore.story}
+                      </p>
+                    </Card>
+                  </details>
+                )}
+
+                {/* Sources */}
+                {lore.sources && (
+                  <Card className="p-3 bg-muted/30 space-y-1">
+                    <p className="text-[11px] text-muted-foreground">
+                      <span className="font-medium text-foreground">📚 Fontes: </span>
+                      {lore.sources}
+                    </p>
+                  </Card>
+                )}
+
+                {/* Search links */}
+                {lore.searchLinks.length > 0 && (
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-muted-foreground">🔗 Links das buscas:</p>
+                    {lore.searchLinks.map((link, i) => (
+                      <a
+                        key={i}
+                        href={link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[11px] text-primary hover:underline flex items-center gap-1 truncate"
+                      >
+                        <ExternalLink className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{link}</span>
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* No lore found yet and not searching */}
+            {!lore && !isSearching && origin && (
+              <Card className="p-4 bg-muted/30 text-center space-y-2">
+                <p className="text-sm text-muted-foreground">Nenhuma lore alternativa encontrada ainda.</p>
+                <Button size="sm" variant="outline" onClick={handleRetrySearch}>
+                  <Search className="w-3.5 h-3.5 mr-1.5" /> Buscar lore
+                </Button>
+              </Card>
+            )}
+          </div>
+        </ScrollArea>
+
+        {/* Action buttons */}
+        <div className="flex gap-2 pt-3 border-t border-border">
+          {lore && (
+            <Button onClick={handleAccept} className="flex-1" variant="default">
+              <Check className="w-4 h-4 mr-1.5" /> Aceitar história alternativa
+            </Button>
+          )}
+          {isSearching && (
+            <Button disabled className="flex-1" variant="outline">
+              <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> Buscando...
+            </Button>
+          )}
+          <Button onClick={onClose} variant="outline" className={lore ? '' : 'flex-1'}>
+            {lore ? 'Manter original' : 'Fechar'}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -711,29 +899,27 @@ function CharacterEditPanel({ char, activeTab }: { char: StagingCharacter; activ
               </Card>
             )}
 
-            {/* Possible Origin Warning */}
-            {char.possibleOrigin && (
-              <Card className="p-3 space-y-1.5 bg-yellow-500/10 border-yellow-500/30">
+            {/* Possible Origin — button to open popup */}
+            {(char.possibleOrigin || char.alternativeLore) && (
+              <Card className="p-3 space-y-1.5 bg-yellow-500/10 border-yellow-500/30 cursor-pointer hover:bg-yellow-500/15 transition-colors"
+                onClick={() => {
+                  // Find the parent StagingPageContent's setOriginPopupCharId
+                  // We dispatch a custom event to communicate
+                  window.dispatchEvent(new CustomEvent('open-origin-popup', { detail: char.id }));
+                }}
+              >
                 <div className="flex items-center gap-1.5">
                   <AlertTriangle className="w-4 h-4 text-yellow-500 shrink-0" />
-                  <span className="text-xs font-medium text-yellow-500">Possível origem detectada</span>
+                  <span className="text-xs font-medium text-yellow-500">
+                    {char.isSearchingAlternativeLore ? 'Buscando lore alternativa...' : 'Possível origem detectada — clique para ver'}
+                  </span>
+                  {char.isSearchingAlternativeLore && (
+                    <Loader2 className="w-3 h-3 animate-spin text-yellow-500" />
+                  )}
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  Este personagem pode ser de: <span className="font-semibold text-foreground">{char.possibleOrigin.franchise}</span>
+                  Pode ser de: <span className="font-semibold text-foreground">{char.possibleOrigin?.franchise || char.alternativeLore?.franchise}</span>
                 </p>
-                <p className="text-[10px] text-muted-foreground">
-                  Fonte: {char.possibleOrigin.source}
-                </p>
-                {char.possibleOrigin.url && (
-                  <a
-                    href={char.possibleOrigin.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[11px] text-primary hover:underline inline-flex items-center gap-1"
-                  >
-                    <Eye className="w-3 h-3" /> Ver no site
-                  </a>
-                )}
               </Card>
             )}
 
