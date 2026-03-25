@@ -226,6 +226,26 @@ function StagingPageContent() {
                 <TabsTrigger value="list">Lista ({ctx.characters.length})</TabsTrigger>
                 <TabsTrigger value="preview">Select.def Preview</TabsTrigger>
               </TabsList>
+              {selectedChar && (
+                <div className="inline-flex h-9 items-center justify-center rounded-lg bg-muted p-1 text-muted-foreground">
+                  {['edit', 'ai', 'moves'].map(tab => (
+                    <button
+                      key={tab}
+                      onClick={() => setEditPanelTab(tab)}
+                      className={`inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+                        editPanelTab === tab
+                          ? 'bg-background text-foreground shadow'
+                          : 'hover:bg-background/50 hover:text-foreground'
+                      }`}
+                    >
+                      {tab === 'edit' ? 'Editar' : tab === 'ai' ? 'IA' : 'Golpes'}
+                      {tab === 'ai' && (ctx.aiResults[selectedChar.id]?.isRenaming || ctx.aiResults[selectedChar.id]?.isClassifying) && (
+                        <Loader2 className="w-3 h-3 ml-1 animate-spin" />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               <div className="flex items-center gap-2">
                 <Select value={filter} onValueChange={(v) => setFilter(v as any)}>
@@ -260,40 +280,6 @@ function StagingPageContent() {
 
             {/* LIST TAB */}
             <TabsContent value="list" className="space-y-0">
-              <div className="flex items-center justify-between mb-2">
-                {/* Right panel tabs - positioned at same level */}
-                {selectedChar && (
-                  <div className="flex items-center gap-1 ml-auto">
-                    <Button
-                      size="sm"
-                      variant={editPanelTab === 'edit' ? 'default' : 'ghost'}
-                      className="text-xs h-7 px-3"
-                      onClick={() => setEditPanelTab('edit')}
-                    >
-                      Editar
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant={editPanelTab === 'ai' ? 'default' : 'ghost'}
-                      className="text-xs h-7 px-3"
-                      onClick={() => setEditPanelTab('ai')}
-                    >
-                      IA
-                      {(ctx.aiResults[selectedChar.id]?.isRenaming || ctx.aiResults[selectedChar.id]?.isClassifying) && (
-                        <Loader2 className="w-3 h-3 ml-1 animate-spin" />
-                      )}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant={editPanelTab === 'moves' ? 'default' : 'ghost'}
-                      className="text-xs h-7 px-3"
-                      onClick={() => setEditPanelTab('moves')}
-                    >
-                      Golpes
-                    </Button>
-                  </div>
-                )}
-              </div>
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-4" style={{ height: 'calc(100vh - 340px)', minHeight: '400px' }}>
                 {/* Characters Table */}
                 <div className="lg:col-span-2 min-h-0">
