@@ -244,12 +244,21 @@ Respond JSON only:
 
     // For original characters, do a targeted search on MUGEN sources + URLs from local docs
     let possibleOrigin: { franchise: string; source: string; url: string } | null = null;
+    
+    // ─── DEBUG tracking ───
+    let searchTermFinal = "";
+    let authorUsed = author;
+    let authorSource = rawAuthor ? (body.authorSource || "def") : "none";
+    const queriesSentPerMode: string[] = [];
+    let pageUrlLida = "";
 
     if (isOriginal && PERPLEXITY_API_KEY) {
       perplexityMode = "original-origin-check";
-      const originQuery = `"${characterName}"${authorQueryPart} MUGEN Char MUGEN Archive`;
+      searchTermFinal = `"${characterName}"${authorQueryPart} MUGEN Char MUGEN Archive`;
+      const originQuery = searchTermFinal;
 
       console.log("isOriginal=true — Step 1: searching mugenarchive.com ONLY for:", originQuery);
+      queriesSentPerMode.push(`[Perplexity mugenarchive.com] ${originQuery}`);
 
       // Helper to call Perplexity with optional domain filter
       const callPerplexity = async (query: string, domainFilter?: string[]) => {
@@ -258,27 +267,19 @@ Respond JSON only:
           messages: [
             {
               role: "system",
-              content: `You check if a MUGEN character is originally from another game/franchise. Reply JSON only: {"isEdit":true/false,"originalGame":"...","originalCharacter":"...","sourceUrl":"...","evidence":"...","pageDescription":"..."}.
-
-SEARCH INSTRUCTIONS: Find the character's download page and extract the description/info text (e.g. "From Doujin Game Title Mitei DS"). Put this in "pageDescription".
+              content: `You are researching a MUGEN character. Find the character's download page and extract ALL the description/info text from it. Reply with the FULL page content you find about this character. Include any "From [Game]", author info, description, tags, and any other text on the page.
 
 CRITICAL — EXACT NAME MATCHING:
 - You MUST search for the EXACT character name: "${characterName}".
-- Do NOT return results for characters with similar names. "Shadow Blade" is NOT "Shadow Geese", "Shadow Man", or any other "Shadow X".
+- Do NOT return results for characters with similar names. "Shadow Blade" is NOT "Shadow Geese", "Shadow Man", or any other variation.
 - The page title or character name on the page must contain "${characterName}" EXACTLY.
-- If you cannot find a page with the EXACT name "${characterName}", return {"isEdit":false,"pageDescription":"not found"}.
-
-ORIGIN RULES:
-- Only set isEdit=true if the page clearly states the character is from a known franchise (SNK, Capcom, Arc System Works, etc.).
-- If the page says it's from a doujin game, indie game, or original creation, set isEdit=false.
-- If unsure, default to isEdit=false.
-- Always include the pageDescription text from the page if found.`,
+- If you cannot find a page with the EXACT name "${characterName}", say "not found".`,
             },
             {
               role: "user",
               content: `Search for: ${query}
 Character: "${characterName}"${characterVersion ? ` (version ${characterVersion})` : ""}.
-Find a page specifically about "${characterName}" and extract the description/info text from it.`,
+Find a page specifically about "${characterName}" and give me ALL the text/description from that page.`,
             },
           ],
           temperature: 0.1,
@@ -368,6 +369,7 @@ Find a page specifically about "${characterName}" and extract the description/in
             console.log("✅ Found on mugenarchive.com via Perplexity");
             webContent = originContent;
             webCitations = originCitations;
+            pageUrlLida = originCitations.find((c: string) => c.includes("mugenarchive.com")) || "";
           } else {
             console.log("Perplexity response had no usable mugenarchive evidence — forcing Firecrawl fallback");
           }
@@ -392,6 +394,7 @@ Find a page specifically about "${characterName}" and extract the description/in
 
               for (const query of searchQueries) {
                 if (characterPageUrl) break;
+                queriesSentPerMode.push(`[Firecrawl search] ${query}`);
 
                 console.log("Firecrawl search query:", query);
                 const fcSearchRes = await fetch("https://api.firecrawl.dev/v1/search", {
@@ -426,6 +429,7 @@ Find a page specifically about "${characterName}" and extract the description/in
               if (!characterPageUrl) {
                 const mugenSearchUrl = `https://mugenarchive.com/forums/downloads.php?do=search&search_type=1&searchword=${encodeURIComponent(characterName)}`;
                 console.log("Firecrawl scraping mugenarchive search page:", mugenSearchUrl);
+                queriesSentPerMode.push(`[Firecrawl scrape search page] ${mugenSearchUrl}`);
 
                 const fcSearchPageRes = await fetch("https://api.firecrawl.dev/v1/scrape", {
                   method: "POST",
@@ -469,7 +473,9 @@ Find a page specifically about "${characterName}" and extract the description/in
               }
 
               if (characterPageUrl) {
+                pageUrlLida = characterPageUrl;
                 console.log("Firecrawl scraping character page:", characterPageUrl);
+                queriesSentPerMode.push(`[Firecrawl scrape page] ${characterPageUrl}`);
                 const fcScrapeRes = await fetch("https://api.firecrawl.dev/v1/scrape", {
                   method: "POST",
                   headers: {
@@ -512,13 +518,13 @@ Find a page specifically about "${characterName}" and extract the description/in
         }
 
         // Step 2: Also search mugen.fandom.com (MUGEN Wiki) for character info
-        // This works for both found and not-found on archive — adds more lore
         {
           const FIRECRAWL_API_KEY = Deno.env.get("FIRECRAWL_API_KEY");
           if (FIRECRAWL_API_KEY) {
             try {
               const wikiUrl = `https://mugen.fandom.com/wiki/${encodeURIComponent(characterName.replace(/\s+/g, '_'))}`;
               console.log("Firecrawl scraping MUGEN Wiki:", wikiUrl);
+              queriesSentPerMode.push(`[Firecrawl MUGEN Wiki] ${wikiUrl}`);
               const fcRes = await fetch("https://api.firecrawl.dev/v1/scrape", {
                 method: "POST",
                 headers: {
@@ -535,7 +541,6 @@ Find a page specifically about "${characterName}" and extract the description/in
               if (fcRes.ok) {
                 const fcData = await fcRes.json();
                 const fcMarkdown = fcData.data?.markdown || fcData.markdown || "";
-                // Check it's a real page (not a "page not found" wiki page)
                 const isRealPage = fcMarkdown.length > 200 && !fcMarkdown.includes("There is currently no text in this page") && !fcMarkdown.includes("This page does not exist");
                 if (isRealPage) {
                   console.log("✅ Firecrawl got MUGEN Wiki content:", fcMarkdown.length, "chars");
@@ -554,22 +559,79 @@ Find a page specifically about "${characterName}" and extract the description/in
           }
         }
 
-        // Parse origin from whatever content we got
-        const originJson = webContent.match(/\{[\s\S]*\}/);
-        if (originJson) {
+        // ═══ ORIGIN DETECTION: AI interprets the page content freely ═══
+        // Instead of regex/JSON parsing, we send the full webContent to OpenAI
+        // and ask it to detect ANY franchise/game/series reference
+        if (webContent.length > 100 && OPENAI_API_KEY) {
+          console.log("Running AI origin detection on", webContent.length, "chars of web content");
           try {
-            const parsed = JSON.parse(originJson[0]);
-            if (parsed.isEdit && parsed.originalGame) {
-              possibleOrigin = {
-                franchise: `${parsed.originalGame}${parsed.originalCharacter ? ` (${parsed.originalCharacter})` : ""}`,
-                source: "mugenarchive",
-                url: webCitations?.[0] || parsed.sourceUrl || "",
-              };
-              console.log("Possible origin detected:", possibleOrigin);
+            const originDetectRes = await fetch("https://api.openai.com/v1/chat/completions", {
+              method: "POST",
+              headers: {
+                "Authorization": `Bearer ${OPENAI_API_KEY}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                model: "gpt-4.1",
+                temperature: 0,
+                messages: [
+                  {
+                    role: "system",
+                    content: `You analyze MUGEN character page content to detect if the character originates from any game, franchise, anime, or series.
+
+Read the provided web page content carefully. Look for ANY indication of origin such as:
+- "From [Game Name]"
+- "Original game: [Name]"
+- "Based on [Character] from [Franchise]"
+- "Edit of [Character]"
+- "Sprite rip from [Game]"
+- References to specific game titles, anime, manga, or media franchises
+- Tags or categories mentioning a franchise
+
+EXACT NAME RULE: You are analyzing content about "${characterName}". Only report origins that relate to THIS character, not other characters mentioned on the page.
+
+Respond JSON only:
+{"hasOrigin":true/false,"franchise":"name of game/franchise/series if found","evidence":"exact quote or text from the page that shows this","confidence":"high/medium/low"}
+
+If you find NO origin reference, respond: {"hasOrigin":false,"franchise":"","evidence":"","confidence":"low"}`,
+                  },
+                  {
+                    role: "user",
+                    content: `Analyze this web page content about the MUGEN character "${characterName}" and detect any franchise/game/series origin:\n\n${webContent.slice(0, 8000)}`,
+                  },
+                ],
+              }),
+            });
+
+            if (originDetectRes.ok) {
+              const originDetectData = await originDetectRes.json();
+              const originText = originDetectData.choices?.[0]?.message?.content || "";
+              const originJsonMatch = originText.match(/\{[\s\S]*\}/);
+              if (originJsonMatch) {
+                try {
+                  const originParsed = JSON.parse(originJsonMatch[0]);
+                  if (originParsed.hasOrigin && originParsed.franchise) {
+                    possibleOrigin = {
+                      franchise: originParsed.franchise,
+                      source: `AI detection (${originParsed.confidence}): ${originParsed.evidence?.slice(0, 200) || ""}`,
+                      url: pageUrlLida || webCitations?.[0] || "",
+                    };
+                    console.log("✅ AI detected possible origin:", possibleOrigin.franchise, "—", originParsed.evidence?.slice(0, 100));
+                  } else {
+                    console.log("AI origin detection: no origin found");
+                  }
+                } catch {
+                  console.error("Failed to parse AI origin detection response:", originText.slice(0, 200));
+                }
+              }
+            } else {
+              console.error("AI origin detection request failed:", originDetectRes.status);
             }
-          } catch {
-            // ignore parse error
+          } catch (originErr) {
+            console.error("AI origin detection error:", originErr);
           }
+        } else if (webContent.length <= 100) {
+          console.log("Web content too short for origin detection:", webContent.length, "chars");
         }
       } catch (err) {
         console.error("Origin check error:", err);
