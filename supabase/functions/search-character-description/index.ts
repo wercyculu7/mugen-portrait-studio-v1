@@ -65,73 +65,120 @@ serve(async (req: Request) => {
 
     if (isOriginal && PERPLEXITY_API_KEY) {
       perplexityMode = "original-origin-check";
-      // Google-style search: "{name}" MUGEN Char MUGEN Archive — no domain filter
       const originQuery = `"${characterName}" MUGEN Char MUGEN Archive`;
 
-      console.log("isOriginal=true — Google-style Perplexity search:", originQuery);
-      try {
-        const originRes = await fetch("https://api.perplexity.ai/chat/completions", {
+      console.log("isOriginal=true — Step 1: searching mugenarchive.com ONLY for:", originQuery);
+
+      // Helper to call Perplexity with optional domain filter
+      const callPerplexity = async (query: string, domainFilter?: string[]) => {
+        const body: Record<string, unknown> = {
+          model: "sonar",
+          messages: [
+            {
+              role: "system",
+              content: `You check if a MUGEN character is originally from another game/franchise. Reply JSON only: {"isEdit":true/false,"originalGame":"...","originalCharacter":"...","sourceUrl":"...","evidence":"...","pageDescription":"..."}.
+
+SEARCH INSTRUCTIONS: Find the character's download page and extract the description/info text (e.g. "From Doujin Game Title Mitei DS"). Put this in "pageDescription".
+
+CRITICAL — EXACT NAME MATCHING:
+- You MUST search for the EXACT character name: "${characterName}".
+- Do NOT return results for characters with similar names. "Shadow Blade" is NOT "Shadow Geese", "Shadow Man", or any other "Shadow X".
+- The page title or character name on the page must contain "${characterName}" EXACTLY.
+- If you cannot find a page with the EXACT name "${characterName}", return {"isEdit":false,"pageDescription":"not found"}.
+
+ORIGIN RULES:
+- Only set isEdit=true if the page clearly states the character is from a known franchise (SNK, Capcom, Arc System Works, etc.).
+- If the page says it's from a doujin game, indie game, or original creation, set isEdit=false.
+- If unsure, default to isEdit=false.
+- Always include the pageDescription text from the page if found.`,
+            },
+            {
+              role: "user",
+              content: `Search for: ${query}
+Character: "${characterName}"${characterVersion ? ` (version ${characterVersion})` : ""}.
+Find a page specifically about "${characterName}" and extract the description/info text from it.`,
+            },
+          ],
+          temperature: 0.1,
+        };
+        if (domainFilter && domainFilter.length > 0) {
+          body.search_domain_filter = domainFilter;
+        }
+        return fetch("https://api.perplexity.ai/chat/completions", {
           method: "POST",
           headers: {
             "Authorization": `Bearer ${PERPLEXITY_API_KEY}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({
-            model: "sonar",
-            messages: [
-              {
-                role: "system",
-                content: `You check if a MUGEN character is originally from another game/franchise. Reply JSON only: {"isEdit":true/false,"originalGame":"...","originalCharacter":"...","sourceUrl":"...","evidence":"...","pageDescription":"..."}.
-
-SEARCH INSTRUCTIONS: Search for the character on mugenarchive.com. If you find a download page, extract the description/info text shown on the page (e.g. "From Doujin Game Title Mitei DS" or any text describing the character's origin). Put this in "pageDescription".
-
-CRITICAL RULES:
-- The character name must be an EXACT MATCH or DIRECT VARIANT of a known character (e.g. "Kyo"="Kyo Kusanagi").
-- Having one word in common is NOT enough — "Shadow Blade" is NOT "Shadow Geese".
-- Only set isEdit=true if you find CLEAR evidence it is based on a known franchise character.
-- If the mugenarchive page says it's from a doujin game, indie game, or original creation, set isEdit=false.
-- If unsure, default to isEdit=false.
-- Always include the pageDescription from mugenarchive if found.`,
-              },
-              {
-                role: "user",
-                content: `Search for: ${originQuery}
-Character: "${characterName}"${characterVersion ? ` (version ${characterVersion})` : ""}.
-Also check these documentation URLs if available: ${documentUrls.length > 0 ? documentUrls.join(" ") : "none"}.
-Find the character's mugenarchive.com page and extract all description/info text from it.`,
-              },
-            ],
-            temperature: 0.1,
-          }),
+          body: JSON.stringify(body),
         });
+      };
+
+      try {
+        // Step 1: Search ONLY on mugenarchive.com
+        let originRes = await callPerplexity(originQuery, ["mugenarchive.com"]);
+        let foundOnArchive = false;
 
         if (originRes.ok) {
           const originData = await originRes.json();
           const originContent = originData.choices?.[0]?.message?.content || "";
-          const originCitations = Array.isArray(originData.citations) ? originData.citations : [];
-          webContent = originContent;
-          webCitations = originCitations;
+          const originCitations: string[] = Array.isArray(originData.citations) ? originData.citations : [];
 
-          const originJson = originContent.match(/\{[\s\S]*\}/);
-          if (originJson) {
-            try {
-              const parsed = JSON.parse(originJson[0]);
-              if (parsed.isEdit && parsed.originalGame) {
-                possibleOrigin = {
-                  franchise: `${parsed.originalGame}${parsed.originalCharacter ? ` (${parsed.originalCharacter})` : ""}`,
-                  source: "mugenarchive",
-                  url: originCitations?.[0] || parsed.sourceUrl || "",
-                };
-                console.log("Possible origin detected:", possibleOrigin);
-              }
-            } catch {
-              // ignore parse error
-            }
+          console.log("Step 1 mugenarchive.com — citations:", originCitations.length, "content:", originContent.length);
+
+          // Check if we actually got mugenarchive citations
+          const hasArchiveCitation = originCitations.some((c: string) => c.includes("mugenarchive.com"));
+          const contentJson = originContent.match(/\{[\s\S]*\}/);
+          let pageDesc = "";
+          if (contentJson) {
+            try { pageDesc = JSON.parse(contentJson[0]).pageDescription || ""; } catch { /* */ }
+          }
+          foundOnArchive = hasArchiveCitation || (pageDesc && pageDesc !== "not found");
+
+          if (foundOnArchive) {
+            console.log("✅ Found on mugenarchive.com!");
+            webContent = originContent;
+            webCitations = originCitations;
           }
         } else {
           const errText = await originRes.text();
-          console.error("Perplexity origin check error:", originRes.status, errText);
-          perplexityError = `Perplexity ${originRes.status}`;
+          console.error("Step 1 mugenarchive error:", originRes.status, errText);
+        }
+
+        // Step 2: If NOT found on mugenarchive, search broader (mugen.fandom.com + doc domains)
+        if (!foundOnArchive) {
+          console.log("Step 2: Not found on mugenarchive.com, searching broader...");
+          const fallbackDomains = ["mugen.fandom.com", ...documentDomains];
+          originRes = await callPerplexity(originQuery, fallbackDomains.length > 0 ? fallbackDomains : undefined);
+
+          if (originRes.ok) {
+            const fallbackData = await originRes.json();
+            webContent = fallbackData.choices?.[0]?.message?.content || "";
+            webCitations = Array.isArray(fallbackData.citations) ? fallbackData.citations : [];
+            console.log("Step 2 fallback — citations:", webCitations.length);
+          } else {
+            const errText = await originRes.text();
+            console.error("Step 2 fallback error:", originRes.status, errText);
+            perplexityError = `Perplexity ${originRes.status}`;
+          }
+        }
+
+        // Parse origin from whatever content we got
+        const originJson = webContent.match(/\{[\s\S]*\}/);
+        if (originJson) {
+          try {
+            const parsed = JSON.parse(originJson[0]);
+            if (parsed.isEdit && parsed.originalGame) {
+              possibleOrigin = {
+                franchise: `${parsed.originalGame}${parsed.originalCharacter ? ` (${parsed.originalCharacter})` : ""}`,
+                source: "mugenarchive",
+                url: webCitations?.[0] || parsed.sourceUrl || "",
+              };
+              console.log("Possible origin detected:", possibleOrigin);
+            }
+          } catch {
+            // ignore parse error
+          }
         }
       } catch (err) {
         console.error("Origin check error:", err);
