@@ -577,14 +577,12 @@ export function StagingProvider({ children }: { children: ReactNode }) {
   }, [characters]);
 
   const importSelectDefList = useCallback((text: string) => {
-    // Parse lines like: personagem,stages/.def,ORDER=01,includestage=1
-    // Or simple TXT lines: folderName ORDER=3
     const lines = text.split('\n').filter(l => l.trim() && !l.trim().startsWith(';') && !l.trim().startsWith('['));
-    let matched = 0;
 
+    // Build a map: folderName (lowercase) -> orderValue
+    const orderMap = new Map<string, number>();
     for (const line of lines) {
       const trimmed = line.trim().replace(/;$/, '');
-      // Try to extract folder name and ORDER
       const parts = trimmed.split(',').map(p => p.trim());
       const folderName = parts[0]?.toLowerCase();
       if (!folderName) continue;
@@ -597,22 +595,38 @@ export function StagingProvider({ children }: { children: ReactNode }) {
           break;
         }
       }
+      orderMap.set(folderName, orderValue);
+    }
 
-      // Match against characters by finalName or originalFolderName
-      setCharacters(prev => prev.map(c => {
-        if (c.finalName.toLowerCase() === folderName || c.originalFolderName.toLowerCase() === folderName) {
-          matched++;
-          return { ...c, selectDefOrder: orderValue };
+    if (orderMap.size === 0) {
+      toast.info('Nenhuma linha válida encontrada no arquivo.');
+      return;
+    }
+
+    setCharacters(prev => {
+      let matchCount = 0;
+      const updated = prev.map(c => {
+        const origLower = c.originalFolderName.toLowerCase();
+        const finalLower = c.finalName.toLowerCase();
+        const order = orderMap.get(origLower) ?? orderMap.get(finalLower);
+        if (order !== undefined) {
+          matchCount++;
+          return { ...c, selectDefOrder: order };
         }
         return c;
-      }));
-    }
+      });
 
-    if (matched > 0) {
-      toast.success(`${matched} personagem(ns) com order atualizado`);
-    } else {
-      toast.info('Nenhum personagem correspondeu à lista importada. Os nomes precisam bater com as pastas.');
-    }
+      // Use setTimeout to show toast after state update
+      setTimeout(() => {
+        if (matchCount > 0) {
+          toast.success(`${matchCount} personagem(ns) com order atualizado`);
+        } else {
+          toast.info('Nenhum personagem correspondeu à lista importada. Os nomes precisam bater com os nomes originais das pastas ZIP.');
+        }
+      }, 0);
+
+      return updated;
+    });
   }, []);
 
   const getFilteredCharacters = useCallback((filter: StagingStatus | 'todos') => {
