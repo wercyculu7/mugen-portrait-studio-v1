@@ -288,6 +288,92 @@ export function StagingProvider({ children }: { children: ReactNode }) {
     }
   }, [characters, setAIResult, aiResults]);
 
+  // Second lore search — deep search when possibleOrigin is detected
+  const runSecondLoreSearch = useCallback(async (charId: string) => {
+    const char = characters.find(c => c.id === charId);
+    if (!char?.possibleOrigin) return;
+
+    setCharacters(prev => prev.map(c =>
+      c.id === charId ? { ...c, isSearchingAlternativeLore: true } : c
+    ));
+
+    try {
+      const movelistData = aiResults[charId]?.movelist;
+      const localDescription = movelistData?.movelistDat
+        ? (() => {
+            const match = movelistData.movelistDat.match(/<#f0f000>:(?:Descrição|Description \/ Story):<\/>([\s\S]*?)(?:\n\n<#f0f000>:|\n- End of Commands -)/);
+            return match?.[1]?.trim() || '';
+          })()
+        : '';
+
+      // Extract page description from web search debug
+      const webDebug = movelistData?.webSearchDebug;
+      const pageDesc = webDebug?.webCitations?.[0] ? '' : '';
+
+      const { data, error } = await supabase.functions.invoke('search-character-description', {
+        body: {
+          characterName: char.displayName || char.originalFolderName,
+          secondSearchMode: true,
+          detectedFranchise: char.possibleOrigin.franchise,
+          mugenArchiveUrl: char.possibleOrigin.url || '',
+          pageDescription: pageDesc,
+          localDescription,
+        },
+      });
+
+      if (error) throw error;
+
+      if (data?.success) {
+        setCharacters(prev => prev.map(c =>
+          c.id === charId ? {
+            ...c,
+            isSearchingAlternativeLore: false,
+            alternativeLore: {
+              franchise: char.possibleOrigin!.franchise,
+              story: data.story || '',
+              storyPtBr: data.storyPtBr || '',
+              sources: data.sources || '',
+              searchLinks: data.searchLinks || [],
+              mugenArchiveUrl: char.possibleOrigin!.url || '',
+              pageDescription: data.suggestedFolderName || '',
+            },
+          } : c
+        ));
+        addAILog(charId, 'second-lore-search', {
+          franchise: char.possibleOrigin.franchise,
+          characterName: char.displayName,
+        }, data);
+        toast.success('Busca de lore alternativa concluída!');
+      } else {
+        throw new Error(data?.error || 'Busca não retornou resultados');
+      }
+    } catch (err: any) {
+      console.error('Second lore search failed:', err);
+      toast.error('Falha na busca de lore alternativa');
+      setCharacters(prev => prev.map(c =>
+        c.id === charId ? { ...c, isSearchingAlternativeLore: false } : c
+      ));
+    }
+  }, [characters, aiResults, setCharacters, addAILog]);
+
+  // Accept alternative lore — replace original story with the detected origin's story
+  const acceptAlternativeLore = useCallback((charId: string) => {
+    setCharacters(prev => prev.map(c => {
+      if (c.id !== charId || !c.alternativeLore) return c;
+
+      const lore = c.alternativeLore;
+      // Update description translation and sources
+      return {
+        ...c,
+        descriptionTranslation: lore.storyPtBr || c.descriptionTranslation,
+        descriptionSources: lore.sources || c.descriptionSources,
+        // Clear possible origin warning since user accepted
+        possibleOrigin: null,
+      };
+    }));
+    toast.success('Lore alternativa aceita! História atualizada.');
+  }, []);
+
   const addCharactersFromFiles = useCallback(async (files: File[], parentFolderName: string) => {
     setIsProcessing(true);
     const newChars: StagingCharacter[] = [];
