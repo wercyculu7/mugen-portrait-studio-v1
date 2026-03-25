@@ -6,7 +6,7 @@ import {
   Upload, Search, Check, AlertTriangle, Clock, Filter, FileText, Trash2,
   ChevronUp, ChevronDown, Loader2, Shield, Heart, Zap, Swords, Flame,
   Snowflake, Wind, Droplets, Moon, Sun, Skull, Brain, Sparkles, Eye,
-  Wand2, Download, ScrollText, Terminal, X
+  Wand2, Download, ScrollText, Terminal, X, ExternalLink
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -20,6 +20,9 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { CharacterTypePanel, type ClassifyResult } from '@/components/CharacterTypePanel';
 import { MovelistPanel, type MovelistResult } from '@/components/MovelistPanel';
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription
+} from '@/components/ui/dialog';
 
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
