@@ -290,67 +290,31 @@ Respond JSON only:
           console.log("Step 1: Firecrawl → MUGEN Archive for:", characterName);
           let characterPageUrl = "";
 
-          const searchQueries = [
-            `"${characterName}"${authorQueryPart} site:mugenarchive.com do=file&id`,
-            `"${characterName}"${authorQueryPart} site:mugenarchive.com MUGEN`,
-            `${characterName}${author ? ' ' + author : ''} mugenarchive`,
-          ];
+          const firecrawlQuery = `"${characterName}"${authorQueryPart} site:mugenarchive.com do=file&id`;
+          queriesSentPerMode.push(`[Firecrawl search] ${firecrawlQuery}`);
+          console.log("Firecrawl search query:", firecrawlQuery);
 
-          for (const query of searchQueries) {
-            if (characterPageUrl) break;
-            queriesSentPerMode.push(`[Firecrawl search] ${query}`);
-            console.log("Firecrawl search query:", query);
+          try {
+            const fcSearchRes = await fetch("https://api.firecrawl.dev/v1/search", {
+              method: "POST",
+              headers: { "Authorization": `Bearer ${FIRECRAWL_API_KEY}`, "Content-Type": "application/json" },
+              body: JSON.stringify({ query: firecrawlQuery, limit: 8 }),
+            });
 
-            try {
-              const fcSearchRes = await fetch("https://api.firecrawl.dev/v1/search", {
-                method: "POST",
-                headers: { "Authorization": `Bearer ${FIRECRAWL_API_KEY}`, "Content-Type": "application/json" },
-                body: JSON.stringify({ query, limit: 8 }),
-              });
-
-              if (!fcSearchRes.ok) {
-                const fcErr = await fcSearchRes.text();
-                console.error("Firecrawl search error:", fcSearchRes.status, fcErr);
-                if (fcSearchRes.status === 402) {
-                  perplexityError = (perplexityError || "") + " | Firecrawl: créditos insuficientes";
-                }
-                continue;
+            if (!fcSearchRes.ok) {
+              const fcErr = await fcSearchRes.text();
+              console.error("Firecrawl search error:", fcSearchRes.status, fcErr);
+              if (fcSearchRes.status === 402) {
+                perplexityError = (perplexityError || "") + " | Firecrawl: créditos insuficientes";
               }
-
+            } else {
               const results = getFirecrawlResults(await fcSearchRes.json());
               console.log("Firecrawl search returned", results.length, "results");
               characterPageUrl = pickCharacterPageFromResults(results);
               if (characterPageUrl) console.log("✅ Firecrawl selected:", characterPageUrl);
-            } catch (e) {
-              console.error("Firecrawl search error:", e);
             }
-          }
-
-          // Fallback: scrape mugenarchive search page directly
-          if (!characterPageUrl) {
-            const mugenSearchUrl = `https://mugenarchive.com/forums/downloads.php?do=search&search_type=1&searchword=${encodeURIComponent(characterName)}`;
-            queriesSentPerMode.push(`[Firecrawl scrape search page] ${mugenSearchUrl}`);
-            console.log("Firecrawl scraping mugenarchive search page:", mugenSearchUrl);
-
-            try {
-              const fcSearchPageRes = await fetch("https://api.firecrawl.dev/v1/scrape", {
-                method: "POST",
-                headers: { "Authorization": `Bearer ${FIRECRAWL_API_KEY}`, "Content-Type": "application/json" },
-                body: JSON.stringify({ url: mugenSearchUrl, formats: ["links", "markdown"], onlyMainContent: false, waitFor: 3000 }),
-              });
-
-              if (fcSearchPageRes.ok) {
-                const d = await fcSearchPageRes.json();
-                const rawLinks = [...(Array.isArray(d?.data?.links) ? d.data.links : []), ...(Array.isArray(d?.links) ? d.links : [])].filter((l) => typeof l === "string") as string[];
-                const md = String(d?.data?.markdown || d?.markdown || "");
-                const mdMatches = Array.from(md.matchAll(/https?:\/\/mugenarchive\.com\/forums\/downloads\.php\?do=file&id=\d+[^\s)"']*/gi)).map((m) => m[0]);
-                const fileLinks = Array.from(new Set([...rawLinks, ...mdMatches])).filter((l) => l.includes("downloads.php?do=file&id="));
-                characterPageUrl = fileLinks.find((l) => hasCharacterName(l)) || fileLinks[0] || "";
-                if (characterPageUrl) console.log("✅ Resolved from search page:", characterPageUrl);
-              }
-            } catch (e) {
-              console.error("Firecrawl search page error:", e);
-            }
+          } catch (e) {
+            console.error("Firecrawl search error:", e);
           }
 
           // Scrape the actual character page
@@ -462,21 +426,11 @@ CRITICAL — EXACT NAME MATCHING:
                     role: "system",
                     content: `You analyze MUGEN character page content to detect if the character originates from any game, franchise, anime, or series.
 
-Read the provided web page content VERY carefully, character by character. Look for ANY of these patterns:
-- "From [Game Name]" or "From Doujin Game [Name]"
-- "from [franchise]" (even with weird quotes or formatting)
-- "Original game: [Name]"
-- "Based on [Character] from [Franchise]"
-- "Edit of [Character]"
-- "Sprite rip from [Game]"
-- "元ネタ" or "元ネタ：" (Japanese for "source material")
-- Any reference to a specific game title, doujin game, anime, manga, or media franchise
-- Tags or categories mentioning a franchise
-- Player information sections mentioning origin
+Read the provided web page content VERY carefully, character by character.
+Infer origin using semantic understanding of the entire text, not fixed keywords.
+Any textual clue that indicates source material (game, franchise, series, anime, manga, original title, adaptation, edit/rip attribution, metadata, tags, player info, or contextual references in any language) can be valid evidence.
 
-CRITICAL: Even if the text has weird formatting, extra spaces, or unusual quote marks, STILL detect it.
-Example: 'From Doujin Game " Title Mitei DS"' → hasOrigin=true, franchise="Title Mitei DS"
-Example: '元ネタ：タイトル未定ＤＳ' → hasOrigin=true, franchise="Title Mitei DS" (タイトル未定ＤＳ)
+CRITICAL: Do not depend on pre-defined pattern lists. Interpret naturally even when formatting is noisy, partial, multilingual, or inconsistent.
 
 Also extract the AUTHOR name. Look for:
 - "Uploaded by [name]" → that is the uploader, NOT necessarily the author
