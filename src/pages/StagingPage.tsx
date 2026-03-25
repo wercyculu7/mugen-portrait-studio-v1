@@ -409,8 +409,8 @@ function StagingPageContent() {
                         </button>
                       ))}
                     </div>
-                  )}
-                    <Card className="overflow-hidden h-full flex flex-col">
+                  {selectedChar ? (
+                    <Card className="overflow-hidden flex-1 min-h-0 flex flex-col">
                       <ScrollArea className="flex-1">
                         <CharacterEditPanel char={selectedChar} activeTab={editPanelTab} />
                       </ScrollArea>
