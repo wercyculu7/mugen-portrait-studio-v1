@@ -416,6 +416,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
                   characterName: movelistName,
                   franchise: renameResult.franchise || '',
                   author: char.parsedData.def?.author || '',
+                  characterVersion: char.nameStructure?.version || '',
                   localDescription,
                   documentUrls: extractedUrls.slice(0, 10),
                 },
