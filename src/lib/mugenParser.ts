@@ -488,9 +488,19 @@ export async function processCharacterZip(file: File): Promise<MugenCharacterDat
       }
     } else if (ext === 'cns') {
       fileList.push({ name: path, type: 'cns', size });
+      // Try to find the .cns that actually has [Data] stats (life/power).
+      // Many chars have multiple .cns files; only the constants file has the [Data] section.
+      const bytes = await zipEntry.async('uint8array');
+      const candidateCns = parseCns(decodeTextSmart(bytes));
       if (!cnsData) {
-        const bytes = await zipEntry.async('uint8array');
-        cnsData = parseCns(decodeTextSmart(bytes));
+        cnsData = candidateCns;
+      } else {
+        // Prefer the one with non-default stats (life != 1000 or power != 3000)
+        const hasRealStats = (c: CnsData) =>
+          c.stats.life !== 1000 || c.stats.power !== 3000 || c.stats.attack !== 100 || c.stats.defence !== 100;
+        if (!hasRealStats(cnsData) && hasRealStats(candidateCns)) {
+          cnsData = candidateCns;
+        }
       }
     } else if (ext === 'cmd') {
       fileList.push({ name: path, type: 'cmd', size });

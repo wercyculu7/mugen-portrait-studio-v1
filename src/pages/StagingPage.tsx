@@ -347,9 +347,15 @@ function StagingPageContent() {
                                   <Badge variant="outline" className="text-[10px] px-1.5 font-mono">O{char.selectDefOrder}</Badge>
                                 </TableCell>
                                 <TableCell>
-                                  <Badge className={`text-[10px] px-1.5 border ${classificationColors[char.classification]}`}>
-                                    {char.classification.toUpperCase()}
-                                  </Badge>
+                                  {(() => {
+                                    const orderTypeMap: Record<number, string> = { 1: 'normal', 3: 'hard', 4: 'extreme', 5: 'god' };
+                                    const tipo = orderTypeMap[char.selectDefOrder] || 'normal';
+                                    return (
+                                      <Badge className={`text-[10px] px-1.5 border ${classificationColors[tipo]}`}>
+                                        {tipo.toUpperCase()}
+                                      </Badge>
+                                    );
+                                  })()}
                                 </TableCell>
                                 <TableCell>
                                   <Badge className={`text-[10px] px-1.5 border ${statusColors[char.status]}`}>
