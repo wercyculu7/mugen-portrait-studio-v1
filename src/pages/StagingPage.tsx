@@ -549,6 +549,12 @@ function StagingPageContent() {
             </div>
           );
         })()}
+
+        {/* Origin Popup Dialog */}
+        <OriginPopupDialog
+          charId={originPopupCharId}
+          onClose={() => setOriginPopupCharId(null)}
+        />
       </div>
     </MugenLayout>
   );
