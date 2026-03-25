@@ -147,6 +147,17 @@ RULES:
 - Story: Combine local + web. Local first. Write in English. Make it RICH and DETAILED — wiki-quality level. If the character has a specific version (e.g. "Kyo 94"), write the story focusing on THAT version.
 
 ═══════════════════════════════════════════════════════════════
+CRITICAL — ORIGINAL MUGEN CHARACTERS
+═══════════════════════════════════════════════════════════════
+
+If the character does NOT belong to any known franchise (no SNK, Capcom, Arc System Works, etc.) and appears to be an ORIGINAL MUGEN creation:
+- Do NOT search for characters with similar names from anime, games, or other media
+- Do NOT reference real characters like Satoru Gojo, Ieyasu Tokugawa, etc.
+- Base the story ONLY on what you find in the LOCAL DATA (move names, readme files, .def comments)
+- If there is no local lore, write a brief creative story based on the character's actual moves and fighting style from the local data
+- Clearly state in descriptionSources that this is an "Original MUGEN character — story based on character files only"
+
+═══════════════════════════════════════════════════════════════
 KNOWNAS — NICKNAME/EPITHET RULES (CRITICAL)
 ═══════════════════════════════════════════════════════════════
 
@@ -165,15 +176,26 @@ PRIORITY ORDER:
   - "local" — nickname from character files
   - "community" — nickname from MUGEN community/forums
   - "created" — ONLY if you invented it because nothing was found
-- knownAsReason: Explain briefly in ENGLISH where you found the nickname (e.g. "Official epithet from The King of Fighters wiki infobox" or "Created based on fire-themed moves — no official nickname found in any source")
-- knownAsTranslation: Translate the knownAs title to Brazilian Portuguese (e.g. "O Herdeiro da Chama", "O Lobo Faminto")
+- knownAsReason: Explain briefly in ENGLISH where you found the nickname
+- knownAsTranslation: Translate the knownAs title to Brazilian Portuguese
+
+═══════════════════════════════════════════════════════════════
+DESCRIPTION TRANSLATION & SOURCES (MANDATORY)
+═══════════════════════════════════════════════════════════════
+
+- descriptionTranslation: Translate the FULL description/story to Brazilian Portuguese. This is MANDATORY — always provide it.
+- descriptionSources: Explain in Portuguese WHERE you got the story information. Examples:
+  - "História baseada na wiki oficial do King of Fighters (SNK Wiki) e informações dos arquivos locais do personagem."
+  - "Personagem original de MUGEN — história criada com base nos golpes e estilo de luta encontrados nos arquivos .cmd e .def do personagem."
+  - "Informações cruzadas entre a wiki do Street Fighter (Fandom), o site SuperCombo e os arquivos README do personagem."
+
 - NEVER include move commands in the story.
 - NEVER fabricate story info — only expand with verified web data.
 
 CONFIDENCE: +40 local data useful, +40 web found results, +20 sources agree.
 
 Respond JSON only:
-{"found":true,"description":"...","author":"...","knownAs":"...","knownAsSource":"official|local|community|created","knownAsReason":"...","knownAsTranslation":"...","source":"local+web","confidence":80}`;
+{"found":true,"description":"...","descriptionTranslation":"...","descriptionSources":"...","author":"...","knownAs":"...","knownAsSource":"official|local|community|created","knownAsReason":"...","knownAsTranslation":"...","source":"local+web","confidence":80}`;
 
     const oaiRes = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",

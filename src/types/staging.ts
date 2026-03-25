@@ -44,6 +44,8 @@ export interface StagingCharacter {
   knownAsReason?: string; // razão pela qual o título foi escolhido
   knownAsTranslation?: string; // tradução do título para PT-BR
   knownAsSource?: 'official' | 'local' | 'community' | 'created'; // origem do apelido
+  descriptionTranslation?: string; // tradução da história/descrição para PT-BR
+  descriptionSources?: string; // explicação de onde a IA tirou a história
   
   // Classification
   classification: 'normal' | 'hard' | 'extreme' | 'god';

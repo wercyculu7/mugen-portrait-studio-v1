@@ -847,11 +847,34 @@ function CharacterEditPanel({ char, activeTab }: { char: StagingCharacter; activ
 
         {/* MOVES TAB */}
         {activeTab === 'moves' && (
-          <MovelistPanel
-            charData={char.parsedData}
-            movelistResult={aiData.movelist || null}
-            onGenerated={(result) => ctx.setAIResult(char.id, 'movelist', result)}
-          />
+          <div className="space-y-3">
+            <MovelistPanel
+              charData={char.parsedData}
+              movelistResult={aiData.movelist || null}
+              onGenerated={(result) => ctx.setAIResult(char.id, 'movelist', result)}
+            />
+
+            {/* Portuguese Translation Card */}
+            {char.descriptionTranslation && (
+              <Card className="p-4 space-y-2 border-primary/20 bg-muted/30">
+                <div className="flex items-center gap-2">
+                  <span className="text-base">🇧🇷</span>
+                  <h4 className="font-semibold text-sm text-foreground">História (Tradução PT-BR)</h4>
+                </div>
+                <p className="text-xs text-foreground/90 leading-relaxed whitespace-pre-wrap">
+                  {char.descriptionTranslation}
+                </p>
+                {char.descriptionSources && (
+                  <div className="pt-2 border-t border-border">
+                    <p className="text-[11px] text-muted-foreground">
+                      <span className="font-medium text-foreground">📚 Fontes: </span>
+                      {char.descriptionSources}
+                    </p>
+                  </div>
+                )}
+              </Card>
+            )}
+          </div>
         )}
     </div>
   );

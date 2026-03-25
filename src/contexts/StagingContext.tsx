@@ -448,6 +448,8 @@ export function StagingProvider({ children }: { children: ReactNode }) {
                       knownAsReason: descData.knownAsReason || '',
                       knownAsTranslation: descData.knownAsTranslation || '',
                       knownAsSource: descData.knownAsSource || undefined,
+                      descriptionTranslation: descData.descriptionTranslation || '',
+                      descriptionSources: descData.descriptionSources || '',
                     } : c
                   ));
                 }
