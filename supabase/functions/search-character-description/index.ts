@@ -42,16 +42,37 @@ serve(async (req: Request) => {
       ? `${characterName} ${characterVersion}`
       : characterName;
 
+    const documentDomains = Array.from(new Set(
+      documentUrls
+        .map((url) => {
+          try {
+            return new URL(url).hostname.replace(/^www\./, "").toLowerCase();
+          } catch {
+            return null;
+          }
+        })
+        .filter((domain): domain is string => Boolean(domain)),
+    ));
+
     // ─── Perplexity web search ───
     let webContent = "";
     let webCitations: string[] = [];
     let perplexityError: string | null = null;
+    let perplexityMode: "original-origin-check" | "full-search" | "skipped" = "skipped";
 
-    // For original characters, do a LIMITED search only on mugenarchive to detect possible origin
+    // For original characters, do a targeted search on MUGEN sources + URLs from local docs
     let possibleOrigin: { franchise: string; source: string; url: string } | null = null;
 
     if (isOriginal && PERPLEXITY_API_KEY) {
-      console.log("isOriginal=true — limited Perplexity search on mugenarchive.com only");
+      perplexityMode = "original-origin-check";
+      const originDomainFilter = Array.from(new Set([
+        "mugenarchive.com",
+        "mugenfreeforall.com",
+        "mugen.fandom.com",
+        ...documentDomains,
+      ]));
+
+      console.log("isOriginal=true — targeted Perplexity search", originDomainFilter);
       try {
         const originRes = await fetch("https://api.perplexity.ai/chat/completions", {
           method: "POST",
@@ -61,15 +82,17 @@ serve(async (req: Request) => {
           },
           body: JSON.stringify({
             model: "sonar",
-            search_domain_filter: ["mugenarchive.com", "mugenfreeforall.com", "mugen.fandom.com"],
+            search_domain_filter: originDomainFilter,
             messages: [
               {
                 role: "system",
-                content: `You check if a MUGEN character is originally from another game/franchise. Reply JSON only: {"isEdit":true/false,"originalGame":"...","originalCharacter":"...","sourceUrl":"..."} — if you find evidence it's from another game, set isEdit=true. If it seems truly original, set isEdit=false.`,
+                content: `You check if a MUGEN character is originally from another game/franchise. Reply JSON only: {"isEdit":true/false,"originalGame":"...","originalCharacter":"...","sourceUrl":"...","evidence":"..."}. If there is evidence the character is from another franchise, set isEdit=true. If it seems truly original, set isEdit=false. Always include best sourceUrl when possible.`,
               },
               {
                 role: "user",
-                content: `Is "${characterName}" an original MUGEN character or is it from/based on another game? Check mugenarchive.com and similar sites.${documentUrls.length > 0 ? `\nAlso check: ${documentUrls.join(" ")}` : ""}`,
+                content: `Character: "${characterName}"${characterVersion ? ` (version ${characterVersion})` : ""}.
+First inspect these local documentation URLs if available: ${documentUrls.length > 0 ? documentUrls.join(" ") : "none"}.
+Then search mugenarchive.com and mugenfreeforall.com to verify if this is an original MUGEN character or an edit from another game/franchise.`,
               },
             ],
             temperature: 0.1,
@@ -79,7 +102,10 @@ serve(async (req: Request) => {
         if (originRes.ok) {
           const originData = await originRes.json();
           const originContent = originData.choices?.[0]?.message?.content || "";
-          const originCitations = originData.citations || [];
+          const originCitations = Array.isArray(originData.citations) ? originData.citations : [];
+          webContent = originContent;
+          webCitations = originCitations;
+
           const originJson = originContent.match(/\{[\s\S]*\}/);
           if (originJson) {
             try {
@@ -87,22 +113,30 @@ serve(async (req: Request) => {
               if (parsed.isEdit && parsed.originalGame) {
                 possibleOrigin = {
                   franchise: `${parsed.originalGame}${parsed.originalCharacter ? ` (${parsed.originalCharacter})` : ""}`,
-                  source: "mugenarchive.com",
+                  source: "mugenarchive/mugenfreeforall",
                   url: originCitations?.[0] || parsed.sourceUrl || "",
                 };
                 console.log("Possible origin detected:", possibleOrigin);
               }
-            } catch { /* ignore parse error */ }
+            } catch {
+              // ignore parse error
+            }
           }
+        } else {
+          const errText = await originRes.text();
+          console.error("Perplexity origin check error:", originRes.status, errText);
+          perplexityError = `Perplexity ${originRes.status}`;
         }
       } catch (err) {
         console.error("Origin check error:", err);
+        perplexityError = String(err);
       }
-      perplexityError = "Limited search (original character — origin check only)";
     } else if (isOriginal) {
       console.log("isOriginal=true, no Perplexity key — skipping origin check");
-      perplexityError = "Skipped (original character, no API key)";
+      perplexityMode = "skipped";
+      perplexityError = "No API key";
     } else if (PERPLEXITY_API_KEY) {
+      perplexityMode = "full-search";
       const queryParts = [
         `"${versionedName}" wiki character nickname epithet title "known as"`,
         `"${characterName}" official nickname title epithet alias`,
@@ -114,7 +148,18 @@ serve(async (req: Request) => {
       ].filter(Boolean);
 
       const combinedQuery = queryParts.join("\n");
-      console.log("Perplexity search for:", versionedName, "with", documentUrls.length, "URLs");
+      const fullDomainFilter = Array.from(new Set([
+        "wikipedia.org",
+        "fandom.com",
+        "snk-capcom.fandom.com",
+        "supercombo.gg",
+        "mugen.fandom.com",
+        "mugenfreeforall.com",
+        "mugenarchive.com",
+        ...documentDomains,
+      ]));
+
+      console.log("Perplexity search for:", versionedName, "with", documentUrls.length, "URLs", fullDomainFilter);
 
       try {
         const pxRes = await fetch("https://api.perplexity.ai/chat/completions", {
@@ -125,15 +170,7 @@ serve(async (req: Request) => {
           },
           body: JSON.stringify({
             model: "sonar",
-            search_domain_filter: [
-              "wikipedia.org",
-              "fandom.com",
-              "snk-capcom.fandom.com",
-              "supercombo.gg",
-              "mugen.fandom.com",
-              "mugenfreeforall.com",
-              "mugenarchive.com",
-            ],
+            search_domain_filter: fullDomainFilter,
             messages: [
               {
                 role: "system",
@@ -178,6 +215,7 @@ Be factual. Cite sources. Never fabricate.`,
       }
     } else {
       console.warn("PERPLEXITY_API_KEY not set");
+      perplexityMode = "skipped";
       perplexityError = "No API key";
     }
 
