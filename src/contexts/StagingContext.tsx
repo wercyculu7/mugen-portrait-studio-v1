@@ -807,7 +807,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
       setStatus, reorderCharacter, removeCharacter, clearAll,
       getSelectDefPreview, getFilteredCharacters,
       hasDuplicates, hasEmptyFields, validateBeforeApply,
-      setAIResult, runAIRename, runAIClassify, importSelectDefList, isCharReady,
+      setAIResult, runAIRename, runAIClassify, runSecondLoreSearch, acceptAlternativeLore, importSelectDefList, isCharReady,
     }}>
       {children}
     </StagingContext.Provider>
