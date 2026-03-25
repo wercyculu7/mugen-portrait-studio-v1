@@ -43,6 +43,7 @@ export interface StagingCharacter {
   knownAs: string; // "conhecido como" — alias/título épico separado do nome
   knownAsReason?: string; // razão pela qual o título foi escolhido
   knownAsTranslation?: string; // tradução do título para PT-BR
+  knownAsSource?: 'official' | 'local' | 'community' | 'created'; // origem do apelido
   
   // Classification
   classification: 'normal' | 'hard' | 'extreme' | 'god';

@@ -662,6 +662,23 @@ function CharacterEditPanel({ char }: { char: StagingCharacter }) {
                     {char.knownAsTranslation}
                   </p>
                 )}
+                <p className="text-[10px] font-medium mt-1">
+                  {char.knownAsSource === 'official' && (
+                    <span className="text-green-500">✅ Apelido original (fonte oficial)</span>
+                  )}
+                  {char.knownAsSource === 'local' && (
+                    <span className="text-blue-500">📁 Apelido dos arquivos locais</span>
+                  )}
+                  {char.knownAsSource === 'community' && (
+                    <span className="text-yellow-500">🌐 Apelido da comunidade</span>
+                  )}
+                  {char.knownAsSource === 'created' && (
+                    <span className="text-orange-500">🤖 Apelido criado pela IA</span>
+                  )}
+                  {!char.knownAsSource && (
+                    <span className="text-muted-foreground">⏳ Fonte não identificada</span>
+                  )}
+                </p>
               </Card>
             )}
 
