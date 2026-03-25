@@ -117,6 +117,16 @@ function StagingPageContent() {
   const [originPopupCharId, setOriginPopupCharId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Listen for custom event from CharacterEditPanel to open origin popup
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const charId = (e as CustomEvent).detail;
+      if (charId) setOriginPopupCharId(charId);
+    };
+    window.addEventListener('open-origin-popup', handler);
+    return () => window.removeEventListener('open-origin-popup', handler);
+  }, []);
+
   const filteredChars = ctx.getFilteredCharacters(filter);
   const selectedChar = selectedId ? ctx.characters.find(c => c.id === selectedId) : null;
 
