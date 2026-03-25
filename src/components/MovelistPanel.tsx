@@ -10,9 +10,11 @@ import { extractMovelist } from '@/lib/movelistExtractor';
 export interface WebSearchDebug {
   perplexityUsed: boolean;
   perplexityError: string | null;
+  perplexityMode?: 'original-origin-check' | 'full-search' | 'skipped';
   webContentLength: number;
   webCitationsCount: number;
   webCitations?: string[];
+  documentDomains?: string[];
   documentUrlsSent?: string[];
   queriesSent?: string[];
 }
@@ -159,10 +161,12 @@ export function MovelistPanel({ charData, movelistResult, onGenerated, displayNa
                 </div>
                 <p className="text-xs text-muted-foreground">
                   Perplexity: {movelistResult.webSearchDebug.perplexityUsed ? '✅ Usado' : '❌ Não usado'}
-                  {movelistResult.webSearchDebug.perplexityError && ` · Erro: ${movelistResult.webSearchDebug.perplexityError}`}
+                  {movelistResult.webSearchDebug.perplexityMode === 'original-origin-check' && ' · Modo: verificação de origem (originais)'}
+                  {movelistResult.webSearchDebug.perplexityError && ` · ${movelistResult.webSearchDebug.perplexityMode === 'original-origin-check' ? 'Aviso' : 'Erro'}: ${movelistResult.webSearchDebug.perplexityError}`}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   Conteúdo web: {movelistResult.webSearchDebug.webContentLength} chars · Citações: {movelistResult.webSearchDebug.webCitationsCount}
+                  {movelistResult.webSearchDebug.documentDomains && movelistResult.webSearchDebug.documentDomains.length > 0 && ` · Domínios: ${movelistResult.webSearchDebug.documentDomains.join(', ')}`}
                 </p>
               </div>
 
