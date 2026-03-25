@@ -1,4 +1,3 @@
-// v5.1 - 2026-03-24 - REDEPLOY after deno.lock removal
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
 const corsHeaders = {
@@ -19,7 +18,7 @@ serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { name, displayname, author, folderName, comments, moveNames, documentationFiles } = await req.json();
+    const { name, displayname, author, folderName, comments, moveNames, documentationFiles, characterDescription } = await req.json();
 
     const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
     if (!OPENAI_API_KEY) throw new Error("OPENAI_API_KEY not configured");
@@ -32,39 +31,44 @@ serve(async (req) => {
 
     const systemPrompt = `Você é um analista especializado em personagens de luta MUGEN. Sua tarefa é classificar o TIPO elemental/combate de um personagem.
 
-Você recebe TODOS os arquivos de texto da pasta do personagem. Você DEVE ler TODOS eles para entender o personagem.
+Você recebe TODOS os arquivos de texto da pasta do personagem E opcionalmente uma descrição/história do personagem obtida da web. Você DEVE usar TODAS as fontes disponíveis.
 
 ═══════════════════════════════════════════════════════════════
 MÉTODO DE ANÁLISE
 ═══════════════════════════════════════════════════════════════
 
-PASSO 1: LEIA TODOS OS ARQUIVOS
+PASSO 1: LEIA A DESCRIÇÃO/HISTÓRIA DO PERSONAGEM (se disponível)
+- Esta é a fonte MAIS CONFIÁVEL para determinar o tipo elemental
+- Se a história menciona poderes de fogo, gelo, água, etc., USE ISSO como base principal
+- Exemplos: "manipulates flames" → fire, "controls ice" → ice, "water-based powers" → aqua
+
+PASSO 2: LEIA TODOS OS ARQUIVOS DE DOCUMENTAÇÃO
 - Leia CADA arquivo de documentação fornecido
 - Procure descrições do personagem, seus poderes, elementos, temáticas
-- Procure nomes dos golpes que indicam elemento (fogo, gelo, água, etc.)
-- Leia os comentários do .def para pistas sobre temática
+- Procure nomes dos golpes que indicam elemento
 
-PASSO 2: ANALISE OS NOMES DOS GOLPES
-- Golpes com "fire", "flame", "burn", "blaze" → fire
+PASSO 3: ANALISE OS NOMES DOS GOLPES
+- Golpes com "fire", "flame", "burn", "blaze", "orochinagi", "rekka" → fire
 - Golpes com "ice", "freeze", "cold", "frost" → ice
-- Golpes com "thunder", "lightning", "electric", "spark" → thunder
+- Golpes com "thunder", "lightning", "electric", "spark", "plasma" → thunder
 - Golpes com "wind", "tornado", "hurricane" → wind
 - Golpes com "water", "aqua", "wave", "flood", "hacuray", "posseidon" → aqua
-- Golpes com "dark", "shadow", "death", "demon" → dark
+- Golpes com "dark", "shadow", "death", "demon", "magatama" → dark
 - Golpes com "light", "holy", "sacred", "divine" → light
 - Golpes com "poison", "toxic", "venom", "necro" → necro
 - Golpes com "sword", "blade", "slash", "cut" → blade
 - Golpes com "gun", "shoot", "bullet", "missile", "beam" → gunner
 - Golpes com "psycho", "telekinesis", "mental" → psycho
-- Golpes com "robot", "mecha", "laser", "tech", "debonair" → tech
+- Golpes com "robot", "mecha", "laser", "tech" → tech
 - Se predomina combate corpo a corpo sem elemento → brawler
 - Se tem muitos dashes, rushes → speed
 - Se tem muita defesa, counters → guard
 - Se é mistura de vários elementos → chaos
 
-PASSO 3: DETERMINE TIPO PRIMÁRIO E SECUNDÁRIO
-- primaryType: o elemento DOMINANTE
-- secondaryType: elemento secundário (ou "none" se não houver)
+PASSO 4: CRUZAR INFORMAÇÕES
+- A descrição/história do personagem tem PRIORIDADE sobre nomes de golpes genéricos
+- Se a história diz "manipula chamas" mas os golpes têm nomes genéricos → fire (não brawler)
+- Se não há história disponível, baseie-se nos golpes e documentação
 
 ═══════════════════════════════════════════════════════════════
 TIPOS DISPONÍVEIS (NÃO TRADUZA — mantenha em inglês)
@@ -76,15 +80,23 @@ REGRAS
 ═══════════════════════════════════════════════════════════════
 1. Todo personagem DEVE ter um primaryType
 2. secondaryType é opcional ("none" se não houver)
-3. "brawler" é o padrão se não houver elemento claro
+3. "brawler" é o padrão APENAS se não houver nenhum elemento claro em NENHUMA fonte
 4. O campo reasoning DEVE ser em português brasileiro
-5. Prioridade: documentação > nomes dos golpes > nome do personagem
-6. NÃO traduza os tipos para português — use os nomes em inglês (fire, ice, etc.)
+5. Prioridade: descrição/história > documentação > nomes dos golpes > nome do personagem
+6. NÃO traduza os tipos para português — use os nomes em inglês
 
 Você DEVE responder usando a ferramenta fornecida.`;
 
+    // Build the user prompt with optional description
+    const descriptionSection = characterDescription
+      ? `\n═══════════════════════════════════════
+DESCRIÇÃO/HISTÓRIA DO PERSONAGEM (da web)
+═══════════════════════════════════════
+${trimText(characterDescription, 4000)}\n`
+      : "";
+
     const userPrompt = `Classifique o tipo elemental/combate deste personagem MUGEN.
-Leia TODOS os arquivos abaixo para entender os poderes e temática do personagem.
+Leia TODAS as fontes abaixo para entender os poderes e temática do personagem.
 
 ═══════════════════════════════════════
 DADOS DO .DEF
@@ -93,7 +105,7 @@ DADOS DO .DEF
 - Autor: "${author || "desconhecido"}"
 - Pasta: "${folderName || "não informado"}"
 - Comentários: ${(comments || []).slice(0, 15).join(" | ") || "nenhum"}
-
+${descriptionSection}
 ═══════════════════════════════════════
 NOMES DOS GOLPES (.cmd)
 ═══════════════════════════════════════
@@ -104,7 +116,7 @@ TODOS OS ARQUIVOS DE TEXTO DA PASTA
 ═══════════════════════════════════════
 ${docsText || "Nenhum arquivo de documentação encontrado."}
 
-Determine o tipo primário e secundário com base em TUDO que você leu.`;
+Determine o tipo primário e secundário com base em TUDO que você leu. Dê PRIORIDADE à descrição/história se disponível.`;
 
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
@@ -136,7 +148,7 @@ Determine o tipo primário e secundário com base em TUDO que você leu.`;
                     enum: ["fire", "ice", "thunder", "wind", "aqua", "dark", "light", "necro", "blade", "gunner", "brawler", "psycho", "speed", "guard", "chaos", "tech", "none"],
                   },
                   confidence: { type: "number", description: "Confiança 0-100" },
-                  reasoning: { type: "string", description: "Explicação detalhada em português brasileiro. Cite quais arquivos leu e quais evidências encontrou." },
+                  reasoning: { type: "string", description: "Explicação detalhada em português brasileiro. Cite quais fontes leu (história, arquivos, golpes) e quais evidências encontrou." },
                 },
                 required: ["primaryType", "secondaryType", "confidence", "reasoning"],
                 additionalProperties: false,
