@@ -11,12 +11,17 @@ export interface WebSearchDebug {
   perplexityUsed: boolean;
   perplexityError: string | null;
   perplexityMode?: 'original-origin-check' | 'full-search' | 'skipped';
+  searchTermFinal?: string;
+  authorUsed?: string;
+  authorSource?: string;
+  queriesSentPerMode?: string[];
+  pageUrlLida?: string;
   webContentLength: number;
+  webContentPreview?: string;
   webCitationsCount: number;
   webCitations?: string[];
   documentDomains?: string[];
   documentUrlsSent?: string[];
-  queriesSent?: string[];
 }
 
 export interface MovelistResult {
