@@ -145,10 +145,52 @@ Find a page specifically about "${characterName}" and extract the description/in
           console.error("Step 1 mugenarchive error:", originRes.status, errText);
         }
 
-        // For ORIGINAL characters: if mugenarchive didn't find it, STOP.
-        // Do NOT search fandom — it returns garbage like "Shadow Man" for "Shadow Blade".
+        // For ORIGINAL characters: if mugenarchive didn't find it via Perplexity,
+        // try Firecrawl as fallback (bypasses CAPTCHA)
         if (!foundOnArchive) {
-          console.log("Not found on mugenarchive.com — skipping fandom for original character. No fallback.");
+          console.log("Not found on mugenarchive.com via Perplexity — trying Firecrawl fallback...");
+          const FIRECRAWL_API_KEY = Deno.env.get("FIRECRAWL_API_KEY");
+          if (FIRECRAWL_API_KEY) {
+            try {
+              const searchUrl = `https://mugenarchive.com/forums/downloads.php?do=search&search_type=1&searchword=${encodeURIComponent(characterName)}`;
+              console.log("Firecrawl scraping:", searchUrl);
+              const fcRes = await fetch("https://api.firecrawl.dev/v1/scrape", {
+                method: "POST",
+                headers: {
+                  "Authorization": `Bearer ${FIRECRAWL_API_KEY}`,
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                  url: searchUrl,
+                  formats: ["markdown"],
+                  onlyMainContent: true,
+                  waitFor: 3000,
+                }),
+              });
+              if (fcRes.ok) {
+                const fcData = await fcRes.json();
+                const fcMarkdown = fcData.data?.markdown || fcData.markdown || "";
+                if (fcMarkdown && fcMarkdown.length > 100) {
+                  console.log("✅ Firecrawl got mugenarchive content:", fcMarkdown.length, "chars");
+                  webContent = `[Firecrawl mugenarchive search results for "${characterName}"]\n${fcMarkdown.slice(0, 6000)}`;
+                  webCitations = [searchUrl];
+                  foundOnArchive = true;
+                } else {
+                  console.log("Firecrawl returned empty/short content from mugenarchive");
+                }
+              } else {
+                const fcErr = await fcRes.text();
+                console.error("Firecrawl error:", fcRes.status, fcErr);
+                if (fcRes.status === 402) {
+                  perplexityError = (perplexityError || "") + " | Firecrawl: créditos insuficientes";
+                }
+              }
+            } catch (fcError) {
+              console.error("Firecrawl fetch error:", fcError);
+            }
+          } else {
+            console.log("FIRECRAWL_API_KEY not set — no fallback available");
+          }
         }
 
         // Parse origin from whatever content we got
