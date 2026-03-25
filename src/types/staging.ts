@@ -46,6 +46,7 @@ export interface StagingCharacter {
   knownAsSource?: 'official' | 'local' | 'community' | 'created'; // origem do apelido
   descriptionTranslation?: string; // tradução da história/descrição para PT-BR
   descriptionSources?: string; // explicação de onde a IA tirou a história
+  possibleOrigin?: { franchise: string; source: string; url: string } | null; // detectado por busca MUGEN
   
   // Classification
   classification: 'normal' | 'hard' | 'extreme' | 'god';
