@@ -715,29 +715,27 @@ function CharacterEditPanel({ char, activeTab }: { char: StagingCharacter; activ
               </Card>
             )}
 
-            {/* Possible Origin Warning */}
-            {char.possibleOrigin && (
-              <Card className="p-3 space-y-1.5 bg-yellow-500/10 border-yellow-500/30">
+            {/* Possible Origin — button to open popup */}
+            {(char.possibleOrigin || char.alternativeLore) && (
+              <Card className="p-3 space-y-1.5 bg-yellow-500/10 border-yellow-500/30 cursor-pointer hover:bg-yellow-500/15 transition-colors"
+                onClick={() => {
+                  // Find the parent StagingPageContent's setOriginPopupCharId
+                  // We dispatch a custom event to communicate
+                  window.dispatchEvent(new CustomEvent('open-origin-popup', { detail: char.id }));
+                }}
+              >
                 <div className="flex items-center gap-1.5">
                   <AlertTriangle className="w-4 h-4 text-yellow-500 shrink-0" />
-                  <span className="text-xs font-medium text-yellow-500">Possível origem detectada</span>
+                  <span className="text-xs font-medium text-yellow-500">
+                    {char.isSearchingAlternativeLore ? 'Buscando lore alternativa...' : 'Possível origem detectada — clique para ver'}
+                  </span>
+                  {char.isSearchingAlternativeLore && (
+                    <Loader2 className="w-3 h-3 animate-spin text-yellow-500" />
+                  )}
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  Este personagem pode ser de: <span className="font-semibold text-foreground">{char.possibleOrigin.franchise}</span>
+                  Pode ser de: <span className="font-semibold text-foreground">{char.possibleOrigin?.franchise || char.alternativeLore?.franchise}</span>
                 </p>
-                <p className="text-[10px] text-muted-foreground">
-                  Fonte: {char.possibleOrigin.source}
-                </p>
-                {char.possibleOrigin.url && (
-                  <a
-                    href={char.possibleOrigin.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[11px] text-primary hover:underline inline-flex items-center gap-1"
-                  >
-                    <Eye className="w-3 h-3" /> Ver no site
-                  </a>
-                )}
               </Card>
             )}
 
