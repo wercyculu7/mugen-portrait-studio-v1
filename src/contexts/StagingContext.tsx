@@ -547,12 +547,15 @@ export function StagingProvider({ children }: { children: ReactNode }) {
         setAIResult(char.id, 'isClassifying', false);
 
         // Difficulty classification removed — user sets order manually
+        setProcessedCharIds(prev => new Set(prev).add(char.id));
       } catch (err) {
         console.error(`IA falhou para ${char.originalFolderName}:`, err);
         setAIResult(char.id, 'isRenaming', false);
         setAIResult(char.id, 'isClassifying', false);
+        setProcessedCharIds(prev => new Set(prev).add(char.id));
       }
     }
+    setProcessingCharId(null);
   }, [characters.length, setAIResult, addAILog]);
 
   const updateCharacter = useCallback((id: string, updates: Partial<StagingCharacter>) => {
@@ -705,12 +708,12 @@ export function StagingProvider({ children }: { children: ReactNode }) {
 
   return (
     <StagingContext.Provider value={{
-      characters, isProcessing, aiResults,
+      characters, isProcessing, processingCharId, processedCharIds, aiResults,
       addCharactersFromFiles, updateCharacter, updateCharacterName,
       setStatus, reorderCharacter, removeCharacter, clearAll,
       getSelectDefPreview, getFilteredCharacters,
       hasDuplicates, hasEmptyFields, validateBeforeApply,
-      setAIResult, runAIRename, runAIClassify, importSelectDefList,
+      setAIResult, runAIRename, runAIClassify, importSelectDefList, isCharReady,
     }}>
       {children}
     </StagingContext.Provider>
