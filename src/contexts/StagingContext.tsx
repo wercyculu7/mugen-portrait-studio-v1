@@ -572,9 +572,48 @@ export function StagingProvider({ children }: { children: ReactNode }) {
     return characters
       .filter(c => c.status !== 'ajustar')
       .sort((a, b) => a.order - b.order)
-      .map(c => `${c.finalName}, stages/stage0.def, order=${c.order}`)
+      .map(c => `${c.finalName},stages/.def,ORDER=${String(c.selectDefOrder).padStart(2, '0')},includestage=1`)
       .join('\n');
   }, [characters]);
+
+  const importSelectDefList = useCallback((text: string) => {
+    // Parse lines like: personagem,stages/.def,ORDER=01,includestage=1
+    // Or simple TXT lines: folderName ORDER=3
+    const lines = text.split('\n').filter(l => l.trim() && !l.trim().startsWith(';') && !l.trim().startsWith('['));
+    let matched = 0;
+
+    for (const line of lines) {
+      const trimmed = line.trim().replace(/;$/, '');
+      // Try to extract folder name and ORDER
+      const parts = trimmed.split(',').map(p => p.trim());
+      const folderName = parts[0]?.toLowerCase();
+      if (!folderName) continue;
+
+      let orderValue = 1;
+      for (const part of parts) {
+        const orderMatch = part.match(/ORDER\s*=\s*(\d+)/i);
+        if (orderMatch) {
+          orderValue = parseInt(orderMatch[1]);
+          break;
+        }
+      }
+
+      // Match against characters by finalName or originalFolderName
+      setCharacters(prev => prev.map(c => {
+        if (c.finalName.toLowerCase() === folderName || c.originalFolderName.toLowerCase() === folderName) {
+          matched++;
+          return { ...c, selectDefOrder: orderValue };
+        }
+        return c;
+      }));
+    }
+
+    if (matched > 0) {
+      toast.success(`${matched} personagem(ns) com order atualizado`);
+    } else {
+      toast.info('Nenhum personagem correspondeu à lista importada. Os nomes precisam bater com as pastas.');
+    }
+  }, []);
 
   const getFilteredCharacters = useCallback((filter: StagingStatus | 'todos') => {
     const sorted = [...characters].sort((a, b) => a.order - b.order);
@@ -614,7 +653,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
       setStatus, reorderCharacter, removeCharacter, clearAll,
       getSelectDefPreview, getFilteredCharacters,
       hasDuplicates, hasEmptyFields, validateBeforeApply,
-      setAIResult, runAIRename, runAIClassify,
+      setAIResult, runAIRename, runAIClassify, importSelectDefList,
     }}>
       {children}
     </StagingContext.Provider>
