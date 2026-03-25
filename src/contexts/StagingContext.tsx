@@ -47,6 +47,8 @@ interface AIResults {
 interface StagingContextType {
   characters: StagingCharacter[];
   isProcessing: boolean;
+  processingCharId: string | null;
+  processedCharIds: Set<string>;
   aiResults: Record<string, AIResults>;
   addCharactersFromFiles: (files: File[], parentFolderName: string) => Promise<void>;
   updateCharacter: (id: string, updates: Partial<StagingCharacter>) => void;
@@ -64,6 +66,7 @@ interface StagingContextType {
   runAIRename: (charId: string) => Promise<void>;
   runAIClassify: (charId: string) => Promise<void>;
   importSelectDefList: (text: string) => void;
+  isCharReady: (charId: string) => boolean;
 }
 
 const StagingContext = createContext<StagingContextType | null>(null);
