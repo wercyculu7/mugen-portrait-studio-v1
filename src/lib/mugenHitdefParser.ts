@@ -252,32 +252,30 @@ export function calculatePowerScore(
   const customStateCount = hitdefs.filter(h => h.p2stateno !== null).length;
   const lowCostSuperCount = 0;
 
-  // Stats-based score (0-30 points)
+  // Power score (0-20 points)
+  let powerScore = 0;
+  if (stats.power >= 7000) powerScore += 20;
+  else if (stats.power > 3000) powerScore += 10;
+
+  // Stats-based score (0-15 points) — secondary factor
   let statsScore = 0;
-  if (stats.life > 1200) statsScore += Math.min((stats.life - 1000) / 100, 10);
-  if (stats.attack > 110) statsScore += Math.min((stats.attack - 100) / 10, 10);
-  if (stats.defence > 110) statsScore += Math.min((stats.defence - 100) / 10, 5);
-  if (stats.power > 3000) statsScore += Math.min((stats.power - 3000) / 1000, 5);
+  if (stats.life > 1500) statsScore += Math.min((stats.life - 1000) / 200, 5);
+  if (stats.attack > 120) statsScore += Math.min((stats.attack - 100) / 20, 5);
+  if (stats.defence > 120) statsScore += Math.min((stats.defence - 100) / 20, 5);
 
-  // Damage score (0-25 points)
+  // Damage score (0-10 points) — minor factor
   let damageScore = 0;
-  if (avgDamage > 80) damageScore += Math.min((avgDamage - 60) / 10, 15);
-  if (maxDamage > 200) damageScore += Math.min((maxDamage - 200) / 50, 10);
+  if (avgDamage > 100) damageScore += Math.min((avgDamage - 80) / 20, 5);
+  if (maxDamage > 250) damageScore += Math.min((maxDamage - 200) / 100, 5);
 
-  // Unblockable score (0-20 points)
-  const unblockableScore = Math.min(unblockableCount * 5, 20);
+  // Unblockable score (0-5 points)
+  const unblockableScore = Math.min(unblockableCount * 2, 5);
 
-  // Knockdown score (0-10 points)
-  const knockdownScore = knockdownRatio > 0.5 ? Math.min(knockdownRatio * 10, 10) : 0;
-
-  // Pausetime abuse (0-10 points)
-  const pauseScore = avgPausetime > 12 ? Math.min((avgPausetime - 10) / 2, 10) : 0;
-
-  // Custom state abuse (0-15 points)
-  const customStateScore = Math.min(customStateCount * 3, 15);
+  // Custom state abuse (0-5 points)
+  const customStateScore = Math.min(customStateCount * 1, 5);
 
   const totalScore = Math.min(100, Math.round(
-    statsScore + damageScore + unblockableScore + knockdownScore + pauseScore + customStateScore + aiScore
+    aiScore + powerScore + statsScore + damageScore + unblockableScore + customStateScore
   ));
 
   // Determine tier
