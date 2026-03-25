@@ -10,9 +10,11 @@ import { extractMovelist } from '@/lib/movelistExtractor';
 export interface WebSearchDebug {
   perplexityUsed: boolean;
   perplexityError: string | null;
+  perplexityMode?: 'original-origin-check' | 'full-search' | 'skipped';
   webContentLength: number;
   webCitationsCount: number;
   webCitations?: string[];
+  documentDomains?: string[];
   documentUrlsSent?: string[];
   queriesSent?: string[];
 }

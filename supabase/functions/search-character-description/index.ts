@@ -346,11 +346,13 @@ Respond JSON only:
       possibleOrigin,
       _debug: {
         perplexityUsed: !!PERPLEXITY_API_KEY,
+        perplexityMode,
         perplexityError,
         webContentLength: webContent.length,
         webCitationsCount: webCitations.length,
         webCitations: webCitations.slice(0, 10),
-        documentUrlsSent: documentUrls.slice(0, 10),
+        documentDomains,
+        documentUrlsSent: documentUrls.slice(0, 20),
         queriesSent: [versionedName, franchise, author].filter(Boolean),
       },
     }), {

@@ -440,7 +440,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
                   author: char.parsedData.def?.author || '',
                   characterVersion: char.nameStructure?.version || '',
                   localDescription,
-                  documentUrls: extractedUrls.slice(0, 10),
+                  documentUrls: extractedUrls.slice(0, 20),
                   isOriginal,
                 },
               });
