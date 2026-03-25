@@ -285,18 +285,25 @@ function StagingPageContent() {
                             const StatusIcon = statusIcons[char.status];
                             const aiData = ctx.aiResults[char.id];
                             const isAIWorking = aiData?.isRenaming || aiData?.isClassifying;
+                            const isReady = ctx.isCharReady(char.id);
+                            const isCurrentlyProcessing = ctx.processingCharId === char.id;
                             return (
                               <TableRow
                                 key={char.id}
-                                className={`cursor-pointer transition-colors ${selectedId === char.id ? 'bg-primary/10' : 'hover:bg-muted/50'}`}
-                                onClick={() => setSelectedId(char.id)}
+                                className={`transition-colors ${isReady ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'} ${selectedId === char.id ? 'bg-primary/10' : isReady ? 'hover:bg-muted/50' : ''}`}
+                                onClick={() => {
+                                  if (isReady) setSelectedId(char.id);
+                                }}
                               >
                                 <TableCell className="font-mono text-xs text-muted-foreground">{char.order}</TableCell>
                                 <TableCell>
                                   <div className="flex items-center gap-1">
                                     <span className="font-medium text-sm">{char.finalName}</span>
-                                    {isAIWorking && (
+                                    {isCurrentlyProcessing && (
                                       <Loader2 className="w-3 h-3 inline-block animate-spin text-primary" />
+                                    )}
+                                    {isReady && !isCurrentlyProcessing && (
+                                      <Check className="w-3 h-3 inline-block text-green-500" />
                                     )}
                                     {aiData?.logs && aiData.logs.length > 0 && (
                                       <button

@@ -47,6 +47,8 @@ interface AIResults {
 interface StagingContextType {
   characters: StagingCharacter[];
   isProcessing: boolean;
+  processingCharId: string | null;
+  processedCharIds: Set<string>;
   aiResults: Record<string, AIResults>;
   addCharactersFromFiles: (files: File[], parentFolderName: string) => Promise<void>;
   updateCharacter: (id: string, updates: Partial<StagingCharacter>) => void;
@@ -64,6 +66,7 @@ interface StagingContextType {
   runAIRename: (charId: string) => Promise<void>;
   runAIClassify: (charId: string) => Promise<void>;
   importSelectDefList: (text: string) => void;
+  isCharReady: (charId: string) => boolean;
 }
 
 const StagingContext = createContext<StagingContextType | null>(null);
@@ -153,6 +156,10 @@ export function StagingProvider({ children }: { children: ReactNode }) {
   const [characters, setCharacters] = useState<StagingCharacter[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [aiResults, setAIResults] = useState<Record<string, AIResults>>({});
+  const [processingCharId, setProcessingCharId] = useState<string | null>(null);
+  const [processedCharIds, setProcessedCharIds] = useState<Set<string>>(new Set());
+
+  const isCharReady = useCallback((charId: string) => processedCharIds.has(charId), [processedCharIds]);
 
   const setAIResult = useCallback((charId: string, key: keyof AIResults, value: any) => {
     setAIResults(prev => ({
@@ -341,6 +348,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
     setIsProcessing(false);
 
     for (const char of newChars) {
+      setProcessingCharId(char.id);
       try {
         // LOCAL deterministic rename — no Edge Function
         setAIResult(char.id, 'isRenaming', true);
@@ -539,12 +547,15 @@ export function StagingProvider({ children }: { children: ReactNode }) {
         setAIResult(char.id, 'isClassifying', false);
 
         // Difficulty classification removed — user sets order manually
+        setProcessedCharIds(prev => new Set(prev).add(char.id));
       } catch (err) {
         console.error(`IA falhou para ${char.originalFolderName}:`, err);
         setAIResult(char.id, 'isRenaming', false);
         setAIResult(char.id, 'isClassifying', false);
+        setProcessedCharIds(prev => new Set(prev).add(char.id));
       }
     }
+    setProcessingCharId(null);
   }, [characters.length, setAIResult, addAILog]);
 
   const updateCharacter = useCallback((id: string, updates: Partial<StagingCharacter>) => {
@@ -599,6 +610,8 @@ export function StagingProvider({ children }: { children: ReactNode }) {
   const clearAll = useCallback(() => {
     setCharacters([]);
     setAIResults({});
+    setProcessingCharId(null);
+    setProcessedCharIds(new Set());
   }, []);
 
   const getSelectDefPreview = useCallback(() => {
@@ -695,12 +708,12 @@ export function StagingProvider({ children }: { children: ReactNode }) {
 
   return (
     <StagingContext.Provider value={{
-      characters, isProcessing, aiResults,
+      characters, isProcessing, processingCharId, processedCharIds, aiResults,
       addCharactersFromFiles, updateCharacter, updateCharacterName,
       setStatus, reorderCharacter, removeCharacter, clearAll,
       getSelectDefPreview, getFilteredCharacters,
       hasDuplicates, hasEmptyFields, validateBeforeApply,
-      setAIResult, runAIRename, runAIClassify, importSelectDefList,
+      setAIResult, runAIRename, runAIClassify, importSelectDefList, isCharReady,
     }}>
       {children}
     </StagingContext.Provider>
