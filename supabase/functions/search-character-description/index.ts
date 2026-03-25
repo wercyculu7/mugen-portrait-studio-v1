@@ -15,8 +15,13 @@ serve(async (req: Request) => {
     const body = await req.json();
     const characterName: string = body.characterName || "Unknown";
     const franchise: string = body.franchise || "";
-    const author: string = body.author || "";
+    const rawAuthor: string = body.author || "";
     const localDescription: string = body.localDescription || "";
+    
+    // Filter out generic/useless author names
+    const genericAuthors = new Set(['unknown', 'n/a', '?', 'none', 'me', 'anonymous', 'desconhecido', 'autor', 'author', '-', '...', 'x', 'xx', 'xxx']);
+    const author = (rawAuthor.length >= 2 && !genericAuthors.has(rawAuthor.trim().toLowerCase())) ? rawAuthor.trim() : "";
+    const authorQueryPart = author ? ` "${author}"` : "";
     const characterVersion: string = body.characterVersion || "";
     const documentUrls: string[] = Array.isArray(body.documentUrls) ? body.documentUrls : [];
     const isOriginal: boolean = body.isOriginal === true;

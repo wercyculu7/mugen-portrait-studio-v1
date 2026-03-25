@@ -522,11 +522,24 @@ export function StagingProvider({ children }: { children: ReactNode }) {
               const parentLower = char.targetParentFolder.trim().toLowerCase();
               const isOriginal = ['originais', 'originals', 'original'].includes(parentLower);
 
+              // Extract author: prefer .def, fallback to documentation files
+              let resolvedAuthor = char.parsedData.def?.author || '';
+              if (!resolvedAuthor) {
+                for (const doc of (char.parsedData.documentationFiles || [])) {
+                  const authorMatch = doc.content.match(/(?:^|\n)\s*(?:author|creator|created by|made by|by)\s*[:=]\s*(.+)/im);
+                  if (authorMatch) {
+                    resolvedAuthor = authorMatch[1].trim().replace(/['"]/g, '');
+                    if (resolvedAuthor.length >= 2) break;
+                    resolvedAuthor = '';
+                  }
+                }
+              }
+
               const { data: descData, error: descError } = await supabase.functions.invoke('search-character-description', {
                 body: {
                   characterName: movelistName,
                   franchise: renameResult.franchise || '',
-                  author: char.parsedData.def?.author || '',
+                  author: resolvedAuthor,
                   characterVersion: char.nameStructure?.version || '',
                   localDescription,
                   documentUrls: extractedUrls.slice(0, 20),
