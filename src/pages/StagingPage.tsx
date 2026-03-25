@@ -222,24 +222,30 @@ function StagingPageContent() {
         {ctx.characters.length > 0 && (
           <Tabs defaultValue="list" className="space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
-              <div className="flex items-center gap-2">
-                <TabsList>
-                  <TabsTrigger value="list">Lista ({ctx.characters.length})</TabsTrigger>
-                  <TabsTrigger value="preview">Select.def Preview</TabsTrigger>
-                  {selectedChar && (
-                    <>
-                      <TabsTrigger value="edit" onClick={() => setEditPanelTab('edit')}>Editar</TabsTrigger>
-                      <TabsTrigger value="ai" onClick={() => setEditPanelTab('ai')}>
-                        IA
-                        {(ctx.aiResults[selectedChar.id]?.isRenaming || ctx.aiResults[selectedChar.id]?.isClassifying) && (
-                          <Loader2 className="w-3 h-3 ml-1 animate-spin" />
-                        )}
-                      </TabsTrigger>
-                      <TabsTrigger value="moves" onClick={() => setEditPanelTab('moves')}>Golpes</TabsTrigger>
-                    </>
-                  )}
-                </TabsList>
-              </div>
+              <TabsList>
+                <TabsTrigger value="list">Lista ({ctx.characters.length})</TabsTrigger>
+                <TabsTrigger value="preview">Select.def Preview</TabsTrigger>
+              </TabsList>
+              {selectedChar && (
+                <div className="inline-flex h-9 items-center justify-center rounded-lg bg-muted p-1 text-muted-foreground">
+                  {['edit', 'ai', 'moves'].map(tab => (
+                    <button
+                      key={tab}
+                      onClick={() => setEditPanelTab(tab)}
+                      className={`inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+                        editPanelTab === tab
+                          ? 'bg-background text-foreground shadow'
+                          : 'hover:bg-background/50 hover:text-foreground'
+                      }`}
+                    >
+                      {tab === 'edit' ? 'Editar' : tab === 'ai' ? 'IA' : 'Golpes'}
+                      {tab === 'ai' && (ctx.aiResults[selectedChar.id]?.isRenaming || ctx.aiResults[selectedChar.id]?.isClassifying) && (
+                        <Loader2 className="w-3 h-3 ml-1 animate-spin" />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               <div className="flex items-center gap-2">
                 <Select value={filter} onValueChange={(v) => setFilter(v as any)}>
