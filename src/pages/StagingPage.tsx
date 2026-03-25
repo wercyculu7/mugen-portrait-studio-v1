@@ -549,7 +549,6 @@ function CharacterEditPanel({ char }: { char: StagingCharacter }) {
           </TabsTrigger>
           <TabsTrigger value="moves" className="text-xs">Golpes</TabsTrigger>
         </TabsList>
-        </TabsList>
 
         {/* EDIT TAB */}
         <TabsContent value="edit">
