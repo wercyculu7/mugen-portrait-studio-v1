@@ -146,44 +146,100 @@ Find a page specifically about "${characterName}" and extract the description/in
         }
 
         // For ORIGINAL characters: if mugenarchive didn't find it via Perplexity,
-        // try Firecrawl as fallback (bypasses CAPTCHA)
+        // try Firecrawl as fallback — use SEARCH to find the real character page URL,
+        // then SCRAPE that specific page (not the search form)
         if (!foundOnArchive) {
           console.log("Not found on mugenarchive.com via Perplexity — trying Firecrawl fallback...");
           const FIRECRAWL_API_KEY = Deno.env.get("FIRECRAWL_API_KEY");
           if (FIRECRAWL_API_KEY) {
             try {
-              const searchUrl = `https://mugenarchive.com/forums/downloads.php?do=search&search_type=1&searchword=${encodeURIComponent(characterName)}`;
-              console.log("Firecrawl scraping:", searchUrl);
-              const fcRes = await fetch("https://api.firecrawl.dev/v1/scrape", {
+              // Step A: Use Firecrawl SEARCH to find the actual character page on mugenarchive
+              const searchQuery = `"${characterName}" site:mugenarchive.com MUGEN character download`;
+              console.log("Firecrawl search query:", searchQuery);
+              const fcSearchRes = await fetch("https://api.firecrawl.dev/v1/search", {
                 method: "POST",
                 headers: {
                   "Authorization": `Bearer ${FIRECRAWL_API_KEY}`,
                   "Content-Type": "application/json",
                 },
                 body: JSON.stringify({
-                  url: searchUrl,
-                  formats: ["markdown"],
-                  onlyMainContent: true,
-                  waitFor: 3000,
+                  query: searchQuery,
+                  limit: 5,
                 }),
               });
-              if (fcRes.ok) {
-                const fcData = await fcRes.json();
-                const fcMarkdown = fcData.data?.markdown || fcData.markdown || "";
-                if (fcMarkdown && fcMarkdown.length > 100) {
-                  console.log("✅ Firecrawl got mugenarchive content:", fcMarkdown.length, "chars");
-                  webContent = `[Firecrawl mugenarchive search results for "${characterName}"]\n${fcMarkdown.slice(0, 6000)}`;
-                  webCitations = [searchUrl];
-                  foundOnArchive = true;
-                } else {
-                  console.log("Firecrawl returned empty/short content from mugenarchive");
+
+              let characterPageUrl = "";
+              if (fcSearchRes.ok) {
+                const fcSearchData = await fcSearchRes.json();
+                const results = fcSearchData.data || fcSearchData.results || [];
+                console.log("Firecrawl search returned", results.length, "results");
+
+                // Find the best match — a direct character download page (do=file&id=)
+                for (const result of results) {
+                  const url = result.url || "";
+                  const title = (result.title || "").toLowerCase();
+                  const nameLC = characterName.toLowerCase();
+                  // Prefer do=file URLs (actual character pages)
+                  if (url.includes("mugenarchive.com") && url.includes("do=file") && (title.includes(nameLC) || url.toLowerCase().includes(nameLC.replace(/\s+/g, '-')))) {
+                    characterPageUrl = url;
+                    console.log("✅ Found character page URL:", characterPageUrl);
+                    break;
+                  }
+                }
+                // Fallback: any mugenarchive URL with the character name
+                if (!characterPageUrl) {
+                  for (const result of results) {
+                    const url = result.url || "";
+                    const title = (result.title || "").toLowerCase();
+                    const nameLC = characterName.toLowerCase();
+                    if (url.includes("mugenarchive.com") && (title.includes(nameLC) || url.toLowerCase().includes(nameLC.replace(/\s+/g, '-')))) {
+                      characterPageUrl = url;
+                      console.log("Found mugenarchive URL (fallback):", characterPageUrl);
+                      break;
+                    }
+                  }
                 }
               } else {
-                const fcErr = await fcRes.text();
-                console.error("Firecrawl error:", fcRes.status, fcErr);
-                if (fcRes.status === 402) {
-                  perplexityError = (perplexityError || "") + " | Firecrawl: créditos insuficientes";
+                const fcErr = await fcSearchRes.text();
+                console.error("Firecrawl search error:", fcSearchRes.status, fcErr);
+                if (fcSearchRes.status === 402) {
+                  perplexityError = (perplexityError || "") + " | Firecrawl search: créditos insuficientes";
                 }
+              }
+
+              // Step B: If we found a real page URL, SCRAPE it
+              if (characterPageUrl) {
+                console.log("Firecrawl scraping character page:", characterPageUrl);
+                const fcScrapeRes = await fetch("https://api.firecrawl.dev/v1/scrape", {
+                  method: "POST",
+                  headers: {
+                    "Authorization": `Bearer ${FIRECRAWL_API_KEY}`,
+                    "Content-Type": "application/json",
+                  },
+                  body: JSON.stringify({
+                    url: characterPageUrl,
+                    formats: ["markdown"],
+                    onlyMainContent: true,
+                    waitFor: 3000,
+                  }),
+                });
+                if (fcScrapeRes.ok) {
+                  const fcData = await fcScrapeRes.json();
+                  const fcMarkdown = fcData.data?.markdown || fcData.markdown || "";
+                  if (fcMarkdown && fcMarkdown.length > 100) {
+                    console.log("✅ Firecrawl got character page content:", fcMarkdown.length, "chars");
+                    webContent = `[Firecrawl mugenarchive character page for "${characterName}"]\n${fcMarkdown.slice(0, 6000)}`;
+                    webCitations = [characterPageUrl];
+                    foundOnArchive = true;
+                  } else {
+                    console.log("Firecrawl scrape returned empty/short content");
+                  }
+                } else {
+                  const fcErr = await fcScrapeRes.text();
+                  console.error("Firecrawl scrape error:", fcScrapeRes.status, fcErr);
+                }
+              } else {
+                console.log("Firecrawl search did not find a character page for:", characterName);
               }
             } catch (fcError) {
               console.error("Firecrawl fetch error:", fcError);
