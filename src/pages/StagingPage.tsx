@@ -570,6 +570,174 @@ function StagingPageContent() {
   );
 }
 
+/** Popup dialog showing possible origin details, alternative lore, and accept button */
+function OriginPopupDialog({ charId, onClose }: { charId: string | null; onClose: () => void }) {
+  const ctx = useStagingContext();
+  const char = charId ? ctx.characters.find(c => c.id === charId) : null;
+
+  if (!char) {
+    return (
+      <Dialog open={!!charId} onOpenChange={(open) => { if (!open) onClose(); }}>
+        <DialogContent><DialogHeader><DialogTitle>Nenhum personagem</DialogTitle></DialogHeader></DialogContent>
+      </Dialog>
+    );
+  }
+
+  const origin = char.possibleOrigin;
+  const lore = char.alternativeLore;
+  const isSearching = char.isSearchingAlternativeLore;
+
+  const handleAccept = () => {
+    ctx.acceptAlternativeLore(char.id);
+    onClose();
+  };
+
+  const handleRetrySearch = () => {
+    ctx.runSecondLoreSearch(char.id);
+  };
+
+  return (
+    <Dialog open={!!charId} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="max-w-xl max-h-[85vh] overflow-hidden flex flex-col">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <AlertTriangle className="w-5 h-5 text-yellow-500" />
+            <span>Possível Origem Detectada</span>
+          </DialogTitle>
+          <DialogDescription>
+            O personagem <span className="font-semibold text-foreground">{char.displayName}</span> pode ser de outra franquia.
+          </DialogDescription>
+        </DialogHeader>
+
+        <ScrollArea className="flex-1 pr-2">
+          <div className="space-y-4">
+            {/* Origin info */}
+            {origin && (
+              <Card className="p-3 bg-yellow-500/10 border-yellow-500/30 space-y-2">
+                <p className="text-sm font-medium text-yellow-500">
+                  Possível franquia: <span className="text-foreground font-bold">{origin.franchise}</span>
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Fonte: {origin.source}
+                </p>
+                {origin.url && (
+                  <a
+                    href={origin.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs text-primary hover:underline inline-flex items-center gap-1"
+                  >
+                    <ExternalLink className="w-3 h-3" /> Ver no MUGEN Archive
+                  </a>
+                )}
+              </Card>
+            )}
+
+            {/* Loading state */}
+            {isSearching && (
+              <Card className="p-4 flex items-center gap-3 bg-muted/30">
+                <Loader2 className="w-5 h-5 animate-spin text-primary" />
+                <div>
+                  <p className="text-sm font-medium">Buscando lore alternativa...</p>
+                  <p className="text-xs text-muted-foreground">Pesquisando na internet a história real deste personagem</p>
+                </div>
+              </Card>
+            )}
+
+            {/* Alternative lore found */}
+            {lore && !isSearching && (
+              <>
+                {/* Story in PT-BR */}
+                {lore.storyPtBr && (
+                  <Card className="p-4 space-y-2 border-primary/20">
+                    <div className="flex items-center gap-2">
+                      <span className="text-base">🇧🇷</span>
+                      <h4 className="font-semibold text-sm text-foreground">História Real (PT-BR)</h4>
+                    </div>
+                    <p className="text-xs text-foreground/90 leading-relaxed whitespace-pre-wrap max-h-48 overflow-auto">
+                      {lore.storyPtBr}
+                    </p>
+                  </Card>
+                )}
+
+                {/* Story in English */}
+                {lore.story && (
+                  <details className="text-xs">
+                    <summary className="cursor-pointer text-muted-foreground hover:text-foreground font-medium">
+                      📄 Ver história em inglês
+                    </summary>
+                    <Card className="mt-2 p-3">
+                      <p className="text-xs text-foreground/80 leading-relaxed whitespace-pre-wrap max-h-40 overflow-auto">
+                        {lore.story}
+                      </p>
+                    </Card>
+                  </details>
+                )}
+
+                {/* Sources */}
+                {lore.sources && (
+                  <Card className="p-3 bg-muted/30 space-y-1">
+                    <p className="text-[11px] text-muted-foreground">
+                      <span className="font-medium text-foreground">📚 Fontes: </span>
+                      {lore.sources}
+                    </p>
+                  </Card>
+                )}
+
+                {/* Search links */}
+                {lore.searchLinks.length > 0 && (
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-muted-foreground">🔗 Links das buscas:</p>
+                    {lore.searchLinks.map((link, i) => (
+                      <a
+                        key={i}
+                        href={link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[11px] text-primary hover:underline flex items-center gap-1 truncate"
+                      >
+                        <ExternalLink className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{link}</span>
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* No lore found yet and not searching */}
+            {!lore && !isSearching && origin && (
+              <Card className="p-4 bg-muted/30 text-center space-y-2">
+                <p className="text-sm text-muted-foreground">Nenhuma lore alternativa encontrada ainda.</p>
+                <Button size="sm" variant="outline" onClick={handleRetrySearch}>
+                  <Search className="w-3.5 h-3.5 mr-1.5" /> Buscar lore
+                </Button>
+              </Card>
+            )}
+          </div>
+        </ScrollArea>
+
+        {/* Action buttons */}
+        <div className="flex gap-2 pt-3 border-t border-border">
+          {lore && (
+            <Button onClick={handleAccept} className="flex-1" variant="default">
+              <Check className="w-4 h-4 mr-1.5" /> Aceitar história alternativa
+            </Button>
+          )}
+          {isSearching && (
+            <Button disabled className="flex-1" variant="outline">
+              <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> Buscando...
+            </Button>
+          )}
+          <Button onClick={onClose} variant="outline" className={lore ? '' : 'flex-1'}>
+            {lore ? 'Manter original' : 'Fechar'}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /** Detail/edit panel for a single character — includes AI functions */
 function CharacterEditPanel({ char, activeTab }: { char: StagingCharacter; activeTab: string }) {
   const ctx = useStagingContext();
