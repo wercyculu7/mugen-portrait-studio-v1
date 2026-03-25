@@ -721,7 +721,71 @@ Be factual. Cite sources. Never fabricate.`,
       perplexityError = "No API key";
     }
 
-    // ─── OpenAI cross-reference ───
+    // ═══ ORIGIN DETECTION for non-original characters (franchise mismatch) ═══
+    // If the character is NOT original but we have web content, check if the detected
+    // franchise differs from the expected folder franchise
+    if (!isOriginal && franchise && webContent.length > 100 && OPENAI_API_KEY && !possibleOrigin) {
+      try {
+        console.log("Running franchise mismatch detection for non-original char:", characterName, "expected:", franchise);
+        const mismatchRes = await fetch("https://api.openai.com/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${OPENAI_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: "gpt-4.1",
+            temperature: 0,
+            messages: [
+              {
+                role: "system",
+                content: `You check if a fighting game character belongs to a DIFFERENT franchise than expected.
+
+The user expects this character "${characterName}" to be from "${franchise}".
+Read the web content and determine the character's ACTUAL franchise.
+
+IMPORTANT: Some franchises are related (e.g. "Fatal Fury" and "King of Fighters" share characters like Terry Bogard). 
+If the character appears in BOTH the expected franchise AND another franchise, report the OTHER franchise as the actual one — the user should know.
+
+Synonyms that are the SAME franchise (do NOT report as mismatch):
+- "KOF" = "King of Fighters" = "The King of Fighters"
+- "SF" = "Street Fighter"
+- "MK" = "Mortal Kombat"
+
+Respond JSON only:
+{"hasMismatch":true/false,"actualFranchise":"...","evidence":"exact quote showing this","confidence":"high/medium/low"}
+
+If the character matches the expected franchise and has no other origin, respond: {"hasMismatch":false}`,
+              },
+              {
+                role: "user",
+                content: `Expected franchise: "${franchise}"\nCharacter: "${characterName}"\n\nWeb content:\n${webContent.slice(0, 6000)}`,
+              },
+            ],
+          }),
+        });
+
+        if (mismatchRes.ok) {
+          const mismatchData = await mismatchRes.json();
+          const mismatchText = mismatchData.choices?.[0]?.message?.content || "";
+          const mismatchJson = mismatchText.match(/\{[\s\S]*\}/);
+          if (mismatchJson) {
+            const parsed = JSON.parse(mismatchJson[0]);
+            if (parsed.hasMismatch && parsed.actualFranchise) {
+              possibleOrigin = {
+                franchise: parsed.actualFranchise,
+                source: `Franchise mismatch (${parsed.confidence}): expected "${franchise}", found "${parsed.actualFranchise}". ${parsed.evidence?.slice(0, 200) || ""}`,
+                url: webCitations?.[0] || "",
+              };
+              console.log("✅ Franchise mismatch detected:", franchise, "→", parsed.actualFranchise);
+            }
+          }
+        }
+      } catch (mismatchErr) {
+        console.error("Franchise mismatch detection error:", mismatchErr);
+      }
+    }
+
     const localBlock = [
       `Character Name: ${characterName}`,
       characterVersion ? `Character Version: ${characterVersion}` : "",
