@@ -263,6 +263,15 @@ Respond JSON only:
         const normalized = normalizeText(text);
         return nameTokens.length > 0 && nameTokens.every((token) => normalized.includes(token));
       };
+      const sanitizeMugenArchiveContent = (markdown: string) => {
+        const lines = markdown.split("\n");
+        const startIdxRaw = lines.findIndex((line) => /\bdownloads\b/i.test(line));
+        const startIdx = startIdxRaw >= 0 ? startIdxRaw : 0;
+        const similarFilesIdx = lines.findIndex((line, idx) => idx > startIdx && /similar files/i.test(line));
+        const endIdx = similarFilesIdx >= 0 ? similarFilesIdx : lines.length;
+        const sliced = lines.slice(startIdx, endIdx).join("\n").trim();
+        return sliced.length >= 200 ? sliced : markdown;
+      };
       const getFirecrawlResults = (payload: any): any[] => {
         for (const c of [payload?.data?.data, payload?.data?.results, payload?.data, payload?.results]) {
           if (Array.isArray(c)) return c;
@@ -334,8 +343,9 @@ Respond JSON only:
                 const fcData = await fcScrapeRes.json();
                 const fcMarkdown = fcData.data?.markdown || fcData.markdown || "";
                 if (fcMarkdown && fcMarkdown.length > 100) {
+                  const archiveContent = sanitizeMugenArchiveContent(fcMarkdown);
                   console.log("✅ Firecrawl got MUGEN Archive content:", fcMarkdown.length, "chars");
-                  webContent = `[MUGEN Archive page for "${characterName}"]\n${fcMarkdown.slice(0, 6000)}`;
+                  webContent = `[MUGEN Archive page for "${characterName}"]\n${archiveContent.slice(0, 6000)}`;
                   webCitations = [characterPageUrl];
                 }
               }
@@ -392,18 +402,26 @@ CRITICAL — EXACT NAME MATCHING:
                 const pxData = await pxRes.json();
                 const pxContent = pxData.choices?.[0]?.message?.content || "";
                 const pxCitations: string[] = Array.isArray(pxData.citations) ? pxData.citations : [];
+                const filteredCitations = pxCitations.filter((url) => hasCharacterName(url));
+                const normalizedPxContent = normalizeText(pxContent);
+                const hasNegativeSignal = [
+                  "not found",
+                  "no information found",
+                  "no character named",
+                  "appears only as a move name",
+                  "separate character",
+                ].some((signal) => normalizedPxContent.includes(normalizeText(signal)));
+                const hasExactNameSignal = hasCharacterName(pxContent);
+                const isRelevant = !hasNegativeSignal && (filteredCitations.length > 0 || hasExactNameSignal);
 
-                if (pxContent.length > 100 && !pxContent.toLowerCase().includes("not found")) {
-                  console.log(`✅ ${queryLabel} found content:`, pxContent.length, "chars,", pxCitations.length, "citations");
+                if (pxContent.length > 100 && isRelevant) {
+                  console.log(`✅ ${queryLabel} found content:`, pxContent.length, "chars,", filteredCitations.length, "relevant citations");
                   if (webContent.length > 0) {
                     webContent += `\n\n[${search.label} search results]\n${pxContent.slice(0, 4000)}`;
                   } else {
                     webContent = `[${search.label} search results]\n${pxContent.slice(0, 4000)}`;
                   }
-                  webCitations.push(...pxCitations);
-                  if (!pageUrlLida && pxCitations.length > 0) {
-                    pageUrlLida = pxCitations[0];
-                  }
+                  webCitations.push(...filteredCitations);
                 } else {
                   console.log(`${queryLabel}: no useful content found for`, characterName);
                 }
