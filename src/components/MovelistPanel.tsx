@@ -11,12 +11,17 @@ export interface WebSearchDebug {
   perplexityUsed: boolean;
   perplexityError: string | null;
   perplexityMode?: 'original-origin-check' | 'full-search' | 'skipped';
+  searchTermFinal?: string;
+  authorUsed?: string;
+  authorSource?: string;
+  queriesSentPerMode?: string[];
+  pageUrlLida?: string;
   webContentLength: number;
+  webContentPreview?: string;
   webCitationsCount: number;
   webCitations?: string[];
   documentDomains?: string[];
   documentUrlsSent?: string[];
-  queriesSent?: string[];
 }
 
 export interface MovelistResult {
@@ -164,11 +169,60 @@ export function MovelistPanel({ charData, movelistResult, onGenerated, displayNa
                   {movelistResult.webSearchDebug.perplexityMode === 'original-origin-check' && ' · Modo: verificação de origem (originais)'}
                   {movelistResult.webSearchDebug.perplexityError && ` · ${movelistResult.webSearchDebug.perplexityMode === 'original-origin-check' ? 'Aviso' : 'Erro'}: ${movelistResult.webSearchDebug.perplexityError}`}
                 </p>
-                <p className="text-xs text-muted-foreground">
+              </div>
+
+              {/* ═══ NOVO: Debug detalhado da busca ═══ */}
+              <div className="space-y-1 rounded-md border border-border bg-card p-3">
+                <p className="text-xs font-semibold text-foreground">🔍 Detalhes da busca</p>
+                {movelistResult.webSearchDebug.searchTermFinal && (
+                  <p className="text-[10px] text-muted-foreground">
+                    <span className="font-medium text-foreground">Termo buscado:</span>{' '}
+                    <code className="rounded bg-muted px-1">{movelistResult.webSearchDebug.searchTermFinal.slice(0, 200)}</code>
+                  </p>
+                )}
+                <p className="text-[10px] text-muted-foreground">
+                  <span className="font-medium text-foreground">Autor usado:</span>{' '}
+                  {movelistResult.webSearchDebug.authorUsed || '(nenhum)'}
+                  {movelistResult.webSearchDebug.authorSource && ` · Fonte: ${movelistResult.webSearchDebug.authorSource}`}
+                </p>
+                {movelistResult.webSearchDebug.pageUrlLida && (
+                  <p className="text-[10px] text-muted-foreground">
+                    <span className="font-medium text-foreground">URL da página lida:</span>{' '}
+                    <a href={movelistResult.webSearchDebug.pageUrlLida} target="_blank" rel="noopener noreferrer" className="text-primary underline break-all">
+                      {movelistResult.webSearchDebug.pageUrlLida}
+                    </a>
+                  </p>
+                )}
+                <p className="text-[10px] text-muted-foreground">
                   Conteúdo web: {movelistResult.webSearchDebug.webContentLength} chars · Citações: {movelistResult.webSearchDebug.webCitationsCount}
-                  {movelistResult.webSearchDebug.documentDomains && movelistResult.webSearchDebug.documentDomains.length > 0 && ` · Domínios: ${movelistResult.webSearchDebug.documentDomains.join(', ')}`}
                 </p>
               </div>
+
+              {/* Queries enviadas por modo */}
+              {movelistResult.webSearchDebug.queriesSentPerMode && movelistResult.webSearchDebug.queriesSentPerMode.length > 0 && (
+                <details className="rounded-md border border-border bg-card p-3">
+                  <summary className="cursor-pointer text-xs font-medium text-foreground">
+                    🔎 Queries enviadas ({movelistResult.webSearchDebug.queriesSentPerMode.length})
+                  </summary>
+                  <ul className="mt-2 space-y-0.5">
+                    {movelistResult.webSearchDebug.queriesSentPerMode.map((q, i) => (
+                      <li key={i} className="text-[10px] text-muted-foreground break-all font-mono">{q}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+
+              {/* Preview do conteúdo web */}
+              {movelistResult.webSearchDebug.webContentPreview && (
+                <details className="rounded-md border border-border bg-card p-3">
+                  <summary className="cursor-pointer text-xs font-medium text-foreground">
+                    📄 Preview do conteúdo web ({movelistResult.webSearchDebug.webContentLength} chars)
+                  </summary>
+                  <pre className="mt-2 whitespace-pre-wrap text-[10px] text-muted-foreground max-h-40 overflow-auto">
+                    {movelistResult.webSearchDebug.webContentPreview}
+                  </pre>
+                </details>
+              )}
 
               {movelistResult.webSearchDebug.documentUrlsSent && movelistResult.webSearchDebug.documentUrlsSent.length > 0 && (
                 <details className="rounded-md border border-border bg-card p-3">
