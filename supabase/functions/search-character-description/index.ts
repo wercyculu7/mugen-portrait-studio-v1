@@ -153,7 +153,6 @@ Then search mugenarchive.com to verify if this is an original MUGEN character or
         "snk-capcom.fandom.com",
         "supercombo.gg",
         "mugen.fandom.com",
-        "mugenfreeforall.com",
         "mugenarchive.com",
         ...documentDomains,
       ]));
