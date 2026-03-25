@@ -462,21 +462,33 @@ CRITICAL — EXACT NAME MATCHING:
                     role: "system",
                     content: `You analyze MUGEN character page content to detect if the character originates from any game, franchise, anime, or series.
 
-Read the provided web page content carefully. Look for ANY indication of origin such as:
-- "From [Game Name]"
+Read the provided web page content VERY carefully, character by character. Look for ANY of these patterns:
+- "From [Game Name]" or "From Doujin Game [Name]"
+- "from [franchise]" (even with weird quotes or formatting)
 - "Original game: [Name]"
 - "Based on [Character] from [Franchise]"
 - "Edit of [Character]"
 - "Sprite rip from [Game]"
-- References to specific game titles, anime, manga, or media franchises
+- "元ネタ" or "元ネタ：" (Japanese for "source material")
+- Any reference to a specific game title, doujin game, anime, manga, or media franchise
 - Tags or categories mentioning a franchise
+- Player information sections mentioning origin
 
-EXACT NAME RULE: You are analyzing content about "${characterName}". Only report origins that relate to THIS character, not other characters mentioned on the page.
+CRITICAL: Even if the text has weird formatting, extra spaces, or unusual quote marks, STILL detect it.
+Example: 'From Doujin Game " Title Mitei DS"' → hasOrigin=true, franchise="Title Mitei DS"
+Example: '元ネタ：タイトル未定ＤＳ' → hasOrigin=true, franchise="Title Mitei DS" (タイトル未定ＤＳ)
+
+Also extract the AUTHOR name. Look for:
+- "Uploaded by [name]" → that is the uploader, NOT necessarily the author
+- "Author: [name]" → this is the author
+- Any other credit or attribution
+
+EXACT NAME RULE: You are analyzing content about "${characterName}". Only report origins that relate to THIS character.
 
 Respond JSON only:
-{"hasOrigin":true/false,"franchise":"name of game/franchise/series if found","evidence":"exact quote or text from the page that shows this","confidence":"high/medium/low"}
+{"hasOrigin":true/false,"franchise":"name of game/franchise/series if found","franchiseOriginalLang":"original language name if different","evidence":"exact quote or text from the page that shows this","author":"author name if found (not uploader)","uploader":"uploader name if found","confidence":"high/medium/low"}
 
-If you find NO origin reference, respond: {"hasOrigin":false,"franchise":"","evidence":"","confidence":"low"}`,
+If you find NO origin reference, respond: {"hasOrigin":false,"franchise":"","evidence":"","author":"","uploader":"","confidence":"low"}`,
                   },
                   {
                     role: "user",
@@ -489,6 +501,7 @@ If you find NO origin reference, respond: {"hasOrigin":false,"franchise":"","evi
             if (originDetectRes.ok) {
               const originDetectData = await originDetectRes.json();
               const originText = originDetectData.choices?.[0]?.message?.content || "";
+              console.log("GPT origin detection raw response:", originText.slice(0, 500));
               const originJsonMatch = originText.match(/\{[\s\S]*\}/);
               if (originJsonMatch) {
                 try {
@@ -500,6 +513,18 @@ If you find NO origin reference, respond: {"hasOrigin":false,"franchise":"","evi
                       url: pageUrlLida || webCitations?.[0] || "",
                     };
                     console.log("✅ AI detected possible origin:", possibleOrigin.franchise);
+                    
+                    // If we also detected an author from the page, update authorUsed
+                    if (originParsed.author && originParsed.author.length > 1) {
+                      console.log("✅ AI detected author from page:", originParsed.author);
+                      if (!authorUsed) {
+                        authorUsed = originParsed.author;
+                        authorSource = "mugen-archive-page";
+                      }
+                    }
+                    if (originParsed.uploader) {
+                      console.log("Uploader found:", originParsed.uploader);
+                    }
                   } else {
                     console.log("AI origin detection: no origin found");
                   }
