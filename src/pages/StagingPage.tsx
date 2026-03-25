@@ -681,18 +681,15 @@ function CharacterEditPanel({ char }: { char: StagingCharacter }) {
                 <span className="text-xs text-muted-foreground">Order:</span>
                 <Badge variant="outline" className="text-xs font-mono">O{char.selectDefOrder}</Badge>
               </div>
-              <Select value={char.classification} onValueChange={v => ctx.updateCharacter(char.id, { classification: v as any })}>
-                <SelectTrigger className="h-7 w-28 text-[10px]"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="normal">NORMAL</SelectItem>
-                  <SelectItem value="hard">HARD</SelectItem>
-                  <SelectItem value="extreme">EXTREME</SelectItem>
-                  <SelectItem value="god">GOD</SelectItem>
-                </SelectContent>
-              </Select>
-              {char.classification !== char.classificationSuggested && (
-                <span className="text-[10px] text-muted-foreground">(sugerido: {char.classificationSuggested})</span>
-              )}
+              {(() => {
+                const orderTypeMap: Record<number, string> = { 1: 'normal', 3: 'hard', 4: 'extreme', 5: 'god' };
+                const tipo = orderTypeMap[char.selectDefOrder] || 'normal';
+                return (
+                  <Badge className={`text-[10px] px-1.5 border ${classificationColors[tipo]}`}>
+                    {tipo.toUpperCase()}
+                  </Badge>
+                );
+              })()}
             </div>
 
             {/* Manual Order field */}
