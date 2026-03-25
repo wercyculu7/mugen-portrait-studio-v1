@@ -114,6 +114,7 @@ function StagingPageContent() {
   const [dragOver, setDragOver] = useState(false);
   const [logCharId, setLogCharId] = useState<string | null>(null);
   const [editPanelTab, setEditPanelTab] = useState('edit');
+  const [originPopupCharId, setOriginPopupCharId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const filteredChars = ctx.getFilteredCharacters(filter);
