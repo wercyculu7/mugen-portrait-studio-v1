@@ -65,6 +65,8 @@ interface StagingContextType {
   setAIResult: (charId: string, key: keyof AIResults, value: any) => void;
   runAIRename: (charId: string) => Promise<void>;
   runAIClassify: (charId: string) => Promise<void>;
+  runSecondLoreSearch: (charId: string) => Promise<void>;
+  acceptAlternativeLore: (charId: string) => void;
   importSelectDefList: (text: string) => void;
   isCharReady: (charId: string) => boolean;
 }
