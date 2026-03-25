@@ -258,7 +258,41 @@ function StagingPageContent() {
             </div>
 
             {/* LIST TAB */}
-            <TabsContent value="list" className="space-y-4">
+            <TabsContent value="list" className="space-y-0">
+              <div className="flex items-center justify-between mb-2">
+                {/* Right panel tabs - positioned at same level */}
+                {selectedChar && (
+                  <div className="flex items-center gap-1 ml-auto">
+                    <Button
+                      size="sm"
+                      variant={editPanelTab === 'edit' ? 'default' : 'ghost'}
+                      className="text-xs h-7 px-3"
+                      onClick={() => setEditPanelTab('edit')}
+                    >
+                      Editar
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={editPanelTab === 'ai' ? 'default' : 'ghost'}
+                      className="text-xs h-7 px-3"
+                      onClick={() => setEditPanelTab('ai')}
+                    >
+                      IA
+                      {(ctx.aiResults[selectedChar.id]?.isRenaming || ctx.aiResults[selectedChar.id]?.isClassifying) && (
+                        <Loader2 className="w-3 h-3 ml-1 animate-spin" />
+                      )}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={editPanelTab === 'moves' ? 'default' : 'ghost'}
+                      className="text-xs h-7 px-3"
+                      onClick={() => setEditPanelTab('moves')}
+                    >
+                      Golpes
+                    </Button>
+                  </div>
+                )}
+              </div>
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-4" style={{ height: 'calc(100vh - 340px)', minHeight: '400px' }}>
                 {/* Characters Table */}
                 <div className="lg:col-span-2 min-h-0">
@@ -390,9 +424,11 @@ function StagingPageContent() {
                 {/* Detail / Edit Panel */}
                 <div className="lg:col-span-1 min-h-0">
                   {selectedChar ? (
-                    <ScrollArea className="h-full">
-                      <CharacterEditPanel char={selectedChar} />
-                    </ScrollArea>
+                    <Card className="overflow-hidden h-full flex flex-col">
+                      <ScrollArea className="flex-1">
+                        <CharacterEditPanel char={selectedChar} activeTab={editPanelTab} />
+                      </ScrollArea>
+                    </Card>
                   ) : (
                     <Card className="p-8 flex flex-col items-center justify-center text-center h-full min-h-[300px]">
                       <Eye className="w-10 h-10 text-muted-foreground mb-3" />
