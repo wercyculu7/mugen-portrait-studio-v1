@@ -116,12 +116,13 @@ function parseFolderToName(folderName: string): CharacterName {
 
 function buildCharacterFolderName(parentFolderName: string, displayName: string, fallbackFolderName: string): string {
   const parent = parentFolderName.trim().toLowerCase();
-  // Convert display name to slug: remove spaces, keep case for readability
+  // Convert display name to slug: remove spaces, all lowercase
   const rawSlug = (displayName || fallbackFolderName)
     .trim()
     .replace(/\s+/g, '')      // "Shadow Blade" → "ShadowBlade"
     .replace(/[\\/.:]+/g, '')  // remove path chars
-    .trim();
+    .trim()
+    .toLowerCase();            // "ShadowBlade" → "shadowblade"
 
   if (!parent) return rawSlug || fallbackFolderName;
   if (!rawSlug) return parent;
@@ -466,8 +467,13 @@ export function StagingProvider({ children }: { children: ReactNode }) {
                     }
                   }
 
-                  setCharacters(prev => prev.map(c =>
-                    c.id === char.id ? {
+                  setCharacters(prev => prev.map(c => {
+                    if (c.id !== char.id) return c;
+                    const updatedDisplayName = newDisplayName || c.displayName;
+                    const updatedFinalName = newDisplayName
+                      ? buildCharacterFolderName(c.targetParentFolder, updatedDisplayName, c.originalFolderName)
+                      : c.finalName;
+                    return {
                       ...c,
                       knownAs: descData.knownAs,
                       knownAsReason: descData.knownAsReason || '',
@@ -476,9 +482,9 @@ export function StagingProvider({ children }: { children: ReactNode }) {
                       descriptionTranslation: descData.descriptionTranslation || '',
                       descriptionSources: descData.descriptionSources || '',
                       possibleOrigin: descData.possibleOrigin || null,
-                      ...(newDisplayName ? { displayName: newDisplayName } : {}),
-                    } : c
-                  ));
+                      ...(newDisplayName ? { displayName: updatedDisplayName, finalName: updatedFinalName } : {}),
+                    };
+                  }));
                 }
                 addAILog(char.id, 'description-internet-found', {
                   characterName: movelistName,

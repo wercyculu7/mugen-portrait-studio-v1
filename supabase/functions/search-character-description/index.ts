@@ -65,13 +65,10 @@ serve(async (req: Request) => {
 
     if (isOriginal && PERPLEXITY_API_KEY) {
       perplexityMode = "original-origin-check";
-      const originDomainFilter = Array.from(new Set([
-        "mugenarchive.com",
-        "mugen.fandom.com",
-        ...documentDomains,
-      ]));
+      // Google-style search: "{name}" MUGEN Char MUGEN Archive — no domain filter
+      const originQuery = `"${characterName}" MUGEN Char MUGEN Archive`;
 
-      console.log("isOriginal=true — targeted Perplexity search", originDomainFilter);
+      console.log("isOriginal=true — Google-style Perplexity search:", originQuery);
       try {
         const originRes = await fetch("https://api.perplexity.ai/chat/completions", {
           method: "POST",
@@ -81,17 +78,27 @@ serve(async (req: Request) => {
           },
           body: JSON.stringify({
             model: "sonar",
-            search_domain_filter: originDomainFilter,
             messages: [
               {
                 role: "system",
-                content: `You check if a MUGEN character is originally from another game/franchise. Reply JSON only: {"isEdit":true/false,"originalGame":"...","originalCharacter":"...","sourceUrl":"...","evidence":"..."}. CRITICAL RULES: The character name must be an EXACT MATCH or DIRECT VARIANT of a known character (e.g. "Kyo"="Kyo Kusanagi"). Having one word in common is NOT enough — "Shadow Blade" is NOT "Shadow Geese". Only set isEdit=true if you find a SPECIFIC individual character page (not collection/search pages) on mugenarchive.com proving it is based on a known franchise character. If unsure, default to isEdit=false.`,
+                content: `You check if a MUGEN character is originally from another game/franchise. Reply JSON only: {"isEdit":true/false,"originalGame":"...","originalCharacter":"...","sourceUrl":"...","evidence":"...","pageDescription":"..."}.
+
+SEARCH INSTRUCTIONS: Search for the character on mugenarchive.com. If you find a download page, extract the description/info text shown on the page (e.g. "From Doujin Game Title Mitei DS" or any text describing the character's origin). Put this in "pageDescription".
+
+CRITICAL RULES:
+- The character name must be an EXACT MATCH or DIRECT VARIANT of a known character (e.g. "Kyo"="Kyo Kusanagi").
+- Having one word in common is NOT enough — "Shadow Blade" is NOT "Shadow Geese".
+- Only set isEdit=true if you find CLEAR evidence it is based on a known franchise character.
+- If the mugenarchive page says it's from a doujin game, indie game, or original creation, set isEdit=false.
+- If unsure, default to isEdit=false.
+- Always include the pageDescription from mugenarchive if found.`,
               },
               {
                 role: "user",
-                content: `Character: "${characterName}"${characterVersion ? ` (version ${characterVersion})` : ""}.
-First inspect these local documentation URLs if available: ${documentUrls.length > 0 ? documentUrls.join(" ") : "none"}.
-Then search mugenarchive.com to verify if this is an original MUGEN character or an edit from another game/franchise. Only use individual character pages as evidence, not collection or search result pages.`,
+                content: `Search for: ${originQuery}
+Character: "${characterName}"${characterVersion ? ` (version ${characterVersion})` : ""}.
+Also check these documentation URLs if available: ${documentUrls.length > 0 ? documentUrls.join(" ") : "none"}.
+Find the character's mugenarchive.com page and extract all description/info text from it.`,
               },
             ],
             temperature: 0.1,
@@ -147,17 +154,12 @@ Then search mugenarchive.com to verify if this is an original MUGEN character or
       ].filter(Boolean);
 
       const combinedQuery = queryParts.join("\n");
-      const fullDomainFilter = Array.from(new Set([
-        "wikipedia.org",
-        "fandom.com",
-        "snk-capcom.fandom.com",
-        "supercombo.gg",
-        "mugen.fandom.com",
-        "mugenarchive.com",
-        ...documentDomains,
-      ]));
+      // Also add a MUGEN Archive search query for character-specific info
+      const mugenArchiveQuery = `"${characterName}" MUGEN Char MUGEN Archive`;
+      queryParts.push(mugenArchiveQuery);
+      const combinedQueryFinal = queryParts.join("\n");
 
-      console.log("Perplexity search for:", versionedName, "with", documentUrls.length, "URLs", fullDomainFilter);
+      console.log("Perplexity full search for:", versionedName, "with", documentUrls.length, "URLs (no domain filter)");
 
       try {
         const pxRes = await fetch("https://api.perplexity.ai/chat/completions", {
@@ -168,7 +170,6 @@ Then search mugenarchive.com to verify if this is an original MUGEN character or
           },
           body: JSON.stringify({
             model: "sonar",
-            search_domain_filter: fullDomainFilter,
             messages: [
               {
                 role: "system",
@@ -190,7 +191,7 @@ Be factual. Cite sources. Never fabricate.`,
               },
               {
                 role: "user",
-                content: `Search for complete information about this character:\n\n${combinedQuery}\n\nIMPORTANT: Find the character's OFFICIAL NICKNAME/EPITHET. Look specifically in wiki infoboxes for fields labeled "Nickname", "Epithet", "Title", "Also known as", or "Alias". Report the FIRST official nickname you find.\n\nAlso report the character's OFFICIAL FULL NAME as it appears in the game/franchise.`,
+                content: `Search for complete information about this character:\n\n${combinedQueryFinal}\n\nIMPORTANT: Find the character's OFFICIAL NICKNAME/EPITHET. Look specifically in wiki infoboxes for fields labeled "Nickname", "Epithet", "Title", "Also known as", or "Alias". Report the FIRST official nickname you find.\n\nAlso report the character's OFFICIAL FULL NAME as it appears in the game/franchise.`,
               },
             ],
             temperature: 0.1,
