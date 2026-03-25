@@ -573,6 +573,69 @@ export function StagingProvider({ children }: { children: ReactNode }) {
                       ...(newDisplayName ? { displayName: updatedDisplayName, finalName: updatedFinalName } : {}),
                     };
                   }));
+                  
+                  // Auto-trigger second lore search if possible origin was detected
+                  if (descData.possibleOrigin) {
+                    console.log('Auto-triggering second lore search for:', char.id, descData.possibleOrigin.franchise);
+                    // We can't call runSecondLoreSearch directly because the char state hasn't updated yet
+                    // So we schedule it for after state update
+                    setTimeout(async () => {
+                      try {
+                        const movelistDataForSearch = aiResults[char.id]?.movelist;
+                        const localDesc = movelistDataForSearch?.movelistDat
+                          ? (() => {
+                              const m = movelistDataForSearch.movelistDat.match(/<#f0f000>:(?:Descrição|Description \/ Story):<\/>([\s\S]*?)(?:\n\n<#f0f000>:|\n- End of Commands -)/);
+                              return m?.[1]?.trim() || '';
+                            })()
+                          : '';
+
+                        setCharacters(prev => prev.map(c =>
+                          c.id === char.id ? { ...c, isSearchingAlternativeLore: true } : c
+                        ));
+
+                        const { data: loreData, error: loreError } = await supabase.functions.invoke('search-character-description', {
+                          body: {
+                            characterName: movelistName,
+                            secondSearchMode: true,
+                            detectedFranchise: descData.possibleOrigin.franchise,
+                            mugenArchiveUrl: descData.possibleOrigin.url || '',
+                            pageDescription: '',
+                            localDescription: localDesc,
+                          },
+                        });
+
+                        if (!loreError && loreData?.success) {
+                          setCharacters(prev => prev.map(c =>
+                            c.id === char.id ? {
+                              ...c,
+                              isSearchingAlternativeLore: false,
+                              alternativeLore: {
+                                franchise: descData.possibleOrigin.franchise,
+                                story: loreData.story || '',
+                                storyPtBr: loreData.storyPtBr || '',
+                                sources: loreData.sources || '',
+                                searchLinks: loreData.searchLinks || [],
+                                mugenArchiveUrl: descData.possibleOrigin.url || '',
+                                pageDescription: loreData.suggestedFolderName || '',
+                              },
+                            } : c
+                          ));
+                          addAILog(char.id, 'second-lore-auto', {
+                            franchise: descData.possibleOrigin.franchise,
+                          }, loreData);
+                        } else {
+                          setCharacters(prev => prev.map(c =>
+                            c.id === char.id ? { ...c, isSearchingAlternativeLore: false } : c
+                          ));
+                        }
+                      } catch (err) {
+                        console.error('Auto second lore search failed:', err);
+                        setCharacters(prev => prev.map(c =>
+                          c.id === char.id ? { ...c, isSearchingAlternativeLore: false } : c
+                        ));
+                      }
+                    }, 100);
+                  }
                 }
                 addAILog(char.id, 'description-internet-found', {
                   characterName: movelistName,
