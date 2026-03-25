@@ -324,17 +324,17 @@ function StagingPageContent() {
                                     {char.knownAs && (
                                       <span className="ml-1.5 italic text-primary/70">"{char.knownAs}"</span>
                                     )}
-                                    {char.possibleOrigin && (
-                                      <a
-                                        href={char.possibleOrigin.url || '#'}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
+                                    {(char.possibleOrigin || char.alternativeLore) && (
+                                      <button
                                         className="ml-1.5 inline-flex items-center gap-0.5 text-yellow-500 hover:text-yellow-400"
-                                        title={`Possível origem: ${char.possibleOrigin.franchise} (${char.possibleOrigin.source})`}
-                                        onClick={e => e.stopPropagation()}
+                                        title={`Possível origem: ${char.possibleOrigin?.franchise || char.alternativeLore?.franchise}`}
+                                        onClick={e => { e.stopPropagation(); setOriginPopupCharId(char.id); }}
                                       >
                                         <AlertTriangle className="w-3 h-3" />
-                                      </a>
+                                        {char.isSearchingAlternativeLore && (
+                                          <Loader2 className="w-3 h-3 animate-spin" />
+                                        )}
+                                      </button>
                                     )}
                                     {char.originalFolderName !== char.finalName && (
                                       <span className="ml-2 line-through">{char.originalFolderName}</span>
