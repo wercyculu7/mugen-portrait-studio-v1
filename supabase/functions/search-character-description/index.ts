@@ -37,20 +37,19 @@ serve(async (req: Request) => {
       });
     }
 
-    // ─── Build version-aware name for queries ───
     const versionedName = characterVersion
       ? `${characterName} ${characterVersion}`
       : characterName;
 
-    // ─── ETAPA 2: Busca web via Perplexity (queries mais direcionadas) ───
+    // ─── Perplexity web search ───
     let webContent = "";
     let webCitations: string[] = [];
     let perplexityError: string | null = null;
 
     if (PERPLEXITY_API_KEY) {
       const queryParts = [
-        `"${versionedName}" wiki character`,
-        `"${characterName}" nickname title "known as"`,
+        `"${versionedName}" wiki character nickname epithet title "known as"`,
+        `"${characterName}" official nickname title epithet alias`,
         `"${characterName}" MUGEN character origin story lore`,
         `"${characterName}" fighting game character`,
         author ? `"${characterName}" MUGEN author "${author}"` : "",
@@ -59,7 +58,6 @@ serve(async (req: Request) => {
       ].filter(Boolean);
 
       const combinedQuery = queryParts.join("\n");
-
       console.log("Perplexity search for:", versionedName, "with", documentUrls.length, "URLs");
 
       try {
@@ -83,19 +81,25 @@ serve(async (req: Request) => {
             messages: [
               {
                 role: "system",
-                content: `You are a fighting game character researcher specializing in MUGEN and official fighting game wikis.
-Your PRIMARY task is to find:
-1) The character's OFFICIAL nickname/title/epithet (e.g. "Scion of the Flame" for Kyo Kusanagi)
-2) The character's story/lore — focusing on the SPECIFIC VERSION if one is mentioned
-3) Origin franchise and author
-4) Any alternate names
+                content: `You are a fighting game character researcher. Your PRIMARY task is to find the character's OFFICIAL NICKNAME or EPITHET — this is a short poetic title like "Scion of the Flame", "The Lone Wolf", "Hungry Wolf", "The King of Iron Fist".
 
-PRIORITIZE wiki sources (Wikipedia, Fandom wikis, SNK wiki, Capcom wiki).
+CRITICAL: A nickname/epithet is NOT a description like "heir of the clan" or "member of the team". It is a SPECIFIC TITLE that appears in:
+- Wiki infoboxes under "Nickname", "Epithet", "Title", "Alias", "Also known as"
+- Game select screens or character profiles
+- Official game documentation
+
+Examples of CORRECT nicknames:
+- Kyo Kusanagi → "Scion of the Flame" (NOT "Heir of the Kusanagi Clan")
+- Terry Bogard → "Hungry Wolf" or "The Lone Wolf"
+- Ryu → "The Eternal Wanderer"
+- Iori Yagami → "Unbridled Instinct"
+
+Also find: story/lore, origin franchise, author, alternate names.
 Be factual. Cite sources. Never fabricate.`,
               },
               {
                 role: "user",
-                content: `Search for complete information about this character:\n\n${combinedQuery}\n\nIMPORTANT: Find the character's OFFICIAL nickname/title/epithet if one exists. Look in wiki infoboxes, character profiles, and game descriptions. Also find their full story/lore.`,
+                content: `Search for complete information about this character:\n\n${combinedQuery}\n\nIMPORTANT: Find the character's OFFICIAL NICKNAME/EPITHET. Look specifically in wiki infoboxes for fields labeled "Nickname", "Epithet", "Title", "Also known as", or "Alias". Report the FIRST official nickname you find.`,
               },
             ],
             temperature: 0.1,
@@ -121,7 +125,7 @@ Be factual. Cite sources. Never fabricate.`,
       perplexityError = "No API key";
     }
 
-    // ─── ETAPA 3: Cruzamento via OpenAI ───
+    // ─── OpenAI cross-reference ───
     const localBlock = [
       `Character Name: ${characterName}`,
       characterVersion ? `Character Version: ${characterVersion}` : "",
@@ -141,18 +145,28 @@ Be factual. Cite sources. Never fabricate.`,
 RULES:
 - Author: ALWAYS prefer .def file author. Only use web if .def is empty.
 - Story: Combine local + web. Local first. Write in English. Make it RICH and DETAILED — wiki-quality level. If the character has a specific version (e.g. "Kyo 94"), write the story focusing on THAT version.
-- KnownAs: MANDATORY field. Follow this STRICT priority:
-  1) FIRST: Look for the character's OFFICIAL nickname/title/epithet from wiki or game data (e.g. "Scion of the Flame", "The Lone Wolf", "The King of Iron Fist"). This is the REAL nickname.
-  2) SECOND: Look in the character's local files for nicknames, titles, or "known as" references.
-  3) THIRD: Look in MUGEN community pages/forums for community-given titles.
-  4) LAST RESORT ONLY: If NOTHING was found in ANY source above, then create a creative title based on the character's powers, moves, or story.
-- knownAsSource: CRITICAL field. Must be one of:
-  - "official" — if the nickname came from a wiki, game data, or official source
-  - "local" — if the nickname came from the character's files
-  - "community" — if the nickname came from MUGEN community/forums
-  - "created" — ONLY if you had to invent it because nothing was found anywhere
-- knownAsReason: Explain briefly in ENGLISH why you chose that knownAs title AND where you found it (e.g. "Official title from The King of Fighters wiki" or "Created based on fire-themed special moves — no official nickname found")
-- knownAsTranslation: Translate the knownAs title to Brazilian Portuguese (e.g. "O Guardião das Águas", "A Fúria Sombria")
+
+═══════════════════════════════════════════════════════════════
+KNOWNAS — NICKNAME/EPITHET RULES (CRITICAL)
+═══════════════════════════════════════════════════════════════
+
+A NICKNAME/EPITHET is a SHORT POETIC TITLE, NOT a description. Examples:
+✅ CORRECT: "Scion of the Flame", "Hungry Wolf", "Unbridled Instinct", "The King of Iron Fist"
+❌ WRONG: "Heir of the Kusanagi Clan", "Member of Team Japan", "A powerful fighter"
+
+PRIORITY ORDER:
+1) FIRST: Look for the character's OFFICIAL NICKNAME/EPITHET from wiki data. Search for terms like "nickname", "epithet", "title", "alias", "also known as" in the web data. Pick the FIRST one found. This is a specific game title, NOT a description of their role.
+2) SECOND: Look in the character's local files for nicknames or titles.
+3) THIRD: Look in MUGEN community pages for community-given titles.
+4) LAST RESORT ONLY: If NOTHING was found in ANY source, create a creative epithet based on the character's fighting style, powers, or moves.
+
+- knownAsSource: MUST be one of:
+  - "official" — nickname from wiki, game data, or official source
+  - "local" — nickname from character files
+  - "community" — nickname from MUGEN community/forums
+  - "created" — ONLY if you invented it because nothing was found
+- knownAsReason: Explain briefly in ENGLISH where you found the nickname (e.g. "Official epithet from The King of Fighters wiki infobox" or "Created based on fire-themed moves — no official nickname found in any source")
+- knownAsTranslation: Translate the knownAs title to Brazilian Portuguese (e.g. "O Herdeiro da Chama", "O Lobo Faminto")
 - NEVER include move commands in the story.
 - NEVER fabricate story info — only expand with verified web data.
 
