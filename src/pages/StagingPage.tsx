@@ -728,6 +728,7 @@ function CharacterEditPanel({ char, activeTab }: { char: StagingCharacter; activ
                   </a>
                 )}
               </Card>
+            )}
 
             {/* Stats */}
             <div className="grid grid-cols-2 gap-2">
