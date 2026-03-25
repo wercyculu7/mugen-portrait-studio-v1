@@ -193,6 +193,49 @@ Find a page specifically about "${characterName}" and extract the description/in
           }
         }
 
+        // Step 2: Also search mugen.fandom.com (MUGEN Wiki) for character info
+        // This works for both found and not-found on archive — adds more lore
+        {
+          const FIRECRAWL_API_KEY = Deno.env.get("FIRECRAWL_API_KEY");
+          if (FIRECRAWL_API_KEY) {
+            try {
+              const wikiUrl = `https://mugen.fandom.com/wiki/${encodeURIComponent(characterName.replace(/\s+/g, '_'))}`;
+              console.log("Firecrawl scraping MUGEN Wiki:", wikiUrl);
+              const fcRes = await fetch("https://api.firecrawl.dev/v1/scrape", {
+                method: "POST",
+                headers: {
+                  "Authorization": `Bearer ${FIRECRAWL_API_KEY}`,
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                  url: wikiUrl,
+                  formats: ["markdown"],
+                  onlyMainContent: true,
+                  waitFor: 2000,
+                }),
+              });
+              if (fcRes.ok) {
+                const fcData = await fcRes.json();
+                const fcMarkdown = fcData.data?.markdown || fcData.markdown || "";
+                // Check it's a real page (not a "page not found" wiki page)
+                const isRealPage = fcMarkdown.length > 200 && !fcMarkdown.includes("There is currently no text in this page") && !fcMarkdown.includes("This page does not exist");
+                if (isRealPage) {
+                  console.log("✅ Firecrawl got MUGEN Wiki content:", fcMarkdown.length, "chars");
+                  webContent += `\n\n[Firecrawl MUGEN Wiki page for "${characterName}"]\n${fcMarkdown.slice(0, 4000)}`;
+                  webCitations.push(wikiUrl);
+                } else {
+                  console.log("MUGEN Wiki page not found or empty for:", characterName);
+                }
+              } else {
+                const fcErr = await fcRes.text();
+                console.error("Firecrawl MUGEN Wiki error:", fcRes.status, fcErr);
+              }
+            } catch (fcError) {
+              console.error("Firecrawl MUGEN Wiki fetch error:", fcError);
+            }
+          }
+        }
+
         // Parse origin from whatever content we got
         const originJson = webContent.match(/\{[\s\S]*\}/);
         if (originJson) {
