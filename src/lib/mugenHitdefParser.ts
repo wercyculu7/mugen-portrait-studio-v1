@@ -284,13 +284,11 @@ export function calculatePowerScore(
   let level: number;
   let badge: string;
 
-  if (totalScore <= 20) {
-    tier = 'normal'; order = 1; level = 1; badge = 'Normal';
-  } else if (totalScore <= 40) {
-    tier = 'normal'; order = 1; level = 2; badge = 'Normal';
-  } else if (totalScore <= 55) {
+  if (totalScore <= 30) {
+    tier = 'normal'; order = 1; level = totalScore <= 15 ? 1 : 2; badge = 'Normal';
+  } else if (totalScore <= 60) {
     tier = 'semi-boss'; order = 3; level = 3; badge = 'Hard';
-  } else if (totalScore <= 75) {
+  } else if (totalScore <= 85) {
     tier = 'boss'; order = 4; level = 4; badge = 'Extreme';
   } else {
     tier = 'unfightable'; order = 5; level = 5; badge = 'Good';
