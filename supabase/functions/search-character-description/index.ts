@@ -465,6 +465,7 @@ Respond JSON only:
       possibleOrigin,
       _debug: {
         perplexityUsed: !!PERPLEXITY_API_KEY,
+        firecrawlConfigured: !!Deno.env.get("FIRECRAWL_API_KEY"),
         perplexityMode,
         perplexityError,
         webContentLength: webContent.length,
