@@ -58,7 +58,7 @@ serve(async (req: Request) => {
       // Perplexity broad search: character + franchise
       if (PERPLEXITY_API_KEY) {
         try {
-          const loreQuery = `"${characterName}" "${detectedFranchise}" character story lore history`;
+          const loreQuery = `"${characterName}"${authorQueryPart} "${detectedFranchise}" character story lore history`;
           console.log("Second search Perplexity query:", loreQuery);
           
           const pxRes = await fetch("https://api.perplexity.ai/chat/completions", {
@@ -247,7 +247,7 @@ Respond JSON only:
 
     if (isOriginal && PERPLEXITY_API_KEY) {
       perplexityMode = "original-origin-check";
-      const originQuery = `"${characterName}" MUGEN Char MUGEN Archive`;
+      const originQuery = `"${characterName}"${authorQueryPart} MUGEN Char MUGEN Archive`;
 
       console.log("isOriginal=true — Step 1: searching mugenarchive.com ONLY for:", originQuery);
 
@@ -385,9 +385,9 @@ Find a page specifically about "${characterName}" and extract the description/in
             try {
               let characterPageUrl = "";
               const searchQueries = [
-                `"${characterName}" site:mugenarchive.com do=file&id`,
-                `"${characterName}" site:mugenarchive.com MUGEN`,
-                `${characterName} mugenarchive`,
+                `"${characterName}"${authorQueryPart} site:mugenarchive.com do=file&id`,
+                `"${characterName}"${authorQueryPart} site:mugenarchive.com MUGEN`,
+                `${characterName}${author ? ' ' + author : ''} mugenarchive`,
               ];
 
               for (const query of searchQueries) {
@@ -593,8 +593,7 @@ Find a page specifically about "${characterName}" and extract the description/in
 
       const combinedQuery = queryParts.join("\n");
       // Also add a MUGEN Archive search query for character-specific info
-      const mugenArchiveQuery = `"${characterName}" MUGEN Char MUGEN Archive`;
-      queryParts.push(mugenArchiveQuery);
+      const mugenArchiveQuery = `"${characterName}"${authorQueryPart} MUGEN Char MUGEN Archive`;
       const combinedQueryFinal = queryParts.join("\n");
 
       console.log("Perplexity full search for:", versionedName, "with", documentUrls.length, "URLs (no domain filter)");
