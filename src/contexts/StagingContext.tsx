@@ -14,11 +14,9 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import type { ClassifyResult } from '@/components/CharacterTypePanel';
 import type { MovelistResult } from '@/components/MovelistPanel';
-import type { DifficultyResult } from '@/components/DifficultyPanel';
 import { normalizeClassifyResult, normalizeRenameResult } from '@/lib/aiReasoning';
 import { extractCharacterIdentity } from '@/lib/characterIdentity';
 import { extractMovelist, injectInternetDescription } from '@/lib/movelistExtractor';
-import { analyzeAIDifficultySignals, createEmptyAIAggressiveness } from '@/lib/mugenDifficultySignals';
 
 interface RenameResult {
   displayName: string;
@@ -41,7 +39,6 @@ interface AIResults {
   rename?: RenameResult;
   classify?: ClassifyResult;
   movelist?: MovelistResult;
-  difficulty?: DifficultyResult;
   isRenaming?: boolean;
   isClassifying?: boolean;
   logs?: AILogEntry[];
@@ -66,6 +63,7 @@ interface StagingContextType {
   setAIResult: (charId: string, key: keyof AIResults, value: any) => void;
   runAIRename: (charId: string) => Promise<void>;
   runAIClassify: (charId: string) => Promise<void>;
+  importSelectDefList: (text: string) => void;
 }
 
 const StagingContext = createContext<StagingContextType | null>(null);
@@ -316,6 +314,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
           problems,
           status: 'pendente',
           order: nextOrder++,
+          selectDefOrder: 1,
           parsedData: data,
         };
         newChars.push(newChar);
@@ -506,69 +505,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
         }
         setAIResult(char.id, 'isClassifying', false);
 
-        // AUTO-RUN difficulty classification
-        try {
-          const JSZip = (await import('jszip')).default;
-          const zip = await JSZip.loadAsync(char.originalZipFile);
-          const { parseHitDefs, calculatePowerScore } = await import('@/lib/mugenHitdefParser');
-
-          let allHitDefs: ReturnType<typeof parseHitDefs> = [];
-          let aiAnalysis = createEmptyAIAggressiveness();
-
-          for (const [path, entry] of Object.entries(zip.files)) {
-            if (entry.dir) continue;
-            const ext = path.split('.').pop()?.toLowerCase();
-            if (ext === 'st' || ext === 'cns' || ext === 'cmd') {
-              const bytes = await entry.async('uint8array');
-              const { decodeTextSmart } = await import('@/lib/mugenParser');
-              const content = decodeTextSmart(bytes);
-              aiAnalysis = analyzeAIDifficultySignals(content, path, aiAnalysis);
-
-              if (ext === 'st' || ext === 'cns') {
-                allHitDefs = allHitDefs.concat(parseHitDefs(content));
-              }
-            }
-          }
-
-          const stats = {
-            life: char.life,
-            power: char.power,
-            attack: char.attack,
-            defence: char.defence,
-          };
-          const powerScore = calculatePowerScore(allHitDefs, stats, aiAnalysis);
-
-          const { data: diffData, error: diffError } = await supabase.functions.invoke('classify-difficulty', {
-            body: {
-              name: char.parsedData.def?.name,
-              displayname: char.parsedData.def?.displayname,
-              stats,
-              hitdefAnalysis: {
-                ...powerScore.breakdown,
-                totalScore: powerScore.totalScore,
-              },
-              aiAnalysis: {
-                ...aiAnalysis,
-              },
-              moveCount: char.parsedData.cmd?.commands.length || 0,
-              comments: char.parsedData.def?.comments?.slice(0, 10),
-            },
-          });
-
-          addAILog(char.id, 'difficulty-auto', { folderName: char.originalFolderName, stats }, diffData);
-          if (!diffError && diffData && !diffData.error) {
-            setAIResult(char.id, 'difficulty', {
-              order: diffData.order,
-              level: diffData.level,
-              badge: diffData.badge,
-              reasoning: diffData.reasoning,
-              confidence: diffData.confidence,
-              powerScore,
-            });
-          }
-        } catch (diffErr) {
-          console.error(`Dificuldade falhou para ${char.originalFolderName}:`, diffErr);
-        }
+        // Difficulty classification removed — user sets order manually
       } catch (err) {
         console.error(`IA falhou para ${char.originalFolderName}:`, err);
         setAIResult(char.id, 'isRenaming', false);
@@ -635,9 +572,48 @@ export function StagingProvider({ children }: { children: ReactNode }) {
     return characters
       .filter(c => c.status !== 'ajustar')
       .sort((a, b) => a.order - b.order)
-      .map(c => `${c.finalName}, stages/stage0.def, order=${c.order}`)
+      .map(c => `${c.finalName},stages/.def,ORDER=${String(c.selectDefOrder).padStart(2, '0')},includestage=1`)
       .join('\n');
   }, [characters]);
+
+  const importSelectDefList = useCallback((text: string) => {
+    // Parse lines like: personagem,stages/.def,ORDER=01,includestage=1
+    // Or simple TXT lines: folderName ORDER=3
+    const lines = text.split('\n').filter(l => l.trim() && !l.trim().startsWith(';') && !l.trim().startsWith('['));
+    let matched = 0;
+
+    for (const line of lines) {
+      const trimmed = line.trim().replace(/;$/, '');
+      // Try to extract folder name and ORDER
+      const parts = trimmed.split(',').map(p => p.trim());
+      const folderName = parts[0]?.toLowerCase();
+      if (!folderName) continue;
+
+      let orderValue = 1;
+      for (const part of parts) {
+        const orderMatch = part.match(/ORDER\s*=\s*(\d+)/i);
+        if (orderMatch) {
+          orderValue = parseInt(orderMatch[1]);
+          break;
+        }
+      }
+
+      // Match against characters by finalName or originalFolderName
+      setCharacters(prev => prev.map(c => {
+        if (c.finalName.toLowerCase() === folderName || c.originalFolderName.toLowerCase() === folderName) {
+          matched++;
+          return { ...c, selectDefOrder: orderValue };
+        }
+        return c;
+      }));
+    }
+
+    if (matched > 0) {
+      toast.success(`${matched} personagem(ns) com order atualizado`);
+    } else {
+      toast.info('Nenhum personagem correspondeu à lista importada. Os nomes precisam bater com as pastas.');
+    }
+  }, []);
 
   const getFilteredCharacters = useCallback((filter: StagingStatus | 'todos') => {
     const sorted = [...characters].sort((a, b) => a.order - b.order);
@@ -677,7 +653,7 @@ export function StagingProvider({ children }: { children: ReactNode }) {
       setStatus, reorderCharacter, removeCharacter, clearAll,
       getSelectDefPreview, getFilteredCharacters,
       hasDuplicates, hasEmptyFields, validateBeforeApply,
-      setAIResult, runAIRename, runAIClassify,
+      setAIResult, runAIRename, runAIClassify, importSelectDefList,
     }}>
       {children}
     </StagingContext.Provider>
