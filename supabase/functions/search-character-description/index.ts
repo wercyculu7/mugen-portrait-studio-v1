@@ -594,6 +594,7 @@ Find a page specifically about "${characterName}" and extract the description/in
       const combinedQuery = queryParts.join("\n");
       // Also add a MUGEN Archive search query for character-specific info
       const mugenArchiveQuery = `"${characterName}"${authorQueryPart} MUGEN Char MUGEN Archive`;
+      queryParts.push(mugenArchiveQuery);
       const combinedQueryFinal = queryParts.join("\n");
 
       console.log("Perplexity full search for:", versionedName, "with", documentUrls.length, "URLs (no domain filter)");
