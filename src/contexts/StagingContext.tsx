@@ -603,24 +603,30 @@ export function StagingProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    let matched = 0;
-    setCharacters(prev => prev.map(c => {
-      // Match by originalFolderName (the name from the ZIP, before any rename)
-      const origLower = c.originalFolderName.toLowerCase();
-      const finalLower = c.finalName.toLowerCase();
-      const order = orderMap.get(origLower) ?? orderMap.get(finalLower);
-      if (order !== undefined) {
-        matched++;
-        return { ...c, selectDefOrder: order };
-      }
-      return c;
-    }));
+    setCharacters(prev => {
+      let matchCount = 0;
+      const updated = prev.map(c => {
+        const origLower = c.originalFolderName.toLowerCase();
+        const finalLower = c.finalName.toLowerCase();
+        const order = orderMap.get(origLower) ?? orderMap.get(finalLower);
+        if (order !== undefined) {
+          matchCount++;
+          return { ...c, selectDefOrder: order };
+        }
+        return c;
+      });
 
-    if (matched > 0) {
-      toast.success(`${matched} personagem(ns) com order atualizado`);
-    } else {
-      toast.info('Nenhum personagem correspondeu à lista importada. Os nomes precisam bater com os nomes originais das pastas ZIP.');
-    }
+      // Use setTimeout to show toast after state update
+      setTimeout(() => {
+        if (matchCount > 0) {
+          toast.success(`${matchCount} personagem(ns) com order atualizado`);
+        } else {
+          toast.info('Nenhum personagem correspondeu à lista importada. Os nomes precisam bater com os nomes originais das pastas ZIP.');
+        }
+      }, 0);
+
+      return updated;
+    });
   }, []);
 
   const getFilteredCharacters = useCallback((filter: StagingStatus | 'todos') => {
