@@ -357,22 +357,46 @@ Respond JSON only:
           console.log("FIRECRAWL_API_KEY not set — skipping MUGEN Archive");
         }
 
-        // ═══ STEP 2: Perplexity → 3 buscas separadas (Wiki, Free For All, web geral) ═══
+        // ═══ STEP 2: Perplexity → 4 buscas separadas (Archive, Wiki, FFA, web geral) ═══
         if (PERPLEXITY_API_KEY) {
-          const pxBaseQuery = `"${characterName}"${authorQueryPart} MUGEN character`;
+          const pxBaseQuery = `"${characterName}"${authorQueryPart} MUGEN Char`;
           const pxSystemMsg = `You are researching a MUGEN character. Find information about this specific character.
 CRITICAL — EXACT NAME MATCHING:
 - Search for the EXACT character name: "${characterName}".
 - Do NOT return results for characters with similar names.
+- VERY IMPORTANT: Do NOT return results where "${characterName}" appears as the AUTHOR/CREATOR of a different character. We want info about a CHARACTER NAMED "${characterName}", NOT about other characters MADE BY someone named "${characterName}".
+- Example of WRONG result: "Gotetsu by ${characterName}" — this is about Gotetsu, not about ${characterName}.
 - Extract ALL description text, origin info, author info, and any references to games or franchises.
 - If you cannot find anything about "${characterName}" specifically, say "not found".`;
-          const pxUserMsg = `Find information about the MUGEN character "${characterName}"${author ? ` by ${author}` : ''}. Give me ALL the text you find about this character including origin, description, game references, and author info.`;
+          const pxUserMsg = `Find information about the MUGEN character named "${characterName}"${author ? ` created by ${author}` : ''}. I need info about the CHARACTER itself, not about other characters made by someone called "${characterName}". Give me ALL the text you find about this character including origin, description, game references, and author info.`;
 
           const perplexitySearches = [
+            { label: "MUGEN Archive", domain: "mugenarchive.com" },
             { label: "MUGEN Wiki", domain: "mugen.fandom.com" },
             { label: "MUGEN Free For All", domain: "mugenfreeforall.com" },
             { label: "Web geral", domain: "" },
           ];
+
+          // Helper: reject results where characterName appears only as author of OTHER chars
+          const namePatternStr = nameTokens.join("\\\\s+");
+          const isCharNameUsedAsAuthor = (text: string): boolean => {
+            const lower = text.toLowerCase();
+            const nameLower = characterName.toLowerCase();
+            // Count how many times the name appears after "by", "author:", "created by", "creator:"
+            const authorContexts = [
+              ...lower.matchAll(new RegExp(`\\bby\\s+${nameLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, "gi")),
+              ...lower.matchAll(new RegExp(`\\bauthor[:\\s]+${nameLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, "gi")),
+              ...lower.matchAll(new RegExp(`\\bcreated\\s+by\\s+${nameLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, "gi")),
+            ];
+            if (authorContexts.length === 0) return false;
+            // Check if the text ALSO discusses the character AS a character (not just as author)
+            const charContexts = [
+              ...lower.matchAll(new RegExp(`\\bcharacter\\s+(named|called)\\s+${nameLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, "gi")),
+              ...lower.matchAll(new RegExp(`${nameLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+(is a|is an|was a|character|fighter|edit of|based on)`, "gi")),
+            ];
+            // If name appears as author but NOT as a character subject, reject
+            return authorContexts.length > 0 && charContexts.length === 0;
+          };
 
           for (const search of perplexitySearches) {
             const queryLabel = search.domain ? `[Perplexity ${search.label}]` : `[Perplexity geral]`;
@@ -412,7 +436,14 @@ CRITICAL — EXACT NAME MATCHING:
                   "separate character",
                 ].some((signal) => normalizedPxContent.includes(normalizeText(signal)));
                 const hasExactNameSignal = hasCharacterName(pxContent);
-                const isRelevant = !hasNegativeSignal && (filteredCitations.length > 0 || hasExactNameSignal);
+                
+                // NEW: Reject if character name is used only as author of other characters
+                const nameUsedAsAuthorOnly = isCharNameUsedAsAuthor(pxContent);
+                if (nameUsedAsAuthorOnly) {
+                  console.log(`⚠️ ${queryLabel}: "${characterName}" found as AUTHOR of other chars, not as a CHARACTER — rejecting`);
+                }
+                
+                const isRelevant = !hasNegativeSignal && !nameUsedAsAuthorOnly && (filteredCitations.length > 0 || hasExactNameSignal);
 
                 if (pxContent.length > 100 && isRelevant) {
                   console.log(`✅ ${queryLabel} found content:`, pxContent.length, "chars,", filteredCitations.length, "relevant citations");
@@ -423,7 +454,7 @@ CRITICAL — EXACT NAME MATCHING:
                   }
                   webCitations.push(...filteredCitations);
                 } else {
-                  console.log(`${queryLabel}: no useful content found for`, characterName);
+                  console.log(`${queryLabel}: no useful content found for`, characterName, nameUsedAsAuthorOnly ? "(name used as author only)" : "");
                 }
               } else {
                 const errText = await pxRes.text();
