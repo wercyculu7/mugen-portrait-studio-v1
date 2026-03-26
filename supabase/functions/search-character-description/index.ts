@@ -524,10 +524,29 @@ If you find NO origin reference, respond: {"hasOrigin":false,"franchise":"","evi
               if (originJsonMatch) {
                 try {
                   const originParsed = JSON.parse(originJsonMatch[0]);
-                  if (originParsed.hasOrigin && originParsed.franchise) {
+                  
+                  // Log ALL extracted fields
+                  console.log("GPT extracted:", JSON.stringify({
+                    hasOrigin: originParsed.hasOrigin,
+                    franchise: originParsed.franchise,
+                    gameOfOrigin: originParsed.gameOfOrigin,
+                    basedOn: originParsed.basedOn,
+                    author: originParsed.author,
+                    uploader: originParsed.uploader,
+                    confidence: originParsed.confidence,
+                  }));
+                  
+                  // Use franchise OR gameOfOrigin (gameOfOrigin is more specific)
+                  const detectedOrigin = originParsed.gameOfOrigin || originParsed.franchise || "";
+                  
+                  if (originParsed.hasOrigin && detectedOrigin) {
+                    const evidenceParts = [originParsed.evidence || ""];
+                    if (originParsed.basedOn) evidenceParts.push(`Edit/base of: ${originParsed.basedOn}`);
+                    if (originParsed.gameOfOrigin) evidenceParts.push(`Game: ${originParsed.gameOfOrigin}`);
+                    
                     possibleOrigin = {
-                      franchise: originParsed.franchise,
-                      source: `AI detection (${originParsed.confidence}): ${originParsed.evidence?.slice(0, 200) || ""}`,
+                      franchise: detectedOrigin,
+                      source: `AI detection (${originParsed.confidence}): ${evidenceParts.join(" | ").slice(0, 300)}`,
                       url: pageUrlLida || webCitations?.[0] || "",
                     };
                     console.log("✅ AI detected possible origin:", possibleOrigin.franchise);
