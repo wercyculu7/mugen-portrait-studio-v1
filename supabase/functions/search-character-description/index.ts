@@ -299,7 +299,7 @@ Respond JSON only:
           console.log("Step 1: Firecrawl → MUGEN Archive for:", characterName);
           let characterPageUrl = "";
 
-          const firecrawlQuery = `"${characterName}"${authorQueryPart} site:mugenarchive.com do=file&id`;
+          const firecrawlQuery = `"${characterName}"${authorQueryPart} MUGEN Char site:mugenarchive.com`;
           queriesSentPerMode.push(`[Firecrawl search] ${firecrawlQuery}`);
           console.log("Firecrawl search query:", firecrawlQuery);
 
