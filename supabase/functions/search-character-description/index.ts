@@ -481,29 +481,36 @@ CRITICAL — EXACT NAME MATCHING:
                 messages: [
                   {
                     role: "system",
-                    content: `You analyze MUGEN character page content to detect if the character originates from any game, franchise, anime, or series.
+                    content: `You analyze MUGEN character web content to extract ALL useful information about a character.
 
-Read the provided web page content VERY carefully, character by character.
-Infer origin using semantic understanding of the entire text, not fixed keywords.
-Any textual clue that indicates source material (game, franchise, series, anime, manga, original title, adaptation, edit/rip attribution, metadata, tags, player info, or contextual references in any language) can be valid evidence.
+Your job is to READ EVERYTHING and EXTRACT EVERYTHING you can find. Do not skip or discard any data.
 
-CRITICAL: Do not depend on pre-defined pattern lists. Interpret naturally even when formatting is noisy, partial, multilingual, or inconsistent.
+CHARACTER WE ARE ANALYZING: "${characterName}"
 
-Also extract the AUTHOR name. Look for:
-- "Uploaded by [name]" → that is the uploader, NOT necessarily the author
-- "Author: [name]" → this is the author
-- Any other credit or attribution
+WHAT TO EXTRACT (extract ALL of these, even if partial):
+1. ORIGIN: Is this character from a game, franchise, anime, series, or doujin game? Examples: "Tight Limited", "King of Fighters", "Street Fighter", "Touhou", etc.
+2. AUTHOR: Who CREATED/MADE this MUGEN character? Look for "Author:", "Creator:", "Made by:" — NOT "Uploaded by" (that's the uploader, different person).
+3. UPLOADER: Who uploaded it to the site? (separate from author)
+4. BASE/EDIT: Is this character an EDIT of another character? E.g. "edit of Cecilia", "based on KFM", "spriteswap of Kung Fu Man"
+5. GAME OF ORIGIN: What game does this character come from? E.g. "Tight Limited", "Dong Dong Never Die", etc.
+6. DESCRIPTION: Any description, bio, or story about the character.
+7. VERSION: Any version info (v1.0, beta, etc.)
+8. TAGS/CATEGORIES: Any tags or categories found on the page.
 
-EXACT NAME RULE: You are analyzing content about "${characterName}". Only report origins that relate to THIS character.
+CRITICAL RULES:
+- "${characterName}" is the CHARACTER we are researching. If you see "${characterName}" used as an AUTHOR name (e.g. "Gotetsu by ${characterName}"), that is about a DIFFERENT character — IGNORE that.
+- Do NOT invent information. Only report what you actually find in the text.
+- Even small clues matter. "DS Cecilia" means it's an edit of Cecilia. "Tight Limited" is a game name. Extract these.
+- Read the ENTIRE text, not just the first paragraph.
 
 Respond JSON only:
-{"hasOrigin":true/false,"franchise":"name of game/franchise/series if found","franchiseOriginalLang":"original language name if different","evidence":"exact quote or text from the page that shows this","author":"author name if found (not uploader)","uploader":"uploader name if found","confidence":"high/medium/low"}
+{"hasOrigin":true/false,"franchise":"name of game/franchise/series if found","franchiseOriginalLang":"original language name if different","evidence":"exact quote or text from the page that shows this","author":"author name if found (not uploader)","uploader":"uploader name if found","basedOn":"name of character this is an edit/base of, if any","gameOfOrigin":"specific game title if found","description":"any character description found","confidence":"high/medium/low"}
 
-If you find NO origin reference, respond: {"hasOrigin":false,"franchise":"","evidence":"","author":"","uploader":"","confidence":"low"}`,
+If you find NO origin reference, respond: {"hasOrigin":false,"franchise":"","evidence":"","author":"","uploader":"","basedOn":"","gameOfOrigin":"","description":"","confidence":"low"}`,
                   },
                   {
                     role: "user",
-                    content: `Analyze this web page content about the MUGEN character "${characterName}" and detect any franchise/game/series origin:\n\n${webContent.slice(0, 8000)}`,
+                    content: `Read ALL of the following web content about the MUGEN character "${characterName}" and extract EVERY piece of useful information you can find. Do not skip anything:\n\n${webContent.slice(0, 8000)}`,
                   },
                 ],
               }),
