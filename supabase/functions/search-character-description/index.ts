@@ -299,7 +299,7 @@ Respond JSON only:
           console.log("Step 1: Firecrawl → MUGEN Archive for:", characterName);
           let characterPageUrl = "";
 
-          const firecrawlQuery = `"${characterName}"${authorQueryPart} site:mugenarchive.com do=file&id`;
+          const firecrawlQuery = `"${characterName}"${authorQueryPart} MUGEN Char site:mugenarchive.com`;
           queriesSentPerMode.push(`[Firecrawl search] ${firecrawlQuery}`);
           console.log("Firecrawl search query:", firecrawlQuery);
 
@@ -357,22 +357,46 @@ Respond JSON only:
           console.log("FIRECRAWL_API_KEY not set — skipping MUGEN Archive");
         }
 
-        // ═══ STEP 2: Perplexity → 3 buscas separadas (Wiki, Free For All, web geral) ═══
+        // ═══ STEP 2: Perplexity → 4 buscas separadas (Archive, Wiki, FFA, web geral) ═══
         if (PERPLEXITY_API_KEY) {
-          const pxBaseQuery = `"${characterName}"${authorQueryPart} MUGEN character`;
+          const pxBaseQuery = `"${characterName}"${authorQueryPart} MUGEN Char`;
           const pxSystemMsg = `You are researching a MUGEN character. Find information about this specific character.
 CRITICAL — EXACT NAME MATCHING:
 - Search for the EXACT character name: "${characterName}".
 - Do NOT return results for characters with similar names.
+- VERY IMPORTANT: Do NOT return results where "${characterName}" appears as the AUTHOR/CREATOR of a different character. We want info about a CHARACTER NAMED "${characterName}", NOT about other characters MADE BY someone named "${characterName}".
+- Example of WRONG result: "Gotetsu by ${characterName}" — this is about Gotetsu, not about ${characterName}.
 - Extract ALL description text, origin info, author info, and any references to games or franchises.
 - If you cannot find anything about "${characterName}" specifically, say "not found".`;
-          const pxUserMsg = `Find information about the MUGEN character "${characterName}"${author ? ` by ${author}` : ''}. Give me ALL the text you find about this character including origin, description, game references, and author info.`;
+          const pxUserMsg = `Find information about the MUGEN character named "${characterName}"${author ? ` created by ${author}` : ''}. I need info about the CHARACTER itself, not about other characters made by someone called "${characterName}". Give me ALL the text you find about this character including origin, description, game references, and author info.`;
 
           const perplexitySearches = [
+            { label: "MUGEN Archive", domain: "mugenarchive.com" },
             { label: "MUGEN Wiki", domain: "mugen.fandom.com" },
             { label: "MUGEN Free For All", domain: "mugenfreeforall.com" },
             { label: "Web geral", domain: "" },
           ];
+
+          // Helper: reject results where characterName appears only as author of OTHER chars
+          const namePatternStr = nameTokens.join("\\\\s+");
+          const isCharNameUsedAsAuthor = (text: string): boolean => {
+            const lower = text.toLowerCase();
+            const nameLower = characterName.toLowerCase();
+            // Count how many times the name appears after "by", "author:", "created by", "creator:"
+            const authorContexts = [
+              ...lower.matchAll(new RegExp(`\\bby\\s+${nameLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, "gi")),
+              ...lower.matchAll(new RegExp(`\\bauthor[:\\s]+${nameLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, "gi")),
+              ...lower.matchAll(new RegExp(`\\bcreated\\s+by\\s+${nameLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, "gi")),
+            ];
+            if (authorContexts.length === 0) return false;
+            // Check if the text ALSO discusses the character AS a character (not just as author)
+            const charContexts = [
+              ...lower.matchAll(new RegExp(`\\bcharacter\\s+(named|called)\\s+${nameLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, "gi")),
+              ...lower.matchAll(new RegExp(`${nameLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+(is a|is an|was a|character|fighter|edit of|based on)`, "gi")),
+            ];
+            // If name appears as author but NOT as a character subject, reject
+            return authorContexts.length > 0 && charContexts.length === 0;
+          };
 
           for (const search of perplexitySearches) {
             const queryLabel = search.domain ? `[Perplexity ${search.label}]` : `[Perplexity geral]`;
@@ -412,7 +436,14 @@ CRITICAL — EXACT NAME MATCHING:
                   "separate character",
                 ].some((signal) => normalizedPxContent.includes(normalizeText(signal)));
                 const hasExactNameSignal = hasCharacterName(pxContent);
-                const isRelevant = !hasNegativeSignal && (filteredCitations.length > 0 || hasExactNameSignal);
+                
+                // NEW: Reject if character name is used only as author of other characters
+                const nameUsedAsAuthorOnly = isCharNameUsedAsAuthor(pxContent);
+                if (nameUsedAsAuthorOnly) {
+                  console.log(`⚠️ ${queryLabel}: "${characterName}" found as AUTHOR of other chars, not as a CHARACTER — rejecting`);
+                }
+                
+                const isRelevant = !hasNegativeSignal && !nameUsedAsAuthorOnly && (filteredCitations.length > 0 || hasExactNameSignal);
 
                 if (pxContent.length > 100 && isRelevant) {
                   console.log(`✅ ${queryLabel} found content:`, pxContent.length, "chars,", filteredCitations.length, "relevant citations");
@@ -423,7 +454,7 @@ CRITICAL — EXACT NAME MATCHING:
                   }
                   webCitations.push(...filteredCitations);
                 } else {
-                  console.log(`${queryLabel}: no useful content found for`, characterName);
+                  console.log(`${queryLabel}: no useful content found for`, characterName, nameUsedAsAuthorOnly ? "(name used as author only)" : "");
                 }
               } else {
                 const errText = await pxRes.text();
@@ -450,29 +481,36 @@ CRITICAL — EXACT NAME MATCHING:
                 messages: [
                   {
                     role: "system",
-                    content: `You analyze MUGEN character page content to detect if the character originates from any game, franchise, anime, or series.
+                    content: `You analyze MUGEN character web content to extract ALL useful information about a character.
 
-Read the provided web page content VERY carefully, character by character.
-Infer origin using semantic understanding of the entire text, not fixed keywords.
-Any textual clue that indicates source material (game, franchise, series, anime, manga, original title, adaptation, edit/rip attribution, metadata, tags, player info, or contextual references in any language) can be valid evidence.
+Your job is to READ EVERYTHING and EXTRACT EVERYTHING you can find. Do not skip or discard any data.
 
-CRITICAL: Do not depend on pre-defined pattern lists. Interpret naturally even when formatting is noisy, partial, multilingual, or inconsistent.
+CHARACTER WE ARE ANALYZING: "${characterName}"
 
-Also extract the AUTHOR name. Look for:
-- "Uploaded by [name]" → that is the uploader, NOT necessarily the author
-- "Author: [name]" → this is the author
-- Any other credit or attribution
+WHAT TO EXTRACT (extract ALL of these, even if partial):
+1. ORIGIN: Is this character from a game, franchise, anime, series, or doujin game? Examples: "Tight Limited", "King of Fighters", "Street Fighter", "Touhou", etc.
+2. AUTHOR: Who CREATED/MADE this MUGEN character? Look for "Author:", "Creator:", "Made by:" — NOT "Uploaded by" (that's the uploader, different person).
+3. UPLOADER: Who uploaded it to the site? (separate from author)
+4. BASE/EDIT: Is this character an EDIT of another character? E.g. "edit of Cecilia", "based on KFM", "spriteswap of Kung Fu Man"
+5. GAME OF ORIGIN: What game does this character come from? E.g. "Tight Limited", "Dong Dong Never Die", etc.
+6. DESCRIPTION: Any description, bio, or story about the character.
+7. VERSION: Any version info (v1.0, beta, etc.)
+8. TAGS/CATEGORIES: Any tags or categories found on the page.
 
-EXACT NAME RULE: You are analyzing content about "${characterName}". Only report origins that relate to THIS character.
+CRITICAL RULES:
+- "${characterName}" is the CHARACTER we are researching. If you see "${characterName}" used as an AUTHOR name (e.g. "Gotetsu by ${characterName}"), that is about a DIFFERENT character — IGNORE that.
+- Do NOT invent information. Only report what you actually find in the text.
+- Even small clues matter. "DS Cecilia" means it's an edit of Cecilia. "Tight Limited" is a game name. Extract these.
+- Read the ENTIRE text, not just the first paragraph.
 
 Respond JSON only:
-{"hasOrigin":true/false,"franchise":"name of game/franchise/series if found","franchiseOriginalLang":"original language name if different","evidence":"exact quote or text from the page that shows this","author":"author name if found (not uploader)","uploader":"uploader name if found","confidence":"high/medium/low"}
+{"hasOrigin":true/false,"franchise":"name of game/franchise/series if found","franchiseOriginalLang":"original language name if different","evidence":"exact quote or text from the page that shows this","author":"author name if found (not uploader)","uploader":"uploader name if found","basedOn":"name of character this is an edit/base of, if any","gameOfOrigin":"specific game title if found","description":"any character description found","confidence":"high/medium/low"}
 
-If you find NO origin reference, respond: {"hasOrigin":false,"franchise":"","evidence":"","author":"","uploader":"","confidence":"low"}`,
+If you find NO origin reference, respond: {"hasOrigin":false,"franchise":"","evidence":"","author":"","uploader":"","basedOn":"","gameOfOrigin":"","description":"","confidence":"low"}`,
                   },
                   {
                     role: "user",
-                    content: `Analyze this web page content about the MUGEN character "${characterName}" and detect any franchise/game/series origin:\n\n${webContent.slice(0, 8000)}`,
+                    content: `Read ALL of the following web content about the MUGEN character "${characterName}" and extract EVERY piece of useful information you can find. Do not skip anything:\n\n${webContent.slice(0, 8000)}`,
                   },
                 ],
               }),
@@ -486,10 +524,29 @@ If you find NO origin reference, respond: {"hasOrigin":false,"franchise":"","evi
               if (originJsonMatch) {
                 try {
                   const originParsed = JSON.parse(originJsonMatch[0]);
-                  if (originParsed.hasOrigin && originParsed.franchise) {
+                  
+                  // Log ALL extracted fields
+                  console.log("GPT extracted:", JSON.stringify({
+                    hasOrigin: originParsed.hasOrigin,
+                    franchise: originParsed.franchise,
+                    gameOfOrigin: originParsed.gameOfOrigin,
+                    basedOn: originParsed.basedOn,
+                    author: originParsed.author,
+                    uploader: originParsed.uploader,
+                    confidence: originParsed.confidence,
+                  }));
+                  
+                  // Use franchise OR gameOfOrigin (gameOfOrigin is more specific)
+                  const detectedOrigin = originParsed.gameOfOrigin || originParsed.franchise || "";
+                  
+                  if (originParsed.hasOrigin && detectedOrigin) {
+                    const evidenceParts = [originParsed.evidence || ""];
+                    if (originParsed.basedOn) evidenceParts.push(`Edit/base of: ${originParsed.basedOn}`);
+                    if (originParsed.gameOfOrigin) evidenceParts.push(`Game: ${originParsed.gameOfOrigin}`);
+                    
                     possibleOrigin = {
-                      franchise: originParsed.franchise,
-                      source: `AI detection (${originParsed.confidence}): ${originParsed.evidence?.slice(0, 200) || ""}`,
+                      franchise: detectedOrigin,
+                      source: `AI detection (${originParsed.confidence}): ${evidenceParts.join(" | ").slice(0, 300)}`,
                       url: pageUrlLida || webCitations?.[0] || "",
                     };
                     console.log("✅ AI detected possible origin:", possibleOrigin.franchise);
